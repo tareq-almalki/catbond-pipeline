@@ -1,0 +1,323 @@
+bond_id,description,deal_name,class,region,peril,fair_value_usd,reason,period_date,has_metadata,has_el,pct_latest_book
+13947LAG7,Cape Lookout Re 2025-1 Class A,Cape Lookout Re 2025-1,A,United States,Windstorm,4312656.0,latest_book,2026-07-31,True,True,1.525111487186758
+33975CAP0,FloodSmart Re 2024-1 Class A,FloodSmart Re 2024-1,A,United States,Flood,4211313.0,latest_book,2026-07-31,True,True,1.4892729288955406
+13947LAF9,Cape Lookout Re 2024-1 Class A,Cape Lookout Re 2024-1,A,United States,Windstorm,4165579.0,latest_book,2026-07-31,True,True,1.4730997287249268
+54279PAB1,Long Point Re IV 2026-1 Class A,Long Point Re IV 2026-1,A,United States,Multiperil,4071129.0,latest_book,2026-07-31,False,False,1.439698785091864
+38090EAA8,Golden Bear Re 2026-1 Class A,Golden Bear Re 2026-1,A,United States,Brushfire,4067310.0,latest_book,2026-07-31,True,True,1.4383482482603696
+59011XAB6,Merna Re II 2026-1 Class C,Merna Re II 2026-1,C,United States,Multiperil,4051436.0,latest_book,2026-07-31,True,False,1.4327346264580272
+59011XAA8,Merna Re II 2026-1 Class A,Merna Re II 2026-1,A,United States,Multiperil,3594421.0,latest_book,2026-07-31,True,False,1.2711175565325206
+91734PAH9,Ursa Re II 2025-1 Class G,Ursa Re II 2025-1,G,United States,Earthquake,3202959.0,latest_book,2026-07-31,False,False,1.1326824035787253
+90323WAQ3,Ursa Re 2023-3 Class D,Ursa Re 2023-3,D,United States,Earthquake,3172968.0,latest_book,2026-07-31,True,False,1.1220764988619525
+011395AS9,Alamo Re 2026-1 Class B,Alamo Re 2026-1,B,United States,Windstorm,3098244.0,latest_book,2026-07-31,True,True,1.0956513838589141
+76133XAB3,Residential Re 2023-I Class 14,Residential Re 2023-I,14,United States,Multiperil,3089203.0,latest_book,2026-07-31,False,False,1.0924541585398404
+59013MAM4,Merna Re II 2024-3 Class A,Merna Re II 2024-3,A,United States,Multiperil,3048240.0,latest_book,2026-07-31,False,False,1.0779681569089126
+74639NAF0,Purple Re 2026-1 Class A,Purple Re 2026-1,A,United States,Windstorm,3042175.0,latest_book,2026-07-31,False,False,1.075823353064185
+80001UAB0,Sanders Re III 2026-1B Class B-2,Sanders Re III 2026-1B,B-2,United States,Multiperil,2944221.0,latest_book,2026-07-31,True,False,1.0411832680177793
+80001UAA2,Sanders Re III 2026-1B Class B-1,Sanders Re III 2026-1B,B-1,United States,Multiperil,2861286.0,latest_book,2026-07-31,True,False,1.0118544457815903
+011395AR1,Alamo Re 2026-1 Class A,Alamo Re 2026-1,A,United States,Windstorm,2667386.0,latest_book,2026-07-31,True,False,0.9432843772749641
+429932AA4,High Point Re 2023-1 Class A,High Point Re 2023-1,A,United States,Multiperil,2582775.0,latest_book,2026-07-31,False,False,0.9133628606869592
+096003AB4,Blue Ridge Re 2023-1 Class B,Blue Ridge Re 2023-1,B,United States,Windstorm,2545069.0,latest_book,2026-07-31,True,True,0.9000286523160935
+90323WAN0,Ursa Re 2023-2 Class E,Ursa Re 2023-2,E,United States,Earthquake,2521606.0,latest_book,2026-07-31,False,False,0.8917312850269189
+76134YAC8,Residential Re 2026-I Class A,Residential Re 2026-I,A,United States,Multiperil,2459824.0,latest_book,2026-07-31,True,False,0.8698829303467932
+30014LAV6,Everglades Re II 2025-1 Class C,Everglades Re II 2025-1,C,United States,Windstorm,2458252.0,latest_book,2026-07-31,True,True,0.8693270141647796
+74639NAC7,Purple Re 2024-1 Class A,Purple Re 2024-1,A,United States,Windstorm,2444427.0,latest_book,2026-07-31,False,False,0.8644379930347946
+90323WAR1,Ursa Re 2025-1 Class F,Ursa Re 2025-1,F,United States,Earthquake,2375927.0,latest_book,2026-07-31,False,False,0.8402139100399318
+38090EAB6,Golden Bear Re 2026-2 Class A,Golden Bear Re 2026-2,A,United States,Brushfire,2343935.0,latest_book,2026-07-31,False,False,0.8289003791907107
+13947LAJ1,Cape Lookout Re 2026-1 Class B,Cape Lookout Re 2026-1,B,United States,Windstorm,2269741.0,latest_book,2026-07-31,True,False,0.8026626913991655
+80001WAB6,Sanders Re IV 2026-1A Class A-2,Sanders Re IV 2026-1A,A-2,United States,Multiperil,2269136.0,latest_book,2026-07-31,False,False,0.8024487414690649
+80001WAA8,Sanders Re IV 2026-1A Class A-1,Sanders Re IV 2026-1A,A-1,United States,Multiperil,2221762.0,latest_book,2026-07-31,False,False,0.7856955778515666
+90323WAP5,Ursa Re 2023-3 Class AA,Ursa Re 2023-3,AA,United States,Earthquake,2210236.0,latest_book,2026-07-31,True,False,0.7816195664559639
+30014LAT1,Everglades Re II 2025-1 Class A,Everglades Re II 2025-1,A,United States,Windstorm,2203705.0,latest_book,2026-07-31,True,False,0.7793099681196215
+59013HAA1,Merna Re II 2025-4 Class A,Merna Re II 2025-4,A,United States,Multiperil,2082557.0,latest_book,2026-07-31,False,False,0.7364676439347801
+096003AA6,Blue Ridge Re 2023-1 Class A,Blue Ridge Re 2023-1,A,United States,Windstorm,2072756.0,latest_book,2026-07-31,True,True,0.7330016550671502
+59013MAK8,Merna Re II 2024-1 Class A,Merna Re II 2024-1,A,United States,Multiperil,2036826.0,latest_book,2026-07-31,False,False,0.7202955046729105
+30014LAU8,Everglades Re II 2025-1 Class B,Everglades Re II 2025-1,B,United States,Windstorm,2019067.0,latest_book,2026-07-31,True,True,0.7140152785428993
+59013FAA5,Merna Re II 2025-3 Class A,Merna Re II 2025-3,A,United States,Multiperil,1996251.0,latest_book,2026-07-31,False,False,0.7059467139062454
+76090WAC4,Residential Re 2023-II Class 5,Residential Re 2023-II,5,United States,Multiperil,1975855.0,latest_book,2026-07-31,False,False,0.698733948989994
+80001TAD9,Sanders Re II 2025-1 Class B-2,Sanders Re II 2025-1,B-2,United States,Multiperil,1939191.0,latest_book,2026-07-31,True,False,0.6857682295896488
+89141WAH5,Torrey Pines Re 2024-1 Class A,Torrey Pines Re 2024-1,A,United States,Earthquake,1914508.0,latest_book,2026-07-31,True,False,0.6770394260777919
+XS2799645515,IBRD CAR 132 Class A,IBRD CAR 132,A,Mexico,Earthquake,1894933.0,latest_book,2026-07-31,True,False,0.6701169965212307
+63901CAF8,Nature Coast Re 2026-1 Class A,Nature Coast Re 2026-1,A,United States,Windstorm,1839150.0,latest_book,2026-07-31,False,False,0.650390105693458
+92335TAD1,Veraison Re 2025-1 Class A,Veraison Re 2025-1,A,United States,Earthquake,1805501.0,latest_book,2026-07-31,False,False,0.6384905995811349
+59013MAL6,Merna Re II 2024-2 Class A,Merna Re II 2024-2,A,United States,Multiperil,1794391.0,latest_book,2026-07-31,False,False,0.6345617008647417
+36779CAY2,Gateway Re 2026-1 Class A,Gateway Re 2026-1,A,United States,Multiperil,1766338.0,latest_book,2026-07-31,False,False,0.6246411431967872
+73110JAC6,PoleStar Re 2024-3 Class A,PoleStar Re 2024-3,A,Global,Cyber,1745580.0,latest_book,2026-07-31,False,False,0.6173003619587235
+13947LAH5,Cape Lookout Re 2026-1 Class A,Cape Lookout Re 2026-1,A,United States,Windstorm,1702283.0,latest_book,2026-07-31,True,False,0.6019889733247298
+799927AA6,Sanders Re III 2024-1 Class A,Sanders Re III 2024-1,A,United States,Multiperil,1682399.0,latest_book,2026-07-31,False,False,0.5949572701675057
+76134YAA2,Residential Re 2026-I Class 14,Residential Re 2026-I,14,United States,Multiperil,1668023.0,latest_book,2026-07-31,True,False,0.5898733954648174
+86944RAG3,Sutter Re 2026-1 Class C,Sutter Re 2026-1,C,United States,Earthquake,1660670.0,latest_book,2026-07-31,False,False,0.5872731081325367
+755933AB4,Recoletos Re DAC 2026-1 Class A,Recoletos Re DAC 2026-1,A,United States,Windstorm,1597915.0,latest_book,2026-07-31,False,False,0.5650806653830095
+49407PAQ3,Kilimanjaro III Re 2026-1 Class D-1,Kilimanjaro III Re 2026-1,D-1,Global,Multiperil,1590203.0,latest_book,2026-07-31,False,False,0.5623534226376609
+36779CAN6,Gateway Re 2025-1 Class C2,Gateway Re 2025-1,C2,United States,Windstorm,1569835.0,latest_book,2026-07-31,False,False,0.5551505595363563
+49407PAU4,Kilimanjaro III Re 2026-2 Class D-2,Kilimanjaro III Re 2026-2,D-2,Global,Multiperil,1546239.0,latest_book,2026-07-31,False,False,0.5468061586261843
+10807LAB3,Bridge Street Re 2025-2 Class A,Bridge Street Re 2025-2,A,Global,Multiperil,1533707.0,latest_book,2026-07-31,False,False,0.5423743891649927
+88577CAK7,3264 Re 2026-1 Class A,3264 Re 2026-1,A,Global,Multiperil,1521848.0,latest_book,2026-07-31,False,False,0.5381806168987726
+80001RAB7,Sanders Re II 2024-3 Class B,Sanders Re II 2024-3,B,United States,Multiperil,1492257.0,latest_book,2026-07-31,False,False,0.52771616668124
+30014LAZ7,Everglades Re II 2026-1 Class C,Everglades Re II 2026-1,C,United States,Windstorm,1460774.0,latest_book,2026-07-31,True,False,0.5165826366823019
+30014LAW4,Everglades Re II 2025-1 Class D,Everglades Re II 2025-1,D,United States,Windstorm,1457491.0,latest_book,2026-07-31,True,True,0.5154216488797889
+80001RAA9,Sanders Re II 2024-3 Class A,Sanders Re II 2024-3,A,United States,Multiperil,1454170.0,latest_book,2026-07-31,False,False,0.5142472228998483
+675951AB3,Ocelot Re 2025-1 Class A,Ocelot Re 2025-1,A,Global,Multiperil,1439220.0,latest_book,2026-07-31,False,False,0.5089603609907504
+XS2799645788,IBRD CAR 134 Class C,IBRD CAR 134,C,Mexico,Windstorm,1437357.0,latest_book,2026-07-31,True,False,0.5083015366605398
+04227FAE5,Armor Re II 2024-1 Class A,Armor Re II 2024-1,A,United States,Windstorm,1366442.0,latest_book,2026-07-31,False,False,0.48322342212651503
+36354TAN2,Galileo Re 2023-1 Class A,Galileo Re 2023-1,A,United States,Multiperil,1348057.0,latest_book,2026-07-31,False,False,0.4767218197051931
+YQ2208250,Vision 2039 2025-1 Class A,Vision 2039 2025-1,A,Great Britain,Flood,1344368.0,latest_book,2026-07-31,False,False,0.47541725558595155
+59002JAA0,Meritage Re 2026-1 Class A,Meritage Re 2026-1,A,United States,Windstorm,1341141.0,latest_book,2026-07-31,False,False,0.4742760714133322
+541917AA8,Fuchsia 2 2024-1 Class A,Fuchsia 2 2024-1,A,United States,Multiperil,1340947.0,latest_book,2026-07-31,False,False,0.4742074659812008
+63901CAA9,Nature Coast Re 2023-1 Class A,Nature Coast Re 2023-1,A,United States,Windstorm,1317600.0,latest_book,2026-07-31,False,False,0.46595112049680576
+XS2630523749,Totara Re Pte. 2023-1,Totara Re Pte. 2023-1,,New Zealand,Multiperil,1300439.0,latest_book,2026-07-31,False,False,0.4598823688431584
+011395AT7,Alamo Re 2026-1 Class C,Alamo Re 2026-1,C,United States,Windstorm,1294345.0,latest_book,2026-07-31,True,True,0.4577273095472359
+89141WAJ1,Torrey Pines Re 2024-1 Class B,Torrey Pines Re 2024-1,B,United States,Earthquake,1294196.0,latest_book,2026-07-31,True,True,0.457674617746269
+07304LAC5,Bayou Re 2024-1 Class A,Bayou Re 2024-1,A,United States,Windstorm,1291756.0,latest_book,2026-07-31,False,False,0.4568117453009045
+76133XAA5,Residential Re 2023-I Class 13,Residential Re 2023-I,13,United States,Multiperil,1250138.0,latest_book,2026-07-31,False,False,0.44209411192747095
+XS2641776773,Eiffel Re 2023-1 Class A,Eiffel Re 2023-1,A,Europe,Windstorm,1244878.0,latest_book,2026-07-31,False,False,0.440233985262464
+30014LAY0,Everglades Re II 2026-1 Class B,Everglades Re II 2026-1,B,United States,Windstorm,1241698.0,latest_book,2026-07-31,True,False,0.4391094219935054
+54307MAA6,Longleaf Pine Re 2024-1 Class A,Longleaf Pine Re 2024-1,A,United States,Windstorm,1232721.0,latest_book,2026-07-31,False,False,0.43593482939431
+09610NAD4,Bluebonnet Re 2025-2 Class A,Bluebonnet Re 2025-2,A,United States,Multiperil,1186792.0,latest_book,2026-07-31,False,False,0.4196926701553165
+57839MAD0,Mayflower Re 2025-1 Class A,Mayflower Re 2025-1,A,United States,Windstorm,1176037.0,latest_book,2026-07-31,False,False,0.41588931230699905
+42815KAC6,Hestia Re 2025-1 Class A,Hestia Re 2025-1,A,United States,Windstorm,1172797.0,latest_book,2026-07-31,False,False,0.4147435308631544
+982533AC5,Wrigley Re 2023-1 Class B,Wrigley Re 2023-1,B,United States,Earthquake,1166117.0,latest_book,2026-07-31,False,False,0.4123812407258452
+63901CAD3,Nature Coast Re 2025-1 Class A,Nature Coast Re 2025-1,A,United States,Windstorm,1149448.0,latest_book,2026-07-31,False,False,0.4064864781062632
+XS3037721118,Baltic PCC 2025-1 Class A,Baltic PCC 2025-1,A,Great Britain,Terrorism,1141083.0,latest_book,2026-07-31,False,False,0.40352831089090513
+69664FAC2,Palm Re 2026-1 Class A,Palm Re 2026-1,A,United States,Windstorm,1133454.0,latest_book,2026-07-31,False,False,0.4008304199541488
+76112AAD4,Residential Re 2024-II Class 3,Residential Re 2024-II,3,United States,Multiperil,1109316.0,latest_book,2026-07-31,False,False,0.39229434819750647
+92335TAC3,Veraison Re 2024-1 Class A,Veraison Re 2024-1,A,United States,Earthquake,1108111.0,latest_book,2026-07-31,False,False,0.39186821651854575
+00485YAD1,Acorn Re 2023-1 Class A,Acorn Re 2023-1,A,United States,Earthquake,1101535.0,latest_book,2026-07-31,False,False,0.38954270455103895
+68257MAA6,One Shield Re 2026-1 Class A,One Shield Re 2026-1,A,United States,Multiperil,1097983.0,latest_book,2026-07-31,False,False,0.3882865885977871
+00485YAE9,Acorn Re 2024-1 Class A,Acorn Re 2024-1,A,United States,Earthquake,1091232.0,latest_book,2026-07-31,False,False,0.3858991902868627
+80001TAA5,Sanders Re II 2025-1 Class A,Sanders Re II 2025-1,A,United States,Multiperil,1086405.0,latest_book,2026-07-31,True,False,0.3841921881172831
+76134YAB0,Residential Re 2026-I Class 15,Residential Re 2026-I,15,United States,Multiperil,1083390.0,latest_book,2026-07-31,True,False,0.3831259748292611
+04227FAF2,Armor Re II 2024-2 Class A,Armor Re II 2024-2,A,United States,Windstorm,1063803.0,latest_book,2026-07-31,False,False,0.3761993016377227
+30014LAX2,Everglades Re II 2026-1 Class A,Everglades Re II 2026-1,A,United States,Windstorm,1060346.0,latest_book,2026-07-31,True,False,0.37497678112804034
+76091DAC5,Residential Re 2025-I Class 15,Residential Re 2025-I,15,United States,Multiperil,1047497.0,latest_book,2026-07-31,False,False,0.37043290897620107
+36277AAA5,GWS Re 2026-1 Class A,GWS Re 2026-1,A,United States,Windstorm,1044961.0,latest_book,2026-07-31,False,False,0.369536087451019
+751443AB8,Ramble Re 2026-1 Class A,Ramble Re 2026-1,A,Global,Multiperil,1042786.0,latest_book,2026-07-31,False,False,0.3687669286114011
+48878QAD2,Kendall Re 2024-1 Class A,Kendall Re 2024-1,A,Global,Multiperil,1040391.0,latest_book,2026-07-31,False,False,0.36791996979720115
+89141WAM4,Torrey Pines Re 2025-1 Class B,Torrey Pines Re 2025-1,B,United States,Earthquake,1034999.0,latest_book,2026-07-31,False,False,0.3660131631474449
+05826BAC0,Baldwin Re 2025-1 Class A,Baldwin Re 2025-1,A,United States,Multiperil,1034547.0,latest_book,2026-07-31,False,False,0.36585331956330364
+10807LAA5,Bridge Street Re 2025-1 Class A,Bridge Street Re 2025-1,A,United States,Multiperil,1020596.0,latest_book,2026-07-31,False,False,0.36091974026605794
+07304LAE1,Bayou Re 2025-1 Class A,Bayou Re 2025-1,A,United States,Windstorm,1003854.0,latest_book,2026-07-31,False,False,0.35499916220036465
+59013MAP7,Merna Re II 2025-2 Class A,Merna Re II 2025-2,A,United States,Windstorm,991847.0,latest_book,2026-07-31,False,False,0.35075305176942567
+89141WAP7,Torrey Pines Re 2026-1 Class A,Torrey Pines Re 2026-1,A,United States,Earthquake,989517.0,latest_book,2026-07-31,False,False,0.34992907931135225
+80001TAB3,Sanders Re II 2025-1 Class A-2,Sanders Re II 2025-1,A-2,United States,Multiperil,981847.0,latest_book,2026-07-31,True,True,0.3472166892884238
+349939AA6,Foundation Re 2023-1 Class A,Foundation Re 2023-1,A,United States,Multiperil,971001.0,latest_book,2026-07-31,False,False,0.3433811505415292
+36779CBA3,Gateway Re 2026-2 Class B,Gateway Re 2026-2,B,United States,Multiperil,970641.0,latest_book,2026-07-31,False,False,0.3432538414922131
+69664FAA6,Palm Re 2024-1 Class A,Palm Re 2024-1,A,United States,Windstorm,955562.0,latest_book,2026-07-31,False,False,0.3379213605071104
+33975CAQ8,FloodSmart Re 2024-1 Class B,FloodSmart Re 2024-1,B,United States,Flood,952253.0,latest_book,2026-07-31,True,True,0.3367511781621469
+975660AA9,Winston Re 2024-1 Class A,Winston Re 2024-1,A,United States,Windstorm,945123.0,latest_book,2026-07-31,False,False,0.3342297517131926
+36779CAU0,Gateway Re 2026-1 Class AAAA,Gateway Re 2026-1,AAAA,United States,Windstorm,944102.0,latest_book,2026-07-31,False,False,0.3338686891038823
+89141WAN2,Torrey Pines Re 2025-1 Class C,Torrey Pines Re 2025-1,C,United States,Earthquake,937423.0,latest_book,2026-07-31,False,False,0.33150675260282114
+89141WAL6,Torrey Pines Re 2025-1 Class A,Torrey Pines Re 2025-1,A,United States,Earthquake,932219.0,latest_book,2026-07-31,False,False,0.32966642956770775
+203235AC0,Commonwealth Re 2025-1 Class A,Commonwealth Re 2025-1,A,United States,Multiperil,923582.0,latest_book,2026-07-31,False,False,0.32661207329286646
+XS2710192464,Hexagon IV Re 2023-1 Class A,Hexagon IV Re 2023-1,A,Europe,Windstorm,922325.0,latest_book,2026-07-31,False,False,0.32616755252900453
+042951AA1,Tranquil Re 2026-1 Class A,Tranquil Re 2026-1,A,United States,Multiperil,915408.0,latest_book,2026-07-31,False,False,0.3237214506008955
+037987AC8,Aquila Re I 2026-1 Class A-1,Aquila Re I 2026-1,A-1,United States,Multiperil,911631.0,latest_book,2026-07-31,False,False,0.3223857664918211
+666842AF6,Northshore Re II 2025-1 Class A,Northshore Re II 2025-1,A,Global,Multiperil,904041.0,latest_book,2026-07-31,False,False,0.3197016673687407
+76112AAE2,Residential Re 2024-II Class 4,Residential Re 2024-II,4,United States,Multiperil,903096.0,latest_book,2026-07-31,False,False,0.31936748111428603
+XS2723834052,King Max Re DAC,King Max Re DAC,,Europe,Multiperil,898206.0,latest_book,2026-07-31,False,False,0.3176381998610761
+159873AA6,Charles River Re 2024-1 Class A,Charles River Re 2024-1,A,United States,Windstorm,891992.0,latest_book,2026-07-31,False,False,0.31544070421538156
+04315KAA5,Woody Re 2026-1 Class A,Woody Re 2026-1,A,Global,Multiperil,890089.0,latest_book,2026-07-31,False,False,0.3147677344352469
+36779CAV8,Gateway Re 2026-1 Class AAA-1,Gateway Re 2026-1,AAA-1,United States,Windstorm,882983.0,latest_book,2026-07-31,False,False,0.312254795256247
+35087TAG3,Four Lakes Re 2024-1 Class A,Four Lakes Re 2024-1,A,United States,Multiperil,867719.0,latest_book,2026-07-31,False,False,0.30685689156524576
+89009PAF5,Tomoni Re Pte 2024-1 Class B,Tomoni Re Pte 2024-1,B,Japan,Multiperil,866861.0,latest_book,2026-07-31,False,False,0.3065534716643758
+69664FAB4,Palm Re 2025-1 Class A,Palm Re 2025-1,A,United States,Windstorm,863964.0,latest_book,2026-07-31,False,False,0.30552898745362955
+XS3377657427,IBRD CAR 137,IBRD CAR 137,,Jamaica,Windstorm,863705.0,latest_book,2026-07-31,False,False,0.3054373956653716
+44914CAE6,Hypatia Re 2026-1 Class A,Hypatia Re 2026-1,A,Global,Multiperil,863482.0,latest_book,2026-07-31,False,False,0.3053585347820452
+975660AD3,Winston Re 2026-1 Class A,Winston Re 2026-1,A,United States,Windstorm,861058.0,latest_book,2026-07-31,False,False,0.3045013205166504
+92335TAE9,Veraison Re 2025-1 Class B,Veraison Re 2025-1,B,United States,Earthquake,860605.0,latest_book,2026-07-31,False,False,0.304341123296261
+33774EAA2,Fish Pond Re 2024-1 Class A,Fish Pond Re 2024-1,A,United States,Windstorm,843305.0,latest_book,2026-07-31,False,False,0.2982232162041278
+76090WAB6,Residential Re 2023-II Class 3,Residential Re 2023-II,3,United States,Multiperil,832850.0,latest_book,2026-07-31,False,False,0.29452594923024034
+54180TAA3,Fuchsia 2023-1 Class A,Fuchsia 2023-1,A,United States,Multiperil,832115.0,latest_book,2026-07-31,False,False,0.2942660265878867
+62983QAP8,Nakama Re 2023-1 Class 2,Nakama Re 2023-1,2,Japan,Earthquake,821489.0,latest_book,2026-07-31,False,False,0.29050828781557414
+577092BK4,Matterhorn Re 2026-3 Class D,Matterhorn Re 2026-3,D,Global,Multiperil,820246.0,latest_book,2026-07-31,False,False,0.2900687179591856
+45870GAE6,Integrity Re III 2025-1 Class C,Integrity Re III 2025-1,C,United States,Windstorm,810680.0,latest_book,2026-07-31,False,False,0.2866858336098592
+09785EAQ4,Bonanza Re 2024-1 Class C,Bonanza Re 2024-1,C,United States,Multiperil,809298.0,latest_book,2026-07-31,False,False,0.28619710831498474
+975660AE1,Winston Re 2026-1 Class B,Winston Re 2026-1,B,United States,Windstorm,801000.0,latest_book,2026-07-31,False,False,0.2832626347282494
+80000YAA5,Sanders Re III 2022-3 Class A,Sanders Re III 2022-3,A,United States,Multiperil,800125.0,latest_book,2026-07-31,False,False,0.2829532030111617
+037987AD6,Aquila Re I 2026-1 Class B-1,Aquila Re I 2026-1,B-1,United States,Multiperil,787935.0,latest_book,2026-07-31,False,False,0.27864237714682044
+80001VAB8,Sanders Re III 2026-2 Class A-2,Sanders Re III 2026-2,A-2,United States,Multiperil,786660.0,latest_book,2026-07-31,False,False,0.2781914909304927
+XS3332992752,Baltic PCC 2026-1 Class A,Baltic PCC 2026-1,A,Europe,Terrorism,773064.0,latest_book,2026-07-31,False,False,0.27338345250132257
+XS3216208689,Hexagon IV Re 2025-1 Class A,Hexagon IV Re 2025-1,A,Europe,Multiperil,771377.0,latest_book,2026-07-31,False,False,0.2727868681507776
+37173WAA0,Genesee Street Re 2025-1 Class A,Genesee Street Re 2025-1,A,United States,Windstorm,765119.0,latest_book,2026-07-31,False,False,0.2705738125101666
+76091DAB7,Residential Re 2025-I Class 14,Residential Re 2025-I,14,United States,Multiperil,748091.0,latest_book,2026-07-31,False,False,0.2645520944775166
+972917AA6,Windrose Re 2026-1 Class A,Windrose Re 2026-1,A,United States,Windstorm,739099.0,latest_book,2026-07-31,False,False,0.26137219733459977
+16140YAA0,Chartwell Re 2025-1 Class A,Chartwell Re 2025-1,A,United States,Windstorm,735063.0,latest_book,2026-07-31,False,False,0.2599449214372674
+XS2788028178,Azzurro Re II DAC 2024-1 Class A,Azzurro Re II DAC 2024-1,A,Europe,Earthquake,730696.0,latest_book,2026-07-31,False,False,0.25840059194181386
+74639NAE3,Purple Re 2025-1 Class B,Purple Re 2025-1,B,United States,Windstorm,724633.0,latest_book,2026-07-31,False,False,0.25625649536958245
+49835JAC0,Kizuna Re III 2026-1 Class A,Kizuna Re III 2026-1,A,Japan,Earthquake,715152.0,latest_book,2026-07-31,False,False,0.25290367010134457
+09610NAB8,Bluebonnet Re 2025-1 Class B,Bluebonnet Re 2025-1,B,United States,Windstorm,705387.0,latest_book,2026-07-31,False,False,0.24945041213864627
+76870YAF9,Riverfront Re 2025 Class A,Riverfront Re 2025,A,United States,Multiperil,700018.0,latest_book,2026-07-31,False,False,0.24755173912259637
+975660AC5,Winston Re 2025-1 Class A,Winston Re 2025-1,A,United States,Windstorm,698996.0,latest_book,2026-07-31,False,False,0.24719032287703796
+900442AA2,Turris Re 2025-1 Class A,Turris Re 2025-1,A,Israel,Earthquake,687000.0,latest_book,2026-07-31,False,False,0.24294810244482812
+89009PAE8,Tomoni Re Pte 2024-1 Class A,Tomoni Re Pte 2024-1,A,Japan,Multiperil,686130.0,latest_book,2026-07-31,False,False,0.24264043890898096
+096003AF5,Blue Ridge Re 2025-1 Class D,Blue Ridge Re 2025-1,D,United States,Windstorm,683599.0,latest_book,2026-07-31,False,False,0.24174538556503938
+577092BJ7,Matterhorn Re 2026-3 Class C,Matterhorn Re 2026-3,C,Global,Earthquake,682931.0,latest_book,2026-07-31,False,False,0.24150915655130847
+62865LAH0,Mystic Re IV 2025-1 Class C,Mystic Re IV 2025-1,C,United States,Multiperil,681370.0,latest_book,2026-07-31,False,False,0.24095713036802408
+XS2969300081,MMIFS Re 2025-1 Class A,MMIFS Re 2025-1,A,Canada,Multiperil,675228.0,latest_book,2026-07-31,False,False,0.23878509653219274
+608800AK4,Mona Lisa Re 2025-1 Class B,Mona Lisa Re 2025-1,B,United States,Multiperil,673254.0,latest_book,2026-07-31,False,False,0.23808701857844297
+74639NAD5,Purple Re 2025-1 Class A,Purple Re 2025-1,A,United States,Windstorm,673140.0,latest_book,2026-07-31,False,False,0.23804670404615955
+57839MAC2,Mayflower Re 2024-1 Class A,Mayflower Re 2024-1,A,United States,Windstorm,662643.0,latest_book,2026-07-31,False,False,0.23433458434985188
+XS2799645606,IBRD CAR 133 Class B,IBRD CAR 133,B,Mexico,Earthquake,656436.0,latest_book,2026-07-31,False,False,0.23213956415789402
+577092BH1,Matterhorn Re 2026-3 Class B,Matterhorn Re 2026-3,B,United States,Earthquake,652935.0,latest_book,2026-07-31,False,False,0.23090148365329527
+608800AJ7,Mona Lisa Re 2025-1 Class A,Mona Lisa Re 2025-1,A,United States,Multiperil,650106.0,latest_book,2026-07-31,False,False,0.22990104670741984
+XS2809694198,IBRD CAR 135 Class D,IBRD CAR 135,D,Mexico,Windstorm,648370.0,latest_book,2026-07-31,False,False,0.22928713418071792
+36779CAG1,Gateway Re 2024-1 Class AA,Gateway Re 2024-1,AA,United States,Windstorm,646230.0,latest_book,2026-07-31,False,False,0.22853035260978352
+07304LAF8,Bayou Re 2026-1 Class A,Bayou Re 2026-1,A,United States,Windstorm,644760.0,latest_book,2026-07-31,False,False,0.22801050732507624
+03851YAA7,Aragonite Re 2024-1 Class A,Aragonite Re 2024-1,A,Global,Multiperil,634994.0,latest_book,2026-07-31,False,False,0.22455689572612983
+92851QAA7,Vitality Re XIV 2023 Class A,Vitality Re XIV 2023,A,United States,Mortality/Longevity/Disease,632900.0,latest_book,2026-07-31,False,False,0.22381638142260804
+80001TAC1,Sanders Re II 2025-1 Class B-1,Sanders Re II 2025-1,B-1,United States,Multiperil,627054.0,latest_book,2026-07-31,True,True,0.22174902391621434
+92335TAG4,Veraison Re 2026-1 Class B,Veraison Re 2026-1,B,United States,Earthquake,624719.0,latest_book,2026-07-31,False,False,0.22092328327690042
+27332EAC5,East Lane Re VII 2026-1 Class A,East Lane Re VII 2026-1,A,Global,Cyber,621776.0,latest_book,2026-07-31,False,False,0.21988253179874157
+89141WAQ5,Torrey Pines Re 2026-1 Class B,Torrey Pines Re 2026-1,B,United States,Earthquake,618018.0,latest_book,2026-07-31,False,False,0.21855356677838106
+54180BAA2,Titania Re 2026-1 Class A,Titania Re 2026-1,A,United States,Multiperil,616938.0,latest_book,2026-07-31,False,False,0.21817163963043287
+42815KAH5,Hestia Re 2026-1 Class D,Hestia Re 2026-1,D,United States,Windstorm,606937.0,latest_book,2026-07-31,False,False,0.2146349235131829
+36779CAS5,Gateway Re 2025-2 Class A,Gateway Re 2025-2,A,United States,Windstorm,599091.0,latest_book,2026-07-31,False,False,0.21186029351058883
+36779CAW6,Gateway Re 2026-1 Class AAA-2,Gateway Re 2026-1,AAA-2,United States,Multiperil,594673.0,latest_book,2026-07-31,False,False,0.21029792856648222
+92847CAB3,Vitality Re XV 2024 Class B,Vitality Re XV 2024,B,United States,Mortality/Longevity/Disease,592498.0,latest_book,2026-07-31,False,False,0.2095287697268643
+096003AD0,Blue Ridge Re 2025-1 Class B,Blue Ridge Re 2025-1,B,United States,Windstorm,587205.0,latest_book,2026-07-31,False,False,0.20765697306567002
+096003AC2,Blue Ridge Re 2025-1 Class A,Blue Ridge Re 2025-1,A,United States,Windstorm,586325.0,latest_book,2026-07-31,False,False,0.20734577316734185
+09610NAC6,Bluebonnet Re 2025-1 Class C,Bluebonnet Re 2025-1,C,United States,Windstorm,574852.0,latest_book,2026-07-31,False,False,0.2032885044928884
+888329AE9,Titania Re 2024-1 Class A,Titania Re 2024-1,A,United States,Multiperil,568943.0,latest_book,2026-07-31,False,False,0.20119886790286443
+577092BG3,Matterhorn Re 2026-3 Class A,Matterhorn Re 2026-3,A,United States,Earthquake,562000.0,latest_book,2026-07-31,False,False,0.1987435714323048
+59013MAN2,Merna Re II 2025-1 Class A,Merna Re II 2025-1,A,United States,Windstorm,555410.0,latest_book,2026-07-31,False,False,0.19641310855732458
+203235AD8,Commonwealth Re 2026-1 Class A,Commonwealth Re 2026-1,A,United States,Multiperil,548753.0,latest_book,2026-07-31,False,False,0.19405895205372165
+54180BAB0,Titania Re 2026-1 Class B,Titania Re 2026-1,B,United States,Multiperil,548562.0,latest_book,2026-07-31,False,False,0.1939914075303345
+177510AT1,Citrus Re 2026-1 Class B,Citrus Re 2026-1,B,United States,Windstorm,543159.0,latest_book,2026-07-31,False,False,0.1920807108818492
+42815KAD4,Hestia Re 2025-1 Class B,Hestia Re 2025-1,B,United States,Windstorm,540123.0,latest_book,2026-07-31,False,False,0.19100707123261704
+80001QAB9,Sanders Re III 2023-1 Class B,Sanders Re III 2023-1,B,United States,Multiperil,537557.0,latest_book,2026-07-31,False,False,0.19009964061999196
+04227FAH8,Armor Re II 2026-1 Class B,Armor Re II 2026-1,B,United States,Multiperil,533556.0,latest_book,2026-07-31,False,False,0.1886847419913431
+888329AF6,Titania Re 2024-1 Class B,Titania Re 2024-1,B,United States,Multiperil,527697.0,latest_book,2026-07-31,False,False,0.18661278721372412
+90009JAA8,Turicum Re 2026-1 A,Turicum Re 2026-1 A,,Global,Multiperil,521000.0,latest_book,2026-07-31,False,False,0.18424448526019718
+177510AP9,Citrus Re 2024-1 Class B,Citrus Re 2024-1,B,United States,Windstorm,518363.0,latest_book,2026-07-31,False,False,0.183311946473957
+98740RAB5,Yosemite Re 2025-1 Class A,Yosemite Re 2025-1,A,United States,Multiperil,516930.0,latest_book,2026-07-31,False,False,0.18280518573042942
+04401RAA5,Ashera Re 2024-1 Class A,Ashera Re 2024-1,A,Global,Earthquake,508176.0,latest_book,2026-07-31,False,False,0.17970945401456037
+539694AC3,Locke Tavern Re 2026-1 Class B,Locke Tavern Re 2026-1,B,United States,Multiperil,507269.0,latest_book,2026-07-31,False,False,0.1793887059375335
+982533AB7,Wrigley Re 2023-1 Class A,Wrigley Re 2023-1,A,Global,Multiperil,507025.0,latest_book,2026-07-31,False,False,0.17930241869299707
+63901CAC5,Nature Coast Re 2024-1 Class A,Nature Coast Re 2024-1,A,United States,Windstorm,506074.0,latest_book,2026-07-31,False,False,0.17896611062105378
+45870GAF3,Integrity Re III 2025-1 Class D,Integrity Re III 2025-1,D,United States,Windstorm,503383.0,latest_book,2026-07-31,False,False,0.1780144754774162
+037987AA2,Aquila Re I 2024-1 Class A-1,Aquila Re I 2024-1,A-1,United States,Multiperil,502086.0,latest_book,2026-07-31,False,False,0.17755580926363024
+755933AA6,Recoletos Re DAC 2024-1 Class A,Recoletos Re DAC 2024-1,A,United States,Windstorm,501175.0,latest_book,2026-07-31,False,False,0.17723364664161098
+83423TAA9,Solis Re 2025-1 Class A,Solis Re 2025-1,A,United States,Windstorm,500703.0,latest_book,2026-07-31,False,False,0.1770667303325077
+89141WAR3,Torrey Pines Re 2026-1 Class C,Torrey Pines Re 2026-1,C,United States,Earthquake,498472.0,latest_book,2026-07-31,False,False,0.17627776786299618
+88577CAE1,3264 Re 2025-1 Class A,3264 Re 2025-1,A,Global,Multiperil,496646.0,latest_book,2026-07-31,False,False,0.17563202807396522
+04227FAG0,Armor Re II 2026-1 Class A,Armor Re II 2026-1,A,United States,Multiperil,493616.0,latest_book,2026-07-31,False,False,0.17456051024222166
+88577CAF8,3264 Re 2025-1 Class B,3264 Re 2025-1,B,Global,Earthquake,492866.0,latest_book,2026-07-31,False,False,0.17429528305614653
+785628AA6,Sabine Re 2024-1 Class A,Sabine Re 2024-1,A,United States,Windstorm,492514.0,latest_book,2026-07-31,False,False,0.17417080309681526
+177510AQ7,Citrus Re 2025-1 Class A,Citrus Re 2025-1,A,United States,Windstorm,491936.0,latest_book,2026-07-31,False,False,0.17396640134541336
+177510AS3,Citrus Re 2026-1 Class A,Citrus Re 2026-1,A,United States,Windstorm,482592.0,latest_book,2026-07-31,False,False,0.1706620242431652
+62865LAK3,Mystic Re IV 2026-1 Class B,Mystic Re IV 2026-1,B,United States,Multiperil,482461.0,latest_book,2026-07-31,False,False,0.17061569789466408
+XS3256187280,MMIFS Re 2026-1 Class A,MMIFS Re 2026-1,A,Canada,Multiperil,474244.0,latest_book,2026-07-31,False,False,0.16770986884402486
+XS3075450471,Lion Re DAC 2025-1 Class B,Lion Re DAC 2025-1,B,Europe,Earthquake,472860.0,latest_book,2026-07-31,False,False,0.1672204362766542
+42703VAK9,Herbie Re 2024-2 Class B,Herbie Re 2024-2,B,United States,Multiperil,466504.0,latest_book,2026-07-31,False,False,0.16497272428372942
+63901CAB7,Nature Coast Re 2023-1 Class B,Nature Coast Re 2023-1,B,United States,Windstorm,462668.0,latest_book,2026-07-31,False,False,0.1636161756360171
+42703VAJ2,Herbie Re 2024-2 Class A,Herbie Re 2024-2,A,United States,Multiperil,460753.0,latest_book,2026-07-31,False,False,0.16293896222090523
+42815KAF9,Hestia Re 2026-1 Class B,Hestia Re 2026-1,B,United States,Windstorm,460405.0,latest_book,2026-07-31,False,False,0.16281589680656636
+613752AF1,Montoya Re 2025-2 Class A,Montoya Re 2025-2,A,United States,Multiperil,450059.0,latest_book,2026-07-31,False,False,0.15915717618372183
+07304LAD3,Bayou Re 2024-1 Class B,Bayou Re 2024-1,B,United States,Windstorm,446528.0,latest_book,2026-07-31,False,False,0.15790848659168008
+62865LAF4,Mystic Re IV 2025-1 Class A,Mystic Re IV 2025-1,A,United States,Multiperil,444907.0,latest_book,2026-07-31,False,False,0.15733524223350967
+41150NAA9,Harbor Crest Re 2026-1 Class A-1,Harbor Crest Re 2026-1,A-1,United States,Multiperil,441022.0,latest_book,2026-07-31,False,False,0.15596136540964045
+68252UAA3,1886 Re 2025-1 Class A,1886 Re 2025-1,A,United States,Windstorm,439063.0,latest_book,2026-07-31,False,False,0.15526859199961218
+76091BAC9,Residential Re 2024-I Class 14,Residential Re 2024-I,14,United States,Multiperil,436476.0,latest_book,2026-07-31,False,False,0.154353735025777
+76112AAC6,Residential Re 2024-II Class 2,Residential Re 2024-II,2,United States,Multiperil,434804.0,latest_book,2026-07-31,False,False,0.1537624552189535
+577092AX7,Matterhorn Re 2025-1 Class B,Matterhorn Re 2025-1,B,Global,Multiperil,433210.0,latest_book,2026-07-31,False,False,0.1531987590394818
+39526JAA9,Greengrove Re 2025-1 Class A,Greengrove Re 2025-1,A,United States,Fire,430989.0,latest_book,2026-07-31,False,False,0.1524133329324513
+05826BAB2,Baldwin Re 2023-1 Class A,Baldwin Re 2023-1,A,United States,Multiperil,428710.0,latest_book,2026-07-31,False,False,0.15160739592303096
+80001QAA1,Sanders Re III 2023-1 Class A,Sanders Re III 2023-1,A,United States,Multiperil,426807.0,latest_book,2026-07-31,False,False,0.15093442614289632
+177510AR5,Citrus Re 2025-1 Class B,Citrus Re 2025-1,B,United States,Windstorm,420680.0,latest_book,2026-07-31,False,False,0.14876769685078645
+36779CAM8,Gateway Re 2025-1 Class AAA,Gateway Re 2025-1,AAA,United States,Windstorm,420236.0,latest_book,2026-07-31,False,False,0.14861068235662997
+76091JAB4,Residential Re 2025-II Class 5,Residential Re 2025-II,5,United States,Multiperil,418488.0,latest_book,2026-07-31,False,False,0.14799252619495085
+XS2728630596,Blue Sky Re DAC 2023-1,Blue Sky Re DAC 2023-1,,Europe,Windstorm,413717.0,latest_book,2026-07-31,False,False,0.14630532765526486
+547915AE8,Lower Ferry Re 2026-1 Class C,Lower Ferry Re 2026-1,C,United States,Windstorm,413669.0,latest_book,2026-07-31,False,False,0.14628835311535604
+76091JAA6,Residential Re 2025-II Class 2,Residential Re 2025-II,2,United States,Multiperil,412125.0,latest_book,2026-07-31,False,False,0.14574233874828937
+83087AAA7,Skyline Re II 2025-1 Class A,Skyline Re II 2025-1,A,United States,Multiperil,407715.0,latest_book,2026-07-31,False,False,0.14418280289416754
+42703VAF0,Herbie Re 2022-1 Class A,Herbie Re 2022-1,A,United States,Earthquake,401173.0,latest_book,2026-07-31,False,False,0.14186931455909613
+49407PAS9,Kilimanjaro III Re 2026-2 Class B-2,Kilimanjaro III Re 2026-2,B-2,Global,Multiperil,399760.0,latest_book,2026-07-31,False,False,0.14136962654053056
+63901CAE1,Nature Coast Re 2025-2 Class A,Nature Coast Re 2025-2,A,United States,Windstorm,394511.0,latest_book,2026-07-31,False,False,0.13951338987425269
+975660AB7,Winston Re 2024-1 Class B,Winston Re 2024-1,B,United States,Windstorm,392050.0,latest_book,2026-07-31,False,False,0.1386430910676781
+42703VAL7,Herbie Re 2024-2 Class C,Herbie Re 2024-2,C,United States,Multiperil,384151.0,latest_book,2026-07-31,False,False,0.13584971834393475
+92847CAA5,Vitality Re XV 2024 Class A,Vitality Re XV 2024,A,United States,Mortality/Longevity/Disease,374511.0,latest_book,2026-07-31,False,False,0.13244066491224896
+16140YAE2,Chartwell Re 2026-1 Class E,Chartwell Re 2026-1,E,United States,Windstorm,364088.0,latest_book,2026-07-31,False,False,0.1287547142983007
+539694AB5,Locke Tavern Re 2026-1 Class A,Locke Tavern Re 2026-1,A,United States,Multiperil,357768.0,latest_book,2026-07-31,False,False,0.12651973321030752
+92849FAA6,Vitality Re XVI 2025 Class A,Vitality Re XVI 2025,A,United States,Mortality/Longevity/Disease,357313.0,latest_book,2026-07-31,False,False,0.12635882871742193
+49407PAN0,Kilimanjaro III Re 2026-1 Class B-1,Kilimanjaro III Re 2026-1,B-1,Global,Multiperil,355733.0,latest_book,2026-07-31,False,False,0.12580008344542365
+36779CAX4,Gateway Re 2026-1 Class AA,Gateway Re 2026-1,AA,United States,Multiperil,350561.0,latest_book,2026-07-31,False,False,0.12397107677024949
+35087TAH1,Four Lakes Re 2024-1 Class B,Four Lakes Re 2024-1,B,United States,Multiperil,342091.0,latest_book,2026-07-31,False,False,0.1209757777488409
+92851QAB5,Vitality Re XIV 2023 Class B,Vitality Re XIV 2023,B,United States,Mortality/Longevity/Disease,335553.0,latest_book,2026-07-31,False,False,0.11866370395876188
+88577CAL5,3264 Re 2026-1 Class B,3264 Re 2026-1,B,Global,Multiperil,330832.0,latest_book,2026-07-31,False,False,0.1169941872314809
+45870GAB2,Integrity Re III 2025-1 Class A-2,Integrity Re III 2025-1,A-2,United States,Windstorm,324402.0,latest_book,2026-07-31,False,False,0.1147203061561967
+35087TAE8,Four Lakes Re 2023-1 Class A,Four Lakes Re 2023-1,A,United States,Multiperil,317941.0,latest_book,2026-07-31,False,False,0.1124354623572214
+49407PAR1,Kilimanjaro III Re 2026-2 Class A-2,Kilimanjaro III Re 2026-2,A-2,Global,Multiperil,310798.0,latest_book,2026-07-31,False,False,0.10990943863704176
+49407PAP5,Kilimanjaro III Re 2026-1 Class C-1,Kilimanjaro III Re 2026-1,C-1,Global,Multiperil,310767.0,latest_book,2026-07-31,False,False,0.10989847591335065
+80001AAA6,Sanders Re II 2025-2 Class A-1,Sanders Re II 2025-2,A-1,United States,Multiperil,310354.0,latest_book,2026-07-31,False,False,0.10975242414288529
+608800AH1,Mona Lisa Re 2024-1 Class A,Mona Lisa Re 2024-1,A,United States,Multiperil,308643.0,latest_book,2026-07-31,False,False,0.10914735252238586
+62984JAA6,Nakama Re Pte. 2021-1 Class 1,Nakama Re Pte. 2021-1,1,Japan,Earthquake,306770.0,latest_book,2026-07-31,False,False,0.10848499182969422
+037987AB0,Aquila Re I 2024-1 Class B-1,Aquila Re I 2024-1,B-1,United States,Multiperil,305832.0,latest_book,2026-07-31,False,False,0.10815328102897624
+XS2721087653,Taranis Re DAC 2023-1 Class A,Taranis Re DAC 2023-1,A,Europe,Multiperil,302968.0,latest_book,2026-07-31,False,False,0.1071404668144173
+XS3400575893,Sanders Re III 2026-3 Class A,Sanders Re III 2026-3,A,United States,Multiperil,297139.0,latest_book,2026-07-31,False,False,0.10507912112424132
+096003AE8,Blue Ridge Re 2025-1 Class C,Blue Ridge Re 2025-1,C,United States,Windstorm,296440.0,latest_book,2026-07-31,False,False,0.10483192938681929
+XS3356128507,Asian Development Bank Tajikistan Disaster Relief Notes,Asian Development Bank Tajikistan Disaster Relief Notes,,Tajikistan,Multiperil,292824.0,latest_book,2026-07-31,False,False,0.10355318071368902
+410290AA8,Handshake Re 2025-1 Class A,Handshake Re 2025-1,A,United States,Windstorm,291530.0,latest_book,2026-07-31,False,False,0.10309557540864737
+62865LAJ6,Mystic Re IV 2026-1 Class A,Mystic Re IV 2026-1,A,United States,Multiperil,284360.0,latest_book,2026-07-31,False,False,0.10056000350976904
+577092AW9,Matterhorn Re 2025-1 Class A,Matterhorn Re 2025-1,A,Global,Multiperil,281500.0,latest_book,2026-07-31,False,False,0.0995486038402025
+62865LAG2,Mystic Re IV 2025-1 Class B,Mystic Re IV 2025-1,B,United States,Multiperil,280646.0,latest_book,2026-07-31,False,False,0.09924659848432495
+42703VAM5,Herbie Re 2025-1 Class A,Herbie Re 2025-1,A,Global,Multiperil,274089.0,latest_book,2026-07-31,False,False,0.09692780560553202
+49835JAB2,Kizuna Re III 2024-1 Class A,Kizuna Re III 2024-1,A,Japan,Earthquake,270083.0,latest_book,2026-07-31,False,False,0.09551113879564267
+86944RAH1,Sutter Re 2026-1 Class F,Sutter Re 2026-1,F,United States,Earthquake,266866.0,latest_book,2026-07-31,False,False,0.09437349098550438
+76091DAA9,Residential Re 2025-I Class 13,Residential Re 2025-I,13,United States,Multiperil,266851.0,latest_book,2026-07-31,False,False,0.09436818644178287
+36779CAQ9,Gateway Re 2025-1 Class A,Gateway Re 2025-1,A,United States,Windstorm,264820.0,latest_book,2026-07-31,False,False,0.09364995122189139
+45870GAD8,Integrity Re III 2025-1 Class B-2,Integrity Re III 2025-1,B-2,United States,Windstorm,263104.0,latest_book,2026-07-31,False,False,0.09304311142015147
+12423PAC2,Buttonwood Re 2026-1 Class C,Buttonwood Re 2026-1,C,United States,Windstorm,263000.0,latest_book,2026-07-31,False,False,0.09300633325034906
+92853KAB6,Vitality Re XVII 2026 Class B,Vitality Re XVII 2026,B,United States,Mortality/Longevity/Disease,255831.0,latest_book,2026-07-31,False,False,0.09047111498771881
+42815KAG7,Hestia Re 2026-1 Class C,Hestia Re 2026-1,C,United States,Windstorm,244746.0,latest_book,2026-07-31,False,False,0.08655105717752824
+76114NAB8,Residential Re 2021-I Class 12,Residential Re 2021-I,12,United States,Multiperil,199413.0,latest_book,2026-07-31,False,False,0.07051966514240249
+62984JAD0,Nakama Re 2025-1 Class 1,Nakama Re 2025-1,1,Japan,Earthquake,149454.0,latest_book,2026-07-31,False,False,0.05285235182356528
+33975CAK1,FloodSmart Re 2022-1 Class B,FloodSmart Re 2022-1,B,United States,Flood,37641.0,latest_book,2026-07-31,False,False,0.01331122201473912
+42815KAA0,Hestia Re 2022-1 Class A,Hestia Re 2022-1,A,United States,Windstorm,4635.0,latest_book,2026-07-31,False,False,0.0016391040099443645
+49407PAA8,Kilimanjaro III Re 2019-1 Class A-1,Kilimanjaro III Re 2019-1,A-1,United States,Multiperil,13765438.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+011396AA6,Alamo Re 2020-1 Class A,Alamo Re 2020-1,A,United States,Windstorm,12149984.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+49407PAC4,Kilimanjaro III Re 2019-1 Class A-2,Kilimanjaro III Re 2019-2,A-2,United States,Multiperil,10170164.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+608800AC2,Mona Lisa Re 2020-1 Class A,Mona Lisa Re 2020-1,A,United States,Multiperil,5841300.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+42703VAA1,Herbie Re 2020-1 Class A,Herbie Re 2020-1,A,United States,Multiperil,4976281.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+494074AL1,Kilimanjaro Re 2018-2 Class B-2,Kilimanjaro Re 2018-2,B-2,United States,Multiperil,4830523.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+10260PAC2,Bowline Re 2019-1 Class B,Bowline Re 2019-1,B,United States,Multiperil,4566429.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+80001MAA0,Sanders Re II 2021-2 Class A,Sanders Re II 2021-2,A,United States,Multiperil,4181235.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+10260PAB4,Bowline Re 2019-1 Class A,Bowline Re 2019-1,A,United States,Multiperil,3879641.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+30014LAF1,Everglades Re II 2021-1 Class A,Everglades Re II 2021-1,A,United States,Windstorm,3838215.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+095538AD6,Blue Halo Re 2020-1 Class A,Blue Halo Re 2020-1,A,United States,Windstorm,3591411.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+62865LAB3,Mystic Re IV 2021-2 Class A,Mystic Re IV 2021-2,A,United States,Multiperil,3371375.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+05826BAA4,Baldwin Re 2021-1 Class A,Multiperil - 6.0 (continued) Baldwin Re 2021-1,A,United States,Multiperil,3113600.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+011395AG5,Alamo Re Ltd 2021-1 Class A,Alamo Re 2021-1,A,United States,Windstorm,2783250.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+80000VAA1,Sanders Re II 2020-1 Class A,Sanders Re II 2020-1,A,United States,Multiperil,2685773.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+494074AK3,Kilimanjaro Re 2018-2 Class A-2,Kilimanjaro Re 2018-2,A-2,United States,Multiperil,2530857.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+59165HAC3,MetroCat Re 2020-1 Class A,MetroCat Re 2020-1,A,United States,Multiperil,2439370.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+45833EAA5,Integrity Re 2020-1 Class A,Integrity Re 2020-1,A,United States,Windstorm,2038432.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+76119YAE3,Residential Re 2022-I Class 14,Residential Re 2022-I,14,United States,Multiperil,1985100.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+12765KAE5,Caelus Re 2018-1 Class A,Caelus Re 2018-1,A,United States,Multiperil,1970535.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+13947LAC6,Cape Lookout Re 2021-1 Class A,Cape Lookout Re 2021-1,A,United States,Windstorm,1962000.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+09785EAC5,Bonanza Re 2020-1 Class A,Bonanza Re 2020-1,A,United States,Multiperil,1937925.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+888329AA7,Titania Re 2021-1 Class A,Titania Re 2021-1,A,United States,Multiperil,1911400.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+62865LAA5,Mystic Re IV 2021-1 Class A,Mystic Re IV 2021-1,A,United States,Multiperil,1835653.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+76124AAB4,Residential Re 2020-I Class 13,Residential Re 2020-I,13,United States,Multiperil,1746159.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+35087TAC2,Four Lakes Re 2021-1 Class A,Four Lakes Re 2021-1,A,United States,Multiperil,1716750.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+30014LAE4,Everglades II 2020-2 A,Everglades II 2020-2 A,,United States,Windstorm,1631685.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+76120AAB8,Residential Re 2020-II Class 3,Residential Re 2020-II,3,United States,Multiperil,1451599.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+09785EAD3,Bonanza Re 2020-2 Class A,Bonanza Re 2020-2,A,United States,Windstorm,1440234.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+27777RAA2,Easton Re 2020-1 Class A,Easton Re 2020-1,A,United States,Multiperil,1355998.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+76120AAC6,Residential Re 2020-II Class 4,Residential Re 2020-II,4,United States,Multiperil,1260625.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+76120FAD3,Residential Re 2019-II Class 2,Residential Re 2019-II,2,United States,Multiperil,1233958.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+12765MAA9,Caelus Re 2020-1 Class A-1,Caelus Re 2020-1,A-1,United States,Multiperil,1114400.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+76120FAB7,Residential Re 2019-I Class 13,Residential Re 2019-I,13,United States,Multiperil,1072550.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+011395AH3,Alamo Re 2022-1 Class A,Alamo Re 2022-1,A,United States,Windstorm,981500.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+80001PAA3,Sanders Re II 2021-1 Class A,Sanders Re II 2021-1,A,United States,Multiperil,964000.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+76114NAF9,Residential Re 2021-II Class 3,Residential Re 2021-II,3,United States,Multiperil,961750.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+86310AAA9,Stratosphere Re 2020-1 Class A,Stratosphere Re 2020-1,A,United States,Multiperil,564819.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+31970MAA0,First Coast Re 2019-1 Class A,First Coast Re 2019-1,A,United States,Windstorm,496766.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+76120FAA9,Residential Re 2019-I Class 12,Residential Re 2019-I,12,United States,Multiperil,472276.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+12765KAB1,Caelus Re V 2017-1 Class B,Caelus Re V 2017-1,B,United States,Multiperil,284797.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+12765KAC9,Caelus Re V 2017-1 Class C,Caelus Re V 2017-1,C,United States,Multiperil,158500.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+JK1071865,Espada Reinsurance 2016-1 Class 20,Espada Reinsurance 2016-1,20,United States,Multiperil,82269.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+177510AH7,Citrus Re 2017-1 Class A,Citrus Re 2017-1,A,United States,Windstorm,44004.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+76118GAA1,Residential Re 2016-I Class 10,Residential Re 2016-I,10,United States,Multiperil,33829.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+12765KAF2,Caelus Re 2018-1 Class B,Caelus Re 2018-1,B,United States,Multiperil,21900.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+12765KAG0,Caelus Re 2018-1 Class C,Caelus Re 2018-1,C,United States,Multiperil,16251.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+562011AB2,Manatee Re III 2019-1 Class B,Manatee Re III 2019-1,B,United States,Windstorm,10140.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,
+12765KAD7,Caelus Re V 2017-1 Class D,Caelus Re V 2017-1,D,United States,Multiperil,140.0,ian_pre_us_wind_multiperil,2022-07-31,False,False,

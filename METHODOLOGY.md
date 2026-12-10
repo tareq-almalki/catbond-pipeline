@@ -155,3 +155,33 @@ Views (`db/views.sql`): `v_catbond_holdings`, `v_exposure_by_region_peril`, `v_e
 
 `python -m catbond.pipeline dq` writes `dq_results`, `output/dq_results.csv`, `output/dq_summary.md`, and
 exits 1 if any critical check fails.
+
+## 7. Deal metadata and the EL proxy
+
+**Source and rules** (`data/reference/README.md`). Filings carry no expected loss, attachment probability
+or trigger type. `data/reference/deal_metadata.csv` holds them per deal class (or per deal for sponsor /
+trigger / size), each row with a `source_url`, a `source_method` and `verified=false` until checked by a
+person. Values the source does not state are left blank; conflicting per-class figures are left blank and
+described in `notes`. Artemis deal-directory pages refuse automated clients (HTTP 403), so they were not
+fetched; rows marked `web_search_summary` come from search results summarising the cited page and were
+cross-checked against the spreads in the fund's own schedule (every available check agreed: e.g. Alamo Re
+2026-1 A/B/C 5.25/7.25/10.5% vs 525/725/1,050 bps; IBRD CAR 132 A 4% risk margin + 0.22% funding margin =
+422 bps).
+
+**Matching** (`enrich/metadata.py`): CSV `deal_key = name_key("<deal> Class <class>")` against every
+description a bond has had; exact key, else fuzzy (token-set ≥ 95, same class, identical numeric tokens),
+else a class-blank deal row (sponsor / trigger only). The numeric-token guard exists because series names
+such as `2025-1` and `2026-1` are one character apart.
+
+**Coverage at 2026-07-31** (by fair value): 28.5% any metadata, 12.6% with EL, 11.6% with trigger type,
+0% verified. Below the plan's 60% target; see PROGRESS.md for why and the worklist
+(`data/reference/metadata_worklist.csv`) for what is left.
+
+**EL proxy (optimizer only, `enrich/el_proxy.py`).** For bonds without a published EL:
+`EL_proxy = spread / m`, `m` = median spread-to-EL multiple of bonds in the same period that have both a
+published EL and a positive margin (≥ 5 such bonds; otherwise pooled across all periods). Flags:
+`el_source ∈ {published, published_unverified, proxy, missing}`. Zero-margin discount notes and fixed
+coupons get no proxy (`missing`) and are excluded from the optimizer. At 2026-07-31, m = 4.18 from 15
+bonds (range 2.0-6.8). Limitation: the multiple falls as EL rises (Alamo Re C at 2.1x vs Sanders Re II A-2
+at 6.8x), so one median overstates EL for low-risk bonds and understates it for high-risk ones. Optimizer
+results are reported with and without proxied bonds.

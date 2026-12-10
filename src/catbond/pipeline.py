@@ -158,8 +158,28 @@ def dq() -> int:
     return 1 if failed else 0
 
 
+# ---- enrich ---------------------------------------------------------------------------------------
+def enrich() -> int:
+    """Load data/reference/deal_metadata.csv, match it to bonds, report coverage, refresh the worklist."""
+    from catbond.db import load as db
+    from catbond.enrich import metadata
+
+    with db.connect() as con:
+        db.create_views(con)
+        stats = metadata.load_metadata(con)
+        cov = metadata.coverage(con)
+        work = metadata.build_worklist(con)
+    config.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    cov.to_csv(config.OUTPUT_DIR / "metadata_coverage.csv", index=False)
+    work.to_csv(metadata.WORKLIST_CSV, index=False)
+    print(stats)
+    print(cov.tail(6).round(1).to_string(index=False))
+    print(f"Worklist ({len(work)} rows, unmatched first by value): {metadata.WORKLIST_CSV}")
+    return 0
+
+
 # ---- CLI ------------------------------------------------------------------------------------------
-STAGES = {"ingest": ingest, "load": load, "dq": dq}
+STAGES = {"ingest": ingest, "load": load, "enrich": enrich, "dq": dq}
 EXTRA = {"parse": parse}
 
 
