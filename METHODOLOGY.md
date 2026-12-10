@@ -44,3 +44,59 @@ N-CSR 0001193125-23-004677; the original is kept as a fallback document).
 
 Pre-2019 history (Form N-Q for Jan/Jul and N-CSR(S) for Apr/Oct, back to 2014) exists on EDGAR but has no
 XML and is outside the plan's N-PORT scope; it is not ingested.
+
+## 4. Parsing
+
+### 4.1 HTML schedule (`parse/schedule_html.py`)
+A state machine walks every table row from the `EVENT LINKED BONDS - x%` header to `TOTAL NET ASSETS`.
+- **Headers** `<label> - <pct>%` are classified by vocabulary: sections (EVENT LINKED BONDS, QUOTA SHARES AND
+  OTHER REINSURANCE-RELATED SECURITIES, LIMITED LIABILITY PARTNERSHIP(S), SHORT-TERM INVESTMENTS),
+  subsections (PARTICIPATION NOTES, PREFERENCE SHARES, PRIVATE FUND UNITS, Money Market Fund(s), U.S.
+  Treasury Bills, Operating Companies), perils (Earthquake, Windstorm, Multiperil, Flood, Fire, Brushfire,
+  Cyber, Terrorism, Marine/Energy, Mortality/Longevity(/Disease), Other) and regions (United States,
+  Global, Japan, Europe, Mexico, Chile, Canada, New Zealand, Great Britain, Jamaica, Israel, Tajikistan).
+  An unknown label is logged (`unknown_labels`) and treated as a region, or a peril if a region is open.
+- A `TOTAL <section>` row closes that section, so blocks that follow (e.g. PARTICIPATION NOTES printed as a
+  top-level block in 2019-2021) never inherit `EVENT LINKED BONDS`. A total row printed without the word
+  TOTAL (2023-01-31, quota shares) is recognised by its `(Cost $...)` and a known section label.
+- **Holding text and numbers may be split** over consecutive rows (name row then terms row; terms row then
+  numbers row; name row with numbers then terms row). Text is buffered until its numbers arrive; a
+  numbers-only row after a complete holding is a subtotal and is skipped.
+- Page furniture of the shareholder reports ("The accompanying Notes...", "Stone Ridge Funds | Annual
+  Report | ...", page numbers) is skipped. Rows between TOTAL INVESTMENTS and TOTAL NET ASSETS are not holdings.
+- Text: cp1252 characters mis-decoded as C1 controls are repaired (`\x97` em dash = zero value), zero-width
+  spaces removed, and dates broken by a line wrap inside the year (`04/30/202 7`) re-joined.
+- **Validation:** for all 29 periods the parsed event-linked total equals the schedule's TOTAL EVENT LINKED
+  BONDS row (max difference $1, the schedule's own rounding in 2026-01-31) and all holdings sum to TOTAL
+  INVESTMENTS.
+
+### 4.2 Coupon terms (`normalize/coupon.py`)
+Index codes: `TBILL_3M` (T-Bill 3 Month / 3 Month US Treasury Bill Rate / ... Money Market Yield),
+`MMF` (Treasury Money Market Fund), `LIBOR_1M/3M/6M`, `EURIBOR_3M`, `SOFR`, `SOFR_1M/3M`, `TERM_SOFR_3M`
+(TSFR3M), `CORRA`, `FIXED`. `spread_bps` is the margin over the index. A coupon printed as the index
+alone ("(3 Month US Treasury Bill Rate)") is a zero margin. **Zero-margin notes** (e.g. Bonanza Re, Gateway
+Re, Everglades Re II 2023 short-dated classes, `+ 0.000%`) are bought below par, so their coupon margin
+understates their yield; analytics flag them rather than treating 0 bps as the spread. Fixed coupons
+(e.g. Resilience Re zero-coupon notes) have `spread_bps = NULL` and `fixed_rate_pct`.
+
+### 4.3 N-PORT XML (`parse/nport_xml.py`)
+Per `invstOrSec`: name, title, LEI, CUSIP, ISIN / other identifier, balance and units (PA principal, NS
+shares), currency and `exchangeRt` (foreign units per USD, e.g. EUR 0.97843 on 2022-07-31), `valUSD`,
+`pctVal` (percent of net assets), asset / issuer category, country, fair-value level, restricted flag,
+maturity, coupon kind, annualised rate, default flag. Fund level: total assets, liabilities, net assets,
+series name/LEI, report date. Placeholder identifiers (`000000000`, `N/A`) are treated as missing.
+
+### 4.4 Reconcile (`parse/reconcile.py`)
+Every schedule row is paired with at most one XML holding, greedy by score: `exact` (value within $1.50
+and principal/shares within 1), `value_name` (value within 0.5%, name similarity ≥ 70), `bal_name`
+(principal equal, similarity ≥ 80), `fuzzy` (similarity ≥ 88). Similarity = rapidfuzz token-set ratio on
+normalised names (`normalize/names.py`: upper case, punctuation, legal suffixes, "Re"/"Class"/"Series"
+removed). Leftovers are kept as `html_only` / `xml_only`.
+Event-linked match rate: 97.6%-100% per period (all 28 XML periods). Unmatched event-linked rows are new
+issues present in the schedule but not (yet) in the N-PORT XML, or tranches the XML aggregates
+(e.g. Residential Re 2020-II, 2020-10-31).
+
+**Canonical value.** `fair_value_usd` is the schedule (HTML) value: it exists for every period, ties to the
+published section totals, and for Apr/Oct comes from the reviewed shareholder report. The XML value is
+kept as `xml_value_usd`; disagreements above 1% and $10,000 are logged. XML supplies identifiers, FX rate,
+fair-value level and the cross-check.

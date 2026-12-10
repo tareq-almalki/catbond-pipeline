@@ -1,0 +1,37 @@
+{
+  "2020-01-31": {
+    "why": "Part F, 2019-2023 layout, name and terms on separate rows (Acorn Re spot check)",
+    "html_source": "https://www.sec.gov/Archives/edgar/data/1581005/000114554920018237/d844899d8k.htm",
+    "html_fixture": "schedule_2020-01-31.html.gz",
+    "xml_source": "https://www.sec.gov/Archives/edgar/data/1581005/000114554920018237/primary_doc.xml",
+    "xml_fixture": "nport_2020-01-31.xml.gz"
+  },
+  "2021-01-31": {
+    "why": "Part F, name row carries the numbers and the terms follow on the next row",
+    "html_source": "https://www.sec.gov/Archives/edgar/data/1581005/000114554921019363/trustiipartf13121.htm",
+    "html_fixture": "schedule_2021-01-31.html.gz",
+    "xml_source": "https://www.sec.gov/Archives/edgar/data/1581005/000114554921019363/primary_doc.xml",
+    "xml_fixture": "nport_2021-01-31.xml.gz"
+  },
+  "2022-10-31": {
+    "why": "N-CSR/A annual report, 2019-2023 layout in one cell; Hurricane Ian post-event marks",
+    "html_source": "https://www.sec.gov/Archives/edgar/data/1581005/000119312523032768/d415971dncsra.htm",
+    "html_fixture": "schedule_2022-10-31.html.gz",
+    "xml_source": "https://www.sec.gov/Archives/edgar/data/1581005/000114554922080383/primary_doc.xml",
+    "xml_fixture": "nport_2022-10-31.xml.gz"
+  },
+  "2024-07-31": {
+    "why": "Part F, 2024+ layout with current rate and (Acquired ...; Cost ...)",
+    "html_source": "https://www.sec.gov/Archives/edgar/data/1581005/000114554924061849/trustiipartf73124.htm",
+    "html_fixture": "schedule_2024-07-31.html.gz",
+    "xml_source": "https://www.sec.gov/Archives/edgar/data/1581005/000114554924061849/primary_doc.xml",
+    "xml_fixture": "nport_2024-07-31.xml.gz"
+  },
+  "2025-04-30": {
+    "why": "N-CSRS, 2024+ layout with numbers on their own row and page footers",
+    "html_source": "https://www.sec.gov/Archives/edgar/data/1581005/000113322825007055/srt-efp16305_ncsrs.htm",
+    "html_fixture": "schedule_2025-04-30.html.gz",
+    "xml_source": "https://www.sec.gov/Archives/edgar/data/1581005/000114554925043980/primary_doc.xml",
+    "xml_fixture": "nport_2025-04-30.xml.gz"
+  }
+}

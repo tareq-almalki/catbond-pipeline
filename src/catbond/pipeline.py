@@ -78,8 +78,27 @@ def load_manifest() -> dict:
     return json.loads(MANIFEST.read_text(encoding="utf-8"))
 
 
+# ---- parse ----------------------------------------------------------------------------------------
+PARSE_SUMMARY = config.COVERAGE_DIR / "parse_summary.csv"
+
+
+def parse() -> int:
+    """Parse + reconcile every period and write a per-period summary (no warehouse writes)."""
+    from catbond.parse.run import parse_all, summary_frame
+
+    summary = summary_frame(parse_all(load_manifest()))
+    summary.to_csv(PARSE_SUMMARY, index=False)
+    cols = ["period_date", "html_source", "elb_rows", "elb_value_parsed", "elb_value_reported", "elb_match_rate"]
+    print(summary[cols].to_string(index=False))
+    gap = (summary.elb_value_parsed - summary.elb_value_reported).abs().max()
+    print(f"\nMax |parsed - reported| event-linked total across periods: ${gap:,.0f}")
+    print(f"Min event-linked reconcile match rate: {summary.elb_match_rate.min():.1%}")
+    print(f"Parse summary: {PARSE_SUMMARY}")
+    return 0
+
+
 # ---- CLI ------------------------------------------------------------------------------------------
-STAGES = {"ingest": ingest}
+STAGES = {"ingest": ingest, "parse": parse}
 
 
 def main(argv: list[str] | None = None) -> int:
