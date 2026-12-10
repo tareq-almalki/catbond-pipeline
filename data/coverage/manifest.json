@@ -1,0 +1,1106 @@
+{
+  "cik": "1581005",
+  "generated_on": "2026-12-10",
+  "filings": [
+    {
+      "accession": "0001193125-14-263815",
+      "form_type": "N-CSRS",
+      "filed_date": "2014-07-09",
+      "period_date": "2014-04-30",
+      "primary_document": "d739450dncsrs.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-15-005011",
+      "form_type": "N-CSR",
+      "filed_date": "2015-01-08",
+      "period_date": "2014-10-31",
+      "primary_document": "d829915dncsr.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-15-246220",
+      "form_type": "N-CSRS",
+      "filed_date": "2015-07-07",
+      "period_date": "2015-04-30",
+      "primary_document": "d925471dncsrs.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-16-424927",
+      "form_type": "N-CSR",
+      "filed_date": "2016-01-08",
+      "period_date": "2015-10-31",
+      "primary_document": "d87773dncsr.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-16-644315",
+      "form_type": "N-CSRS",
+      "filed_date": "2016-07-08",
+      "period_date": "2016-04-30",
+      "primary_document": "d116567dncsrs.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-17-005779",
+      "form_type": "N-CSR",
+      "filed_date": "2017-01-09",
+      "period_date": "2016-10-31",
+      "primary_document": "d144847dncsr.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-17-032971",
+      "form_type": "N-CSR/A",
+      "filed_date": "2017-02-07",
+      "period_date": "2016-10-31",
+      "primary_document": "d337398dncsra.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-17-225200",
+      "form_type": "N-CSRS",
+      "filed_date": "2017-07-10",
+      "period_date": "2017-04-30",
+      "primary_document": "d290577dncsrs.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-18-006124",
+      "form_type": "N-CSR",
+      "filed_date": "2018-01-08",
+      "period_date": "2017-10-31",
+      "primary_document": "d281568dncsr.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-18-213709",
+      "form_type": "N-CSRS",
+      "filed_date": "2018-07-06",
+      "period_date": "2018-04-30",
+      "primary_document": "d434247dncsrs.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-19-004570",
+      "form_type": "N-CSR",
+      "filed_date": "2019-01-08",
+      "period_date": "2018-10-31",
+      "primary_document": "d644035dncsr.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-19-007508",
+      "form_type": "N-CSR/A",
+      "filed_date": "2019-01-11",
+      "period_date": "2018-10-31",
+      "primary_document": "d644035dncsra.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-19-189300",
+      "form_type": "N-CSRS",
+      "filed_date": "2019-07-03",
+      "period_date": "2019-04-30",
+      "primary_document": "d741946dncsrs.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-19-258858",
+      "form_type": "NPORT-EX",
+      "filed_date": "2019-09-30",
+      "period_date": "2019-07-31",
+      "primary_document": "d803592dnportex.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001145549-19-054218",
+      "form_type": "NPORT-P",
+      "filed_date": "2019-12-30",
+      "period_date": "2019-10-31",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-20-004719",
+      "form_type": "N-CSR",
+      "filed_date": "2020-01-09",
+      "period_date": "2019-10-31",
+      "primary_document": "d822053dncsr.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001145549-20-018237",
+      "form_type": "NPORT-P",
+      "filed_date": "2020-03-27",
+      "period_date": "2020-01-31",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001145549-20-039048",
+      "form_type": "NPORT-P",
+      "filed_date": "2020-06-29",
+      "period_date": "2020-04-30",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-20-187011",
+      "form_type": "N-CSRS",
+      "filed_date": "2020-07-06",
+      "period_date": "2020-04-30",
+      "primary_document": "d925855dncsrs.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001145549-20-059244",
+      "form_type": "NPORT-P",
+      "filed_date": "2020-09-29",
+      "period_date": "2020-07-31",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001145549-20-078517",
+      "form_type": "NPORT-P",
+      "filed_date": "2020-12-30",
+      "period_date": "2020-10-31",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-21-006397",
+      "form_type": "N-CSR",
+      "filed_date": "2021-01-11",
+      "period_date": "2020-10-31",
+      "primary_document": "d82166dncsr.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001145549-21-019363",
+      "form_type": "NPORT-P",
+      "filed_date": "2021-03-31",
+      "period_date": "2021-01-31",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001145549-21-037569",
+      "form_type": "NPORT-P",
+      "filed_date": "2021-06-25",
+      "period_date": "2021-04-30",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-21-208561",
+      "form_type": "N-CSRS",
+      "filed_date": "2021-07-06",
+      "period_date": "2021-04-30",
+      "primary_document": "d165800dncsrs.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001145549-21-057220",
+      "form_type": "NPORT-P",
+      "filed_date": "2021-09-28",
+      "period_date": "2021-07-31",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001145549-21-078448",
+      "form_type": "NPORT-P",
+      "filed_date": "2021-12-30",
+      "period_date": "2021-10-31",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-22-004592",
+      "form_type": "N-CSR",
+      "filed_date": "2022-01-07",
+      "period_date": "2021-10-31",
+      "primary_document": "d265734dncsr.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001145549-22-021197",
+      "form_type": "NPORT-P",
+      "filed_date": "2022-04-01",
+      "period_date": "2022-01-31",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001145549-22-040793",
+      "form_type": "NPORT-P",
+      "filed_date": "2022-06-29",
+      "period_date": "2022-04-30",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-22-188566",
+      "form_type": "N-CSRS",
+      "filed_date": "2022-07-06",
+      "period_date": "2022-04-30",
+      "primary_document": "d237269dncsrs.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001145549-22-060143",
+      "form_type": "NPORT-P",
+      "filed_date": "2022-09-29",
+      "period_date": "2022-07-31",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001145549-22-080383",
+      "form_type": "NPORT-P",
+      "filed_date": "2022-12-30",
+      "period_date": "2022-10-31",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-23-004677",
+      "form_type": "N-CSR",
+      "filed_date": "2023-01-09",
+      "period_date": "2022-10-31",
+      "primary_document": "d389736dncsr.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-23-032768",
+      "form_type": "N-CSR/A",
+      "filed_date": "2023-02-10",
+      "period_date": "2022-10-31",
+      "primary_document": "d415971dncsra.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001145549-23-021832",
+      "form_type": "NPORT-P",
+      "filed_date": "2023-04-03",
+      "period_date": "2023-01-31",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001145549-23-041143",
+      "form_type": "NPORT-P",
+      "filed_date": "2023-06-29",
+      "period_date": "2023-04-30",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-23-183618",
+      "form_type": "N-CSRS",
+      "filed_date": "2023-07-07",
+      "period_date": "2023-04-30",
+      "primary_document": "d516275dncsrs.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001145549-23-059643",
+      "form_type": "NPORT-P",
+      "filed_date": "2023-09-29",
+      "period_date": "2023-07-31",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001145549-23-079834",
+      "form_type": "NPORT-P",
+      "filed_date": "2023-12-29",
+      "period_date": "2023-10-31",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-24-004350",
+      "form_type": "N-CSR",
+      "filed_date": "2024-01-08",
+      "period_date": "2023-10-31",
+      "primary_document": "d833911dncsr.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001145549-24-020531",
+      "form_type": "NPORT-P",
+      "filed_date": "2024-03-29",
+      "period_date": "2024-01-31",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001145549-24-041582",
+      "form_type": "NPORT-P",
+      "filed_date": "2024-06-28",
+      "period_date": "2024-04-30",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-24-176148",
+      "form_type": "N-CSRS",
+      "filed_date": "2024-07-08",
+      "period_date": "2024-04-30",
+      "primary_document": "d824914dncsrs.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001145549-24-061849",
+      "form_type": "NPORT-P",
+      "filed_date": "2024-09-27",
+      "period_date": "2024-07-31",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001145549-24-082825",
+      "form_type": "NPORT-P",
+      "filed_date": "2024-12-30",
+      "period_date": "2024-10-31",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001133228-25-000397",
+      "form_type": "N-CSR",
+      "filed_date": "2025-01-10",
+      "period_date": "2024-10-31",
+      "primary_document": "strt-efp12560_ncsr.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001145549-25-023703",
+      "form_type": "NPORT-P",
+      "filed_date": "2025-04-01",
+      "period_date": "2025-01-31",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001145549-25-043980",
+      "form_type": "NPORT-P",
+      "filed_date": "2025-06-27",
+      "period_date": "2025-04-30",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001133228-25-007055",
+      "form_type": "N-CSRS",
+      "filed_date": "2025-07-03",
+      "period_date": "2025-04-30",
+      "primary_document": "srt-efp16305_ncsrs.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-25-220223",
+      "form_type": "NPORT-P",
+      "filed_date": "2025-09-26",
+      "period_date": "2025-07-31",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-25-336557",
+      "form_type": "NPORT-P",
+      "filed_date": "2025-12-30",
+      "period_date": "2025-10-31",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001133228-26-000277",
+      "form_type": "N-CSR",
+      "filed_date": "2026-01-09",
+      "period_date": "2025-10-31",
+      "primary_document": "srtiia-efp20633_ncsr.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-26-136831",
+      "form_type": "NPORT-P",
+      "filed_date": "2026-04-01",
+      "period_date": "2026-01-31",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-26-287710",
+      "form_type": "NPORT-P",
+      "filed_date": "2026-06-29",
+      "period_date": "2026-04-30",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001133228-26-010229",
+      "form_type": "N-CSRS",
+      "filed_date": "2026-07-09",
+      "period_date": "2026-04-30",
+      "primary_document": "srtll-efp25316_ncsrs.htm",
+      "cik": "1581005"
+    },
+    {
+      "accession": "0001193125-26-407010",
+      "form_type": "NPORT-P",
+      "filed_date": "2026-09-29",
+      "period_date": "2026-07-31",
+      "primary_document": "xslFormNPORT-P_X01/primary_doc.xml",
+      "cik": "1581005"
+    }
+  ],
+  "periods": [
+    {
+      "period_date": "2019-07-31",
+      "xml": null,
+      "html": {
+        "accession": "0001193125-19-258858",
+        "form_type": "NPORT-EX",
+        "filed_date": "2019-09-30",
+        "period_date": "2019-07-31",
+        "doc": "d803592dnportex.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000119312519258858/d803592dnportex.htm",
+        "source": "NPORT-EX"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2019-10-31",
+      "xml": {
+        "accession": "0001145549-19-054218",
+        "form_type": "NPORT-P",
+        "filed_date": "2019-12-30",
+        "period_date": "2019-10-31",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554919054218/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001193125-20-004719",
+        "form_type": "N-CSR",
+        "filed_date": "2020-01-09",
+        "period_date": "2019-10-31",
+        "doc": "d822053dncsr.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000119312520004719/d822053dncsr.htm",
+        "source": "N-CSR"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2020-01-31",
+      "xml": {
+        "accession": "0001145549-20-018237",
+        "form_type": "NPORT-P",
+        "filed_date": "2020-03-27",
+        "period_date": "2020-01-31",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554920018237/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001145549-20-018237",
+        "form_type": "NPORT-P",
+        "filed_date": "2020-03-27",
+        "period_date": "2020-01-31",
+        "doc": "d844899d8k.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554920018237/d844899d8k.htm",
+        "source": "NPORT Part F"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2020-04-30",
+      "xml": {
+        "accession": "0001145549-20-039048",
+        "form_type": "NPORT-P",
+        "filed_date": "2020-06-29",
+        "period_date": "2020-04-30",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554920039048/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001193125-20-187011",
+        "form_type": "N-CSRS",
+        "filed_date": "2020-07-06",
+        "period_date": "2020-04-30",
+        "doc": "d925855dncsrs.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000119312520187011/d925855dncsrs.htm",
+        "source": "N-CSRS"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2020-07-31",
+      "xml": {
+        "accession": "0001145549-20-059244",
+        "form_type": "NPORT-P",
+        "filed_date": "2020-09-29",
+        "period_date": "2020-07-31",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554920059244/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001145549-20-059244",
+        "form_type": "NPORT-P",
+        "filed_date": "2020-09-29",
+        "period_date": "2020-07-31",
+        "doc": "d82721ddos.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554920059244/d82721ddos.htm",
+        "source": "NPORT Part F"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2020-10-31",
+      "xml": {
+        "accession": "0001145549-20-078517",
+        "form_type": "NPORT-P",
+        "filed_date": "2020-12-30",
+        "period_date": "2020-10-31",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554920078517/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001193125-21-006397",
+        "form_type": "N-CSR",
+        "filed_date": "2021-01-11",
+        "period_date": "2020-10-31",
+        "doc": "d82166dncsr.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000119312521006397/d82166dncsr.htm",
+        "source": "N-CSR"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2021-01-31",
+      "xml": {
+        "accession": "0001145549-21-019363",
+        "form_type": "NPORT-P",
+        "filed_date": "2021-03-31",
+        "period_date": "2021-01-31",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554921019363/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001145549-21-019363",
+        "form_type": "NPORT-P",
+        "filed_date": "2021-03-31",
+        "period_date": "2021-01-31",
+        "doc": "trustiipartf13121.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554921019363/trustiipartf13121.htm",
+        "source": "NPORT Part F"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2021-04-30",
+      "xml": {
+        "accession": "0001145549-21-037569",
+        "form_type": "NPORT-P",
+        "filed_date": "2021-06-25",
+        "period_date": "2021-04-30",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554921037569/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001193125-21-208561",
+        "form_type": "N-CSRS",
+        "filed_date": "2021-07-06",
+        "period_date": "2021-04-30",
+        "doc": "d165800dncsrs.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000119312521208561/d165800dncsrs.htm",
+        "source": "N-CSRS"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2021-07-31",
+      "xml": {
+        "accession": "0001145549-21-057220",
+        "form_type": "NPORT-P",
+        "filed_date": "2021-09-28",
+        "period_date": "2021-07-31",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554921057220/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001145549-21-057220",
+        "form_type": "NPORT-P",
+        "filed_date": "2021-09-28",
+        "period_date": "2021-07-31",
+        "doc": "trustiipartf73121.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554921057220/trustiipartf73121.htm",
+        "source": "NPORT Part F"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2021-10-31",
+      "xml": {
+        "accession": "0001145549-21-078448",
+        "form_type": "NPORT-P",
+        "filed_date": "2021-12-30",
+        "period_date": "2021-10-31",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554921078448/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001193125-22-004592",
+        "form_type": "N-CSR",
+        "filed_date": "2022-01-07",
+        "period_date": "2021-10-31",
+        "doc": "d265734dncsr.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000119312522004592/d265734dncsr.htm",
+        "source": "N-CSR"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2022-01-31",
+      "xml": {
+        "accession": "0001145549-22-021197",
+        "form_type": "NPORT-P",
+        "filed_date": "2022-04-01",
+        "period_date": "2022-01-31",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554922021197/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001145549-22-021197",
+        "form_type": "NPORT-P",
+        "filed_date": "2022-04-01",
+        "period_date": "2022-01-31",
+        "doc": "trustiipartf13122.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554922021197/trustiipartf13122.htm",
+        "source": "NPORT Part F"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2022-04-30",
+      "xml": {
+        "accession": "0001145549-22-040793",
+        "form_type": "NPORT-P",
+        "filed_date": "2022-06-29",
+        "period_date": "2022-04-30",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554922040793/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001193125-22-188566",
+        "form_type": "N-CSRS",
+        "filed_date": "2022-07-06",
+        "period_date": "2022-04-30",
+        "doc": "d237269dncsrs.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000119312522188566/d237269dncsrs.htm",
+        "source": "N-CSRS"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2022-07-31",
+      "xml": {
+        "accession": "0001145549-22-060143",
+        "form_type": "NPORT-P",
+        "filed_date": "2022-09-29",
+        "period_date": "2022-07-31",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554922060143/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001145549-22-060143",
+        "form_type": "NPORT-P",
+        "filed_date": "2022-09-29",
+        "period_date": "2022-07-31",
+        "doc": "trustiipartf73122.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554922060143/trustiipartf73122.htm",
+        "source": "NPORT Part F"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2022-10-31",
+      "xml": {
+        "accession": "0001145549-22-080383",
+        "form_type": "NPORT-P",
+        "filed_date": "2022-12-30",
+        "period_date": "2022-10-31",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554922080383/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001193125-23-032768",
+        "form_type": "N-CSR/A",
+        "filed_date": "2023-02-10",
+        "period_date": "2022-10-31",
+        "doc": "d415971dncsra.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000119312523032768/d415971dncsra.htm",
+        "source": "N-CSR"
+      },
+      "html_fallbacks": [
+        {
+          "accession": "0001193125-23-004677",
+          "form_type": "N-CSR",
+          "filed_date": "2023-01-09",
+          "period_date": "2022-10-31",
+          "doc": "d389736dncsr.htm",
+          "url": "https://www.sec.gov/Archives/edgar/data/1581005/000119312523004677/d389736dncsr.htm"
+        }
+      ],
+      "superseded": [
+        "0001193125-23-004677"
+      ]
+    },
+    {
+      "period_date": "2023-01-31",
+      "xml": {
+        "accession": "0001145549-23-021832",
+        "form_type": "NPORT-P",
+        "filed_date": "2023-04-03",
+        "period_date": "2023-01-31",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554923021832/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001145549-23-021832",
+        "form_type": "NPORT-P",
+        "filed_date": "2023-04-03",
+        "period_date": "2023-01-31",
+        "doc": "trustiipartf13123.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554923021832/trustiipartf13123.htm",
+        "source": "NPORT Part F"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2023-04-30",
+      "xml": {
+        "accession": "0001145549-23-041143",
+        "form_type": "NPORT-P",
+        "filed_date": "2023-06-29",
+        "period_date": "2023-04-30",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554923041143/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001193125-23-183618",
+        "form_type": "N-CSRS",
+        "filed_date": "2023-07-07",
+        "period_date": "2023-04-30",
+        "doc": "d516275dncsrs.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000119312523183618/d516275dncsrs.htm",
+        "source": "N-CSRS"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2023-07-31",
+      "xml": {
+        "accession": "0001145549-23-059643",
+        "form_type": "NPORT-P",
+        "filed_date": "2023-09-29",
+        "period_date": "2023-07-31",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554923059643/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001145549-23-059643",
+        "form_type": "NPORT-P",
+        "filed_date": "2023-09-29",
+        "period_date": "2023-07-31",
+        "doc": "trustiipartf73123.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554923059643/trustiipartf73123.htm",
+        "source": "NPORT Part F"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2023-10-31",
+      "xml": {
+        "accession": "0001145549-23-079834",
+        "form_type": "NPORT-P",
+        "filed_date": "2023-12-29",
+        "period_date": "2023-10-31",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554923079834/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001193125-24-004350",
+        "form_type": "N-CSR",
+        "filed_date": "2024-01-08",
+        "period_date": "2023-10-31",
+        "doc": "d833911dncsr.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000119312524004350/d833911dncsr.htm",
+        "source": "N-CSR"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2024-01-31",
+      "xml": {
+        "accession": "0001145549-24-020531",
+        "form_type": "NPORT-P",
+        "filed_date": "2024-03-29",
+        "period_date": "2024-01-31",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554924020531/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001145549-24-020531",
+        "form_type": "NPORT-P",
+        "filed_date": "2024-03-29",
+        "period_date": "2024-01-31",
+        "doc": "trustiipartf13124.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554924020531/trustiipartf13124.htm",
+        "source": "NPORT Part F"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2024-04-30",
+      "xml": {
+        "accession": "0001145549-24-041582",
+        "form_type": "NPORT-P",
+        "filed_date": "2024-06-28",
+        "period_date": "2024-04-30",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554924041582/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001193125-24-176148",
+        "form_type": "N-CSRS",
+        "filed_date": "2024-07-08",
+        "period_date": "2024-04-30",
+        "doc": "d824914dncsrs.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000119312524176148/d824914dncsrs.htm",
+        "source": "N-CSRS"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2024-07-31",
+      "xml": {
+        "accession": "0001145549-24-061849",
+        "form_type": "NPORT-P",
+        "filed_date": "2024-09-27",
+        "period_date": "2024-07-31",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554924061849/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001145549-24-061849",
+        "form_type": "NPORT-P",
+        "filed_date": "2024-09-27",
+        "period_date": "2024-07-31",
+        "doc": "trustiipartf73124.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554924061849/trustiipartf73124.htm",
+        "source": "NPORT Part F"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2024-10-31",
+      "xml": {
+        "accession": "0001145549-24-082825",
+        "form_type": "NPORT-P",
+        "filed_date": "2024-12-30",
+        "period_date": "2024-10-31",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554924082825/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001133228-25-000397",
+        "form_type": "N-CSR",
+        "filed_date": "2025-01-10",
+        "period_date": "2024-10-31",
+        "doc": "strt-efp12560_ncsr.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000113322825000397/strt-efp12560_ncsr.htm",
+        "source": "N-CSR"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2025-01-31",
+      "xml": {
+        "accession": "0001145549-25-023703",
+        "form_type": "NPORT-P",
+        "filed_date": "2025-04-01",
+        "period_date": "2025-01-31",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554925023703/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001145549-25-023703",
+        "form_type": "NPORT-P",
+        "filed_date": "2025-04-01",
+        "period_date": "2025-01-31",
+        "doc": "trustiipartf13125.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554925023703/trustiipartf13125.htm",
+        "source": "NPORT Part F"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2025-04-30",
+      "xml": {
+        "accession": "0001145549-25-043980",
+        "form_type": "NPORT-P",
+        "filed_date": "2025-06-27",
+        "period_date": "2025-04-30",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000114554925043980/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001133228-25-007055",
+        "form_type": "N-CSRS",
+        "filed_date": "2025-07-03",
+        "period_date": "2025-04-30",
+        "doc": "srt-efp16305_ncsrs.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000113322825007055/srt-efp16305_ncsrs.htm",
+        "source": "N-CSRS"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2025-07-31",
+      "xml": {
+        "accession": "0001193125-25-220223",
+        "form_type": "NPORT-P",
+        "filed_date": "2025-09-26",
+        "period_date": "2025-07-31",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000119312525220223/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001193125-25-220223",
+        "form_type": "NPORT-P",
+        "filed_date": "2025-09-26",
+        "period_date": "2025-07-31",
+        "doc": "trustiipartf73125.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000119312525220223/trustiipartf73125.htm",
+        "source": "NPORT Part F"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2025-10-31",
+      "xml": {
+        "accession": "0001193125-25-336557",
+        "form_type": "NPORT-P",
+        "filed_date": "2025-12-30",
+        "period_date": "2025-10-31",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000119312525336557/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001133228-26-000277",
+        "form_type": "N-CSR",
+        "filed_date": "2026-01-09",
+        "period_date": "2025-10-31",
+        "doc": "srtiia-efp20633_ncsr.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000113322826000277/srtiia-efp20633_ncsr.htm",
+        "source": "N-CSR"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2026-01-31",
+      "xml": {
+        "accession": "0001193125-26-136831",
+        "form_type": "NPORT-P",
+        "filed_date": "2026-04-01",
+        "period_date": "2026-01-31",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000119312526136831/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001193125-26-136831",
+        "form_type": "NPORT-P",
+        "filed_date": "2026-04-01",
+        "period_date": "2026-01-31",
+        "doc": "trustiipartf13126.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000119312526136831/trustiipartf13126.htm",
+        "source": "NPORT Part F"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2026-04-30",
+      "xml": {
+        "accession": "0001193125-26-287710",
+        "form_type": "NPORT-P",
+        "filed_date": "2026-06-29",
+        "period_date": "2026-04-30",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000119312526287710/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001133228-26-010229",
+        "form_type": "N-CSRS",
+        "filed_date": "2026-07-09",
+        "period_date": "2026-04-30",
+        "doc": "srtll-efp25316_ncsrs.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000113322826010229/srtll-efp25316_ncsrs.htm",
+        "source": "N-CSRS"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    },
+    {
+      "period_date": "2026-07-31",
+      "xml": {
+        "accession": "0001193125-26-407010",
+        "form_type": "NPORT-P",
+        "filed_date": "2026-09-29",
+        "period_date": "2026-07-31",
+        "doc": "primary_doc.xml",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000119312526407010/primary_doc.xml"
+      },
+      "html": {
+        "accession": "0001193125-26-407010",
+        "form_type": "NPORT-P",
+        "filed_date": "2026-09-29",
+        "period_date": "2026-07-31",
+        "doc": "trustiipartf73126.htm",
+        "url": "https://www.sec.gov/Archives/edgar/data/1581005/000119312526407010/trustiipartf73126.htm",
+        "source": "NPORT Part F"
+      },
+      "html_fallbacks": [],
+      "superseded": []
+    }
+  ]
+}
