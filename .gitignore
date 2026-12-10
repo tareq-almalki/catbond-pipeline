@@ -1,0 +1,20 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.env
+.streamlit/secrets.toml
+.claude/
+
+# Raw EDGAR downloads: reproducible from the client, never committed.
+data/cache/*
+!data/cache/.gitkeep
+# The warehouse is rebuilt by the pipeline.
+data/warehouse/*
+!data/warehouse/.gitkeep
+# Generated outputs (report, Tableau extracts, result tables) are rebuilt by the pipeline;
+# the refresh workflow uploads them as artifacts.
+output/*
+!output/.gitkeep

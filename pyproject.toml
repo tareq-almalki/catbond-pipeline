@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "catbond"
+version = "0.1.0"
+description = "Cat bond holdings pipeline on public SEC N-PORT filings"
+readme = "README.md"
+requires-python = ">=3.11"
+# Pinned (resolved on Python 3.13, Dec 2026). Regenerate deliberately; don't float.
+dependencies = [
+  "requests==2.34.2",
+  "lxml==6.2.1",
+  "beautifulsoup4==4.15.0",
+  "pandas==3.1.2",
+  "numpy==2.5.5",
+  "pyarrow==26.0.1",
+  "pydantic==2.14.4",
+  "duckdb==2.0.1",
+  "rapidfuzz==3.14.7",
+  "cvxpy==1.9.4",
+  "highspy==1.16.1",
+  "clarabel==0.11.1",
+  "scipy==1.18.1",
+  "jinja2==3.1.6",
+  "plotly==7.2.0",
+  "streamlit==1.68.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0", "ruff==0.17.7"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+catbond = ["db/*.sql"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = ["notebooks", "data"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]  # en dashes and × in prose/docstrings are intentional
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = ["network: hits SEC EDGAR (skipped unless --run-network)"]
