@@ -1,7 +1,7 @@
 """Command-line entry point: ``python -m catbond.pipeline <stage>``.
 
-Stages run in order: ingest → load (parse + reconcile + warehouse) → enrich → dq → analytics → report.
-``all`` runs every stage.
+Stages run in order: ingest → load (parse + reconcile + warehouse) → enrich → dq → analytics → export →
+report → sync. ``all`` runs every stage; ``sync`` is a no-op unless DATABASE_URL is set.
 """
 
 from __future__ import annotations
@@ -213,8 +213,57 @@ def analytics() -> int:
     return 0
 
 
+# ---- export / report ------------------------------------------------------------------------------
+def export() -> int:
+    """Dashboard snapshot (app/snapshot/*.parquet) and Tableau extracts (output/tableau/*.csv)."""
+    from catbond.db import load as db
+    from catbond.report import export as ex
+
+    with db.connect() as con:
+        db.create_views(con)
+        meta = ex.write_snapshot(con)
+        paths = ex.write_tableau(con)
+    print(f"Snapshot: {ex.SNAPSHOT_DIR} ({len(meta['tables'])} tables, latest {meta['latest_period']})")
+    print("Tableau extracts: " + ", ".join(p.name for p in paths))
+    return 0
+
+
+def report() -> int:
+    """HTML snapshot report for the latest period (output/report/cat_bond_book_monitor.html)."""
+    from catbond.report.build_report import build_report
+
+    path = build_report()
+    print(f"Report: {path}")
+    return 0
+
+
+def sync() -> int:
+    """Copy the warehouse to Postgres when DATABASE_URL is set (optional; skipped otherwise)."""
+    from catbond.db import load as db
+    from catbond.db.sync import SCHEMA, sync_postgres
+
+    url = config.database_url()
+    if not url:
+        print("DATABASE_URL not set: skipping the Postgres sync.")
+        return 0
+    with db.connect() as con:
+        db.create_views(con)
+        counts = sync_postgres(con, url)
+    print(f"Synced {len(counts)} tables to Postgres schema {SCHEMA!r} ({sum(counts.values()):,} rows).")
+    return 0
+
+
 # ---- CLI ------------------------------------------------------------------------------------------
-STAGES = {"ingest": ingest, "load": load, "enrich": enrich, "dq": dq, "analytics": analytics}
+STAGES = {
+    "ingest": ingest,
+    "load": load,
+    "enrich": enrich,
+    "dq": dq,
+    "analytics": analytics,
+    "export": export,
+    "report": report,
+    "sync": sync,
+}
 EXTRA = {"parse": parse}
 
 

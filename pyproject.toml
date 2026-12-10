@@ -50,3 +50,9 @@ ignore = ["RUF001", "RUF002", "RUF003"]  # en dashes and × in prose/docstrings 
 testpaths = ["tests"]
 addopts = "-ra"
 markers = ["network: hits SEC EDGAR (skipped unless --run-network)"]
+
+[tool.ruff.lint.per-file-ignores]
+# Embedded HTML template and SQL read better unwrapped.
+"src/catbond/report/build_report.py" = ["E501"]
+# Dashboard pages are mostly user-facing prose and chart specs.
+"app/app_pages/*.py" = ["E501"]

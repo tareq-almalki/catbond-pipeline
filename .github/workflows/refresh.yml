@@ -1,0 +1,74 @@
+name: Refresh
+
+# Weekly: pull new filings from EDGAR, rebuild the warehouse, run the checks and analytics, regenerate
+# the dashboard snapshot and report. A critical data-quality failure stops the run before anything is
+# published. Needs the SEC_USER_AGENT repository secret ("Name email@domain"); DATABASE_URL is optional.
+
+on:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Restore the EDGAR cache
+        # Cached accessions are never downloaded again, so a warm cache keeps each run to a few requests.
+        uses: actions/cache@v4
+        with:
+          path: data/cache
+          key: edgar-${{ github.run_id }}
+          restore-keys: edgar-
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+      - name: Check the SEC User-Agent secret
+        run: |
+          if [ -z "$SEC_USER_AGENT" ]; then
+            echo "::error::Add the SEC_USER_AGENT repository secret (a name and a contact email)."
+            exit 1
+          fi
+      - name: Run the pipeline
+        # ingest -> load -> enrich -> dq -> analytics -> export -> report -> sync (sync skips without DATABASE_URL)
+        run: python -m catbond.pipeline all
+      - name: Upload outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: catbond-outputs-${{ github.run_number }}
+          path: |
+            output/report/
+            output/tableau/
+            output/analytics/
+            output/dq_summary.md
+            output/dq_results.csv
+          if-no-files-found: warn
+      - name: Commit the refreshed snapshot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/snapshot data/coverage data/reference/metadata_worklist.csv
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Refresh snapshot $(date -u +%F)"
+            git push
+          fi

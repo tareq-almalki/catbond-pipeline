@@ -194,6 +194,9 @@ Results are written as warehouse tables `res_*` and CSVs in `output/analytics/`,
 Peril and region mix per period, region × peril heatmap, top holdings, concentration (top-10 share, HHI of
 bond weights within the cat bond book, effective N = 1/HHI), maturity ladder, coupon-margin history and
 trigger mix (trigger only where curated). All shares are of the event-linked book by schedule fair value.
+New-purchase margins use bonds whose acquisition date (from the schedule) falls after the previous
+quarter-end; charts and the report show that average only for quarters with at least five such bonds, since
+a quarter with one to four purchases says more about those deals than about the market.
 
 ### 8.2 Hurricane Ian event study (`analytics/event_study.py`)
 - Windows: pre 2022-07-31, post 2022-10-31 (landfall 2022-09-28), recovery 2023-01-31 and 2023-04-30.
@@ -216,7 +219,7 @@ A scenario maps `region/peril` selectors (wildcard `*`, most specific wins) to r
 value; loss = −shock × fair value, reported in $, % of book and % of NAV on the latest book. Presets:
 `ian_like` (each event-study group's value-weighted relative mark change), `ian_like_severe` (each group's
 10th-percentile relative change), `us_wind_minus30_multiperil_minus15` (the plan's example) and
-`california_quake_minus40` (illustrative). Gains are floored at zero. Cat-in-a-Box polygon selection is not
+`us_quake_minus40` (illustrative; all US earthquake bonds, since the schedule does not split California out). Gains are floored at zero. Cat-in-a-Box polygon selection is not
 implemented: covered areas are curated for only a handful of bonds.
 
 ### 8.4 Re-optimisation (`analytics/optimize.py`)
@@ -242,3 +245,33 @@ implemented: covered areas are curated for only a handful of bonds.
   feasible, no bucket caps) is reported alongside. Read the results as "what these constraints imply",
   not as a view that the fund is mispositioned: it has liquidity, mandate and view constraints that are
   not visible in filings.
+
+## 9. Outputs and delivery
+
+- **Export** (`report/export.py`, `python -m catbond.pipeline export`): the warehouse's views and `res_*`
+  tables are written to `app/snapshot/*.parquet` (committed, ~0.6 MB) plus `meta.json`. The dashboard reads
+  only this snapshot, so it runs on Streamlit Community Cloud without the warehouse or EDGAR access. Tableau
+  extracts (`output/tableau/*.csv`): exposure in long form, marks, spread history, book summary, Ian panel.
+- **Dashboard** (`app/dashboard.py`, Streamlit 1.68, ECharts): Overview, Exposure, Marks, Hurricane Ian,
+  Scenarios, Optimizer, Data quality. Display-only choices:
+  - Stacked peril shares keep the five largest perils and fold the rest into "Other"; the schedule's own
+    "Other" peril heading joins that folded remainder rather than appearing twice.
+  - "New purchases" margins are shown only for quarters with at least five bonds first acquired in the
+    quarter (same rule as §8.1).
+  - The Scenarios page applies a preset's exact shocks; its sliders show them rounded to whole percent, and
+    moving a slider switches to a custom scenario. Results for the four presets match the pipeline's
+    `res_scenarios` table.
+  - The Optimizer page re-solves Models A/B live on the snapshot's universe (`opt_universe`, same
+    simulation seed) with user limits: maximum weight, bucket cap, EL budget and optional CVaR budget as
+    multiples of the fund's own, and a published-EL-only switch. The frontier chart is the pipeline's
+    CVaR-only frontier (no EL budget, default limits), so it sits above the same-EL headline result.
+- **Report** (`report/build_report.py`): one self-contained HTML file (`output/report/`, plotly.js
+  embedded, ~4.9 MB) with KPIs, exposure, spreads, notable mark moves, Ian and scenarios, and DQ.
+- **Refresh** (`.github/workflows/refresh.yml`): weekly `python -m catbond.pipeline all` with a restored
+  EDGAR cache; a critical DQ failure stops the run before the snapshot is regenerated, so the dashboard
+  never shows data that failed the critical checks. Outputs are uploaded as workflow artifacts; the
+  refreshed snapshot, coverage files and metadata worklist are committed back.
+- **Postgres sync** (`db/sync.py`, stage `sync`, optional): when `DATABASE_URL` is set, every warehouse
+  table and a materialised copy of every `v_*` view are copied into schema `catbond` through DuckDB's
+  `postgres` extension. Each run drops and recreates the tables (idempotent; the DuckDB warehouse stays the
+  source of truth). Tested against an attached DuckDB database, not yet against a live Postgres server.

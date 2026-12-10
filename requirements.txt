@@ -1,0 +1,19 @@
+# Streamlit Community Cloud installs from this file (it takes precedence over pyproject.toml there).
+# Runtime dependencies only, pinned to the same versions as pyproject.toml. The app imports the catbond
+# package straight from src/ (see app/snapshot_data.py), so no editable install is needed.
+requests==2.34.2
+lxml==6.2.1
+beautifulsoup4==4.15.0
+pandas==3.1.2
+numpy==2.5.5
+pyarrow==26.0.1
+pydantic==2.14.4
+duckdb==2.0.1
+rapidfuzz==3.14.7
+cvxpy==1.9.4
+highspy==1.16.1
+clarabel==0.11.1
+scipy==1.18.1
+jinja2==3.1.6
+plotly==7.2.0
+streamlit==1.68.0

@@ -62,7 +62,7 @@ def run_all(con: duckdb.DuckDBPyConnection, out_dir: Path = ANALYTICS_DIR) -> di
         "United States/Windstorm": -0.30,
         "*/Multiperil": -0.15,
     }
-    presets["california_quake_minus40"] = {"United States/Earthquake": -0.40}
+    presets["us_quake_minus40"] = {"United States/Earthquake": -0.40}
     scen, scen_detail = scenarios.run_scenarios(con, presets, latest)
     _save(con, "scenarios", scen, out_dir)
     _save(con, "scenario_detail", scen_detail, out_dir)
