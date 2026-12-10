@@ -100,3 +100,58 @@ issues present in the schedule but not (yet) in the N-PORT XML, or tranches the 
 published section totals, and for Apr/Oct comes from the reviewed shareholder report. The XML value is
 kept as `xml_value_usd`; disagreements above 1% and $10,000 are logged. XML supplies identifiers, FX rate,
 fair-value level and the cross-check.
+
+## 5. Warehouse
+
+DuckDB file `data/warehouse/catbond.duckdb` (schema `db/schema.sql`, Postgres-compatible types).
+Tables: `filings` (every NPORT/N-CSR filing seen, with `used_as` and `superseded`), `periods` (chosen
+documents and the schedule's reported totals per quarter-end), `bonds` (one row per `bond_id`, latest
+attributes), `holdings` (one row per bond per period, PK `(accession, bond_id)`), `bond_alias`,
+`deal_metadata` + `bond_metadata` (Phase 4), `reconcile_issues`, `dq_results` (append-only log).
+
+- **Holdings = schedule rows.** Each row of the HTML schedule is a holding, enriched with its XML match.
+  XML holdings with no schedule row (e.g. T-bills listed only in N-PORT) are logged as `xml_unmatched` in
+  `reconcile_issues`, not inserted, so holdings tie to the published totals.
+- **bond_id**: CUSIP (check digit valid) → ISIN, mapped to the CUSIP when another filing pairs them →
+  hash of normalised name + maturity. Schedule-only rows take the id of the same name + maturity seen
+  elsewhere (`bond_id_source = alias`), else the same unique name (`name`), else a hash.
+  Result: 574 distinct event-linked bonds; event-linked holding rows keyed by CUSIP 4,003, ISIN 186,
+  alias 115, name 4, hash 1.
+- **Currency**: the XML currency wins for matched rows (the schedule prints the currency code only where
+  it changes from the row above, so the parser carries it forward; one filing typo, Azzurro Re II
+  2020-10-31 printed with `$`, is corrected by the XML and logged as `currency_mismatch`).
+- **price_pct** = fair value (USD) / (principal / FX) × 100, FX = XML `exchangeRt` (foreign units per USD),
+  or the period's median rate for that currency when the row has no XML match. NULL for shares and for
+  2019-07-31 non-USD bonds (no XML that period).
+- **pct_nav** = fair value / schedule TOTAL NET ASSETS × 100.
+- **Idempotency**: one transaction deletes the keys being loaded (periods, bond_ids, accessions, alias
+  keys) and inserts them again; loading twice gives identical counts (tested).
+
+Views (`db/views.sql`): `v_catbond_holdings`, `v_exposure_by_region_peril`, `v_exposure_by_peril`,
+`v_exposure_by_region`, `v_exposure_by_trigger`, `v_concentration` (top-10 share, HHI, effective N),
+`v_mark_history` (price change vs the bond's previous observation), `v_spread_history`,
+`v_maturity_ladder`, `v_book_summary`.
+- **Spread averages** are fair-value weighted coupon margins over bonds with `spread_bps > 0`. Zero-margin
+  discount notes and fixed coupons are excluded from the average and counted separately.
+- **New acquisitions** in a period are event-linked holdings whose Original Acquisition Date falls after
+  the previous quarter-end.
+
+## 6. Data-quality checks (`quality/checks.py`)
+
+| check | severity | rule |
+|---|---|---|
+| total_investments_tie | critical | Σ holdings within ±2% of the schedule's TOTAL INVESTMENTS |
+| elb_section_total_tie | critical | Σ event-linked holdings within $10 of TOTAL EVENT LINKED BONDS |
+| no_duplicate_holdings | critical | no duplicate `(accession, bond_id)`, and no row needed a `~n` suffix in staging |
+| elb_region_peril_present | critical | every event-linked bond has region and peril |
+| price_within_0_115 | warning | event-linked price_pct in [0, 115] |
+| impaired_below_80 | info | lists bonds priced < 80 per period |
+| coupon_parse_rate | warning | ≥ 98% of event-linked bonds |
+| reconcile_match_rate | warning | ≥ 95% of event-linked bonds matched to XML (periods with XML) |
+| period_continuity | warning | no missing quarter-end between first and last period |
+| held_past_maturity | info | event-linked bonds with maturity before the period date |
+| metadata_coverage_latest | info | % of latest book by fair value with deal metadata |
+| xml_value_agreement | info | schedule vs XML value differences > 1% and > $10k |
+
+`python -m catbond.pipeline dq` writes `dq_results`, `output/dq_results.csv`, `output/dq_summary.md`, and
+exits 1 if any critical check fails.

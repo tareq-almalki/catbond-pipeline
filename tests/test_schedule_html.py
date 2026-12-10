@@ -115,3 +115,5 @@ def test_split_cells():
     assert split_cells(["Name", "EUR", "319,000", "$", "324,598"]) == (["Name"], [319000, 324598], "EUR")
     assert split_cells(["CAD 942,000", "$ 681,991"]) == ([], [942000, 681991], "CAD")
     assert split_cells(["X", "25,000,000", "—"]) == (["X"], [25000000, 0], None)
+    assert split_cells(["$", "588,000", "585,795"]) == ([], [588000, 585795], "USD")
+    assert split_cells(["$ 2,946,000", "$2,987,484"]) == ([], [2946000, 2987484], "USD")

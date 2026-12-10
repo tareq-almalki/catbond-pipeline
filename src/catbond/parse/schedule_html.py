@@ -207,19 +207,24 @@ def _parse_number(token: str) -> float | None:
 
 
 def split_cells(cells: list[str]) -> tuple[list[str], list[float], str | None]:
-    """Separate text cells from number cells; return (texts, numbers, currency code)."""
+    """Separate text cells from number cells.
+
+    Returns (texts, numbers, currency marker of the first number): ``"USD"`` for ``$``, an ISO code such
+    as ``"EUR"``, or ``None`` when the first number has no marker (the schedule prints the currency only
+    where it changes, so ``None`` means "same as the row above").
+    """
     texts: list[str] = []
     numbers: list[float] = []
     currency: str | None = None
     for cell in cells:
         if _CUR_ONLY.match(cell):
-            if cell != "$" and not numbers:
-                currency = cell
+            if not numbers and currency is None:
+                currency = "USD" if cell == "$" else cell
             continue
         m = _NUM_CELL.match(cell)
         if m and (texts or numbers or m.group("num") not in ("-",)):
-            if m.group("cur") and not numbers:
-                currency = m.group("cur")
+            if not numbers and currency is None and (m.group("cur") or cell.startswith("$")):
+                currency = m.group("cur") or "USD"
             numbers.append(_parse_number(m.group("num")))
         else:
             texts.append(cell)
@@ -326,7 +331,14 @@ def parse_schedule(html: bytes | str) -> ScheduleResult:
         result.issues.append(("", "no EVENT LINKED BONDS section found"))
         return result
 
-    state = {"section": None, "subsection": None, "region": None, "peril": None, "units": "PRINCIPAL"}
+    state = {
+        "section": None,
+        "subsection": None,
+        "region": None,
+        "peril": None,
+        "units": "PRINCIPAL",
+        "currency": "USD",  # carried forward: the schedule prints a currency only where it changes
+    }
     pending_text: list[str] = []
     pending_nums: list[float] = []
     pending_cur: list[str | None] = [None]
@@ -335,7 +347,9 @@ def parse_schedule(html: bytes | str) -> ScheduleResult:
 
     def flush() -> None:
         if pending_text and pending_nums:
-            _emit(result, state, " ".join(pending_text), pending_nums, pending_cur[0])
+            if pending_cur[0]:
+                state["currency"] = pending_cur[0]
+            _emit(result, state, " ".join(pending_text), pending_nums, state["currency"])
         elif pending_text:
             result.issues.append((" ".join(pending_text), "holding text without numbers"))
         pending_text.clear()
@@ -357,6 +371,7 @@ def parse_schedule(html: bytes | str) -> ScheduleResult:
         if all(_COLUMN_HEADER.match(c) for c in cells):
             flush()
             state["units"] = "SHARES" if cells[0].upper() in ("SHARES", "UNITS") else "PRINCIPAL"
+            state["currency"] = "USD"
             continue
 
         if after_total_investments and not first.upper().startswith("TOTAL NET ASSETS"):
@@ -451,7 +466,7 @@ def _apply_header(result: ScheduleResult, state: dict, label: str, kind: str, ra
             state["peril"] = label
 
 
-def _emit(result: ScheduleResult, state: dict, text: str, nums: list[float], currency: str | None) -> None:
+def _emit(result: ScheduleResult, state: dict, text: str, nums: list[float], currency: str) -> None:
     parsed = parse_holding_text(text)
     if len(nums) >= 2:
         principal, value = nums[-2], nums[-1]
@@ -467,7 +482,7 @@ def _emit(result: ScheduleResult, state: dict, text: str, nums: list[float], cur
             region=state["region"],
             peril=state["peril"],
             raw_text=text,
-            currency=currency or "USD",
+            currency=currency,
             units=state["units"],
             principal=principal,
             fair_value=value,

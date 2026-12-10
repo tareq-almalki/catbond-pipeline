@@ -12,6 +12,8 @@ import logging
 import sys
 from datetime import date
 
+import pandas as pd
+
 from catbond import config
 
 log = logging.getLogger("catbond")
@@ -72,6 +74,17 @@ def _doc_entry(filing, doc, source=None) -> dict | None:
     return entry
 
 
+def md_table(df: pd.DataFrame) -> str:
+    """Minimal GitHub-flavoured markdown table (avoids a tabulate dependency)."""
+    head = "| " + " | ".join(map(str, df.columns)) + " |"
+    sep = "|" + "---|" * len(df.columns)
+    body = [
+        "| " + " | ".join("" if pd.isna(v) else str(v) for v in row) + " |"
+        for row in df.itertuples(index=False)
+    ]
+    return "\n".join([head, sep, *body])
+
+
 def load_manifest() -> dict:
     if not MANIFEST.is_file():
         raise SystemExit("No manifest yet: run `python -m catbond.pipeline ingest` first.")
@@ -88,7 +101,14 @@ def parse() -> int:
 
     summary = summary_frame(parse_all(load_manifest()))
     summary.to_csv(PARSE_SUMMARY, index=False)
-    cols = ["period_date", "html_source", "elb_rows", "elb_value_parsed", "elb_value_reported", "elb_match_rate"]
+    cols = [
+        "period_date",
+        "html_source",
+        "elb_rows",
+        "elb_value_parsed",
+        "elb_value_reported",
+        "elb_match_rate",
+    ]
     print(summary[cols].to_string(index=False))
     gap = (summary.elb_value_parsed - summary.elb_value_reported).abs().max()
     print(f"\nMax |parsed - reported| event-linked total across periods: ${gap:,.0f}")
@@ -97,13 +117,55 @@ def parse() -> int:
     return 0
 
 
+# ---- load + dq ------------------------------------------------------------------------------------
+def load() -> int:
+    """Parse + reconcile every period and upsert the warehouse."""
+    from catbond.db import load as db
+    from catbond.parse.run import parse_all, summary_frame
+
+    manifest = load_manifest()
+    parses = parse_all(manifest)
+    summary_frame(parses).to_csv(PARSE_SUMMARY, index=False)
+    frames = db.build_frames(parses, manifest)
+    with db.connect() as con:
+        counts = db.load_frames(con, frames)
+    for table, n in counts.items():
+        print(f"{table:18s} {n:6d} rows")
+    print(f"Warehouse: {config.WAREHOUSE_PATH}")
+    return 0
+
+
+def dq() -> int:
+    """Run the data-quality checks; exit 1 if any critical check fails."""
+    from catbond.db import load as db
+    from catbond.quality import checks
+
+    with db.connect() as con:
+        db.create_views(con)
+        results = checks.run_checks(con)
+    summary = checks.summarize(results)
+    print(summary.to_string(index=False))
+    config.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    detail = pd.DataFrame([r.__dict__ for r in results])
+    detail.to_csv(config.OUTPUT_DIR / "dq_results.csv", index=False)
+    (config.OUTPUT_DIR / "dq_summary.md").write_text(
+        "# Data-quality summary\n\n" + md_table(summary) + "\n", encoding="utf-8"
+    )
+    failed = checks.critical_failures(results)
+    for r in failed:
+        print(f"CRITICAL FAIL {r.check_name} {r.period_date or ''}: {r.detail}")
+    print(f"\n{len(results)} checks, {len(failed)} critical failures.")
+    return 1 if failed else 0
+
+
 # ---- CLI ------------------------------------------------------------------------------------------
-STAGES = {"ingest": ingest, "parse": parse}
+STAGES = {"ingest": ingest, "load": load, "dq": dq}
+EXTRA = {"parse": parse}
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="catbond.pipeline", description=__doc__)
-    parser.add_argument("stage", choices=[*STAGES, "all"])
+    parser.add_argument("stage", choices=[*STAGES, *EXTRA, "all"])
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)
     logging.basicConfig(
@@ -113,7 +175,7 @@ def main(argv: list[str] | None = None) -> int:
     stages = list(STAGES) if args.stage == "all" else [args.stage]
     for name in stages:
         log.info("== stage: %s", name)
-        code = STAGES[name]()
+        code = {**STAGES, **EXTRA}[name]()
         if code:
             return code
     return 0

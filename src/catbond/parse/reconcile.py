@@ -1,11 +1,16 @@
 """Join HTML schedule rows to N-PORT XML holdings for one period.
 
-Match tiers (highest score wins; greedy one-to-one assignment):
+Match tiers, strongest first (greedy one-to-one assignment by score):
 
 * ``exact``      value within $1.50 (HTML rounds to dollars) **and** principal/shares equal (±1)
-* ``value_name`` value within 0.5% and name similarity ≥ 70
+* ``value_name`` value within 0.5% and name similarity ≥ 90
 * ``bal_name``   principal/shares equal (±1) and name similarity ≥ 80 (values differ, e.g. later revaluation)
-* ``fuzzy``      name similarity ≥ 88 (rapidfuzz token-set ratio on normalised names)
+* ``fuzzy``      name similarity ≥ 95
+* ``value_name`` value within 0.5% and name similarity 75-90 (weaker than a near-identical name)
+* ``fuzzy``      name similarity ≥ 88
+
+Similarity is the rapidfuzz token-set ratio on normalised names. Non-exact tiers never pair two rows
+whose share classes differ (``Class 3`` vs ``Class 13``).
 
 Rows left over on either side are returned as issues; nothing is dropped.
 """
@@ -17,7 +22,7 @@ from dataclasses import dataclass
 import numpy as np
 from rapidfuzz import fuzz, process
 
-from catbond.normalize.names import name_key
+from catbond.normalize.names import name_key, split_class
 from catbond.parse.nport_xml import NportHolding
 from catbond.parse.schedule_html import ScheduleRow
 
@@ -57,6 +62,8 @@ def reconcile(html_rows: list[ScheduleRow], xml_rows: list[NportHolding]) -> lis
         process.cdist(h_names, x_alt, scorer=fuzz.token_set_ratio),
     )
 
+    h_cls = [split_class(h.description)[1] for h in html_rows]
+    x_cls = [split_class(x.title or x.name)[1] for x in xml_rows]
     candidates: list[tuple[float, int, int, str]] = []
     for i, h in enumerate(html_rows):
         for j, x in enumerate(xml_rows):
@@ -64,11 +71,19 @@ def reconcile(html_rows: list[ScheduleRow], xml_rows: list[NportHolding]) -> lis
             val_exact = _close(h.fair_value, x.value_usd, VALUE_ABS_TOL)
             bal_eq = _close(h.principal, x.balance, BAL_TOL)
             if val_exact and bal_eq:
-                candidates.append((300 + s, i, j, "exact"))
-            elif _close(h.fair_value, x.value_usd, VALUE_ABS_TOL, VALUE_REL_TOL) and s >= 70:
-                candidates.append((200 + s, i, j, "value_name"))
+                candidates.append((400 + s, i, j, "exact"))
+                continue
+            if h_cls[i] and x_cls[j] and h_cls[i] != x_cls[j]:
+                continue
+            val_close = _close(h.fair_value, x.value_usd, VALUE_ABS_TOL, VALUE_REL_TOL)
+            if val_close and s >= 90:
+                candidates.append((300 + s, i, j, "value_name"))
             elif bal_eq and s >= 80:
-                candidates.append((150 + s, i, j, "bal_name"))
+                candidates.append((250 + s, i, j, "bal_name"))
+            elif s >= 95:
+                candidates.append((200 + s, i, j, "fuzzy"))
+            elif val_close and s >= 75:
+                candidates.append((100 + s, i, j, "value_name"))
             elif s >= 88:
                 candidates.append((s, i, j, "fuzzy"))
     candidates.sort(key=lambda c: -c[0])
