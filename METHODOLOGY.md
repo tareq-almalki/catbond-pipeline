@@ -275,3 +275,10 @@ implemented: covered areas are curated for only a handful of bonds.
   table and a materialised copy of every `v_*` view are copied into schema `catbond` through DuckDB's
   `postgres` extension. Each run drops and recreates the tables (idempotent; the DuckDB warehouse stays the
   source of truth). Tested against an attached DuckDB database, not yet against a live Postgres server.
+
+## 10. Reproducing the findings
+
+`python scripts/findings.py` prints every number in the README's Findings section from the warehouse, each
+under the SQL that produced it (views `v_*`, analytics tables `res_*`, `dq_results`), plus the Ian test
+statistics from `output/analytics/headline.json`. Minimum or maximum quarters are found with `ORDER BY …
+LIMIT 1`, not by comparing a recomputed float for equality. Rounding in the README follows that output.

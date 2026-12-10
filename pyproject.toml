@@ -56,3 +56,5 @@ markers = ["network: hits SEC EDGAR (skipped unless --run-network)"]
 "src/catbond/report/build_report.py" = ["E501"]
 # Dashboard pages are mostly user-facing prose and chart specs.
 "app/app_pages/*.py" = ["E501"]
+# SQL reads better unwrapped.
+"scripts/findings.py" = ["E501"]
