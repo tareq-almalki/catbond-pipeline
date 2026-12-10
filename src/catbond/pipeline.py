@@ -178,8 +178,43 @@ def enrich() -> int:
     return 0
 
 
+# ---- analytics ------------------------------------------------------------------------------------
+def analytics() -> int:
+    """Exposure, Hurricane Ian event study, scenarios, optimizer -> res_* tables and output/analytics."""
+    from catbond.analytics.run import ANALYTICS_DIR, run_all
+    from catbond.db import load as db
+
+    with db.connect() as con:
+        db.create_views(con)
+        h = run_all(con)
+    ian = h["ian"]
+    print(f"Latest period {h['latest_period']}")
+    dv, pct, tr = (
+        ian["constant_set_d_value_usd"],
+        ian["constant_set_d_value_pct_nav"],
+        ian["treated_d_value_usd"],
+    )
+    print(
+        f"Ian (constant holdings {ian['constant_set_n']} bonds): {dv / 1e6:,.1f}m = {pct:.2f}% of NAV; "
+        f"US wind/multiperil {tr / 1e6:,.1f}m"
+    )
+    for sc in h["scenarios"]:
+        print(
+            f"Scenario {sc['scenario']:40s} loss {sc['loss_usd'] / 1e6:7.1f}m = {sc['loss_pct_nav']:.2f}% NAV"
+        )
+    for m in h["optimizer"]:
+        if "optimal_excess_return_pct" in m:
+            print(
+                f"Optimizer {m['model']:40s} excess return {m['actual_excess_return_pct']:.2f}% -> "
+                f"{m['optimal_excess_return_pct']:.2f}%, "
+                f"CVaR99 {m['actual_cvar_pct']:.1f}% -> {m['optimal_cvar_pct']:.1f}%"
+            )
+    print(f"Result tables: {ANALYTICS_DIR}")
+    return 0
+
+
 # ---- CLI ------------------------------------------------------------------------------------------
-STAGES = {"ingest": ingest, "load": load, "enrich": enrich, "dq": dq}
+STAGES = {"ingest": ingest, "load": load, "enrich": enrich, "dq": dq, "analytics": analytics}
 EXTRA = {"parse": parse}
 
 

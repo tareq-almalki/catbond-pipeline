@@ -185,3 +185,60 @@ coupons get no proxy (`missing`) and are excluded from the optimizer. At 2026-07
 bonds (range 2.0-6.8). Limitation: the multiple falls as EL rises (Alamo Re C at 2.1x vs Sanders Re II A-2
 at 6.8x), so one median overstates EL for low-risk bonds and understates it for high-risk ones. Optimizer
 results are reported with and without proxied bonds.
+
+## 8. Analytics (`python -m catbond.pipeline analytics`)
+
+Results are written as warehouse tables `res_*` and CSVs in `output/analytics/`, plus `headline.json`.
+
+### 8.1 Exposure (`analytics/exposure.py`, SQL views)
+Peril and region mix per period, region × peril heatmap, top holdings, concentration (top-10 share, HHI of
+bond weights within the cat bond book, effective N = 1/HHI), maturity ladder, coupon-margin history and
+trigger mix (trigger only where curated). All shares are of the event-linked book by schedule fair value.
+
+### 8.2 Hurricane Ian event study (`analytics/event_study.py`)
+- Windows: pre 2022-07-31, post 2022-10-31 (landfall 2022-09-28), recovery 2023-01-31 and 2023-04-30.
+- **Constant holdings**: bonds held at both pre and post (74 of 76 pre bonds; 2 sold or matured, 11 bought
+  after). Mark change = post price − pre price (points); $ impact = Δprice/100 × pre principal (USD), i.e.
+  the mark-to-market change on what was held before the event, unaffected by later trades.
+- Groups by the schedule's region/peril at pre: `treated` = US Windstorm + US Multiperil; `us_other` = other
+  US perils except earthquake (FloodSmart Re NFIP flood, which Ian also hit); `control` = earthquake and
+  all non-US bonds. Tests: Welch t-test and one-sided Mann-Whitney, treated vs control.
+- **Seasonal comparison**: the same Jul 31 → Oct 31 measurement for every year with marks at both ends
+  (2019-2025), labelled with that season's major US landfalls. Marks normally rise through the season as
+  risk elapses, so the relevant comparison for Ian is the usual seasonal gain, not zero.
+- Caveats: quarterly marks only (no intra-quarter path, no daily secondary prices); the marks are the
+  fund's own fair values (mostly Level 2, Level 3 for impaired bonds); market-wide spread widening after
+  Ian moves the control group too; group labels come from the fund's region/peril headings, which are
+  coarse (a "United States / Multiperil" bond may have little Florida exposure).
+
+### 8.3 Scenarios (`analytics/scenarios.py`)
+A scenario maps `region/peril` selectors (wildcard `*`, most specific wins) to relative changes in fair
+value; loss = −shock × fair value, reported in $, % of book and % of NAV on the latest book. Presets:
+`ian_like` (each event-study group's value-weighted relative mark change), `ian_like_severe` (each group's
+10th-percentile relative change), `us_wind_minus30_multiperil_minus15` (the plan's example) and
+`california_quake_minus40` (illustrative). Gains are floored at zero. Cat-in-a-Box polygon selection is not
+implemented: covered areas are curated for only a handful of bonds.
+
+### 8.4 Re-optimisation (`analytics/optimize.py`)
+- Universe: latest-period event-linked bonds with a positive coupon margin and an EL (published or proxy,
+  §7). Return proxy = coupon margin over the floating index; EL = annual expected loss; objective
+  Σ w (spread − EL). Margins are the schedule's coupon terms, not yields: bonds trading away from par are
+  not adjusted.
+- Model A (LP, HiGHS via cvxpy): Σw = 1, 0 ≤ w ≤ 5%, every region/peril bucket ≤ 35%, portfolio EL ≤ the
+  fund's own weighted EL on the same universe (so A and the fund are compared at equal EL).
+- Model B adds CVaR99 of annual portfolio loss ≤ the fund's own CVaR (Rockafellar-Uryasev).
+- **Loss simulation** (stylised dependency model, not a cat model): 10,000 years, seed 20220928.
+  Each region/peril bucket has Poisson(λ = 1) events a year; each event draws a severity U ~ U(0,1)
+  shared by the bucket's bonds; bond i triggers when U > 1 − qᵢ, qᵢ = −ln(1 − pᵢ)/λ, so its annual trigger
+  probability is exactly pᵢ (attachment probability if published, else EL). A triggered bond loses
+  ELᵢ/pᵢ (1 if only EL is known), at most once a year. Within a bucket bonds are comonotone in an event
+  (riskier layers trigger first); buckets are independent. This makes tails heavy: the fund's simulated
+  CVaR99 is ~37% of the book, an artefact of the comonotone-bucket assumption and full-loss severities.
+- Outputs: optimal vs actual weights by bond and bucket; return, EL, CVaR, HHI gaps; CVaR-budget frontier
+  (no EL budget); US-windstorm cap sweep; maximum-weight sweep.
+- **Proxy caveat:** for a proxied bond EL = spread/m, so spread − EL = spread × (1 − 1/m) rises with spread
+  and the optimizer prefers high-margin bonds for that reason alone. Only bonds with a published EL carry
+  relative-value information; the published-only variant (15 bonds, max weight relaxed to 10% to be
+  feasible, no bucket caps) is reported alongside. Read the results as "what these constraints imply",
+  not as a view that the fund is mispositioned: it has liquidity, mandate and view constraints that are
+  not visible in filings.
