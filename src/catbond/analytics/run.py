@@ -57,12 +57,7 @@ def run_all(con: duckdb.DuckDBPyConnection, out_dir: Path = ANALYTICS_DIR) -> di
     _save(con, "ian_seasons", es.seasons, out_dir)
 
     # Scenarios on the latest book
-    presets = scenarios.ian_presets(es.by_group, es.panel)
-    presets["us_wind_minus30_multiperil_minus15"] = {
-        "United States/Windstorm": -0.30,
-        "*/Multiperil": -0.15,
-    }
-    presets["us_quake_minus40"] = {"United States/Earthquake": -0.40}
+    presets = scenarios.standard_presets(es.by_group, es.panel)
     scen, scen_detail = scenarios.run_scenarios(con, presets, latest)
     _save(con, "scenarios", scen, out_dir)
     _save(con, "scenario_detail", scen_detail, out_dir)

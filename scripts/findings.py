@@ -50,16 +50,22 @@ QUERIES = {
     "New purchases in 2026 (>= 5 bonds)": """
         SELECT period_date, new_n_bonds, ROUND(new_wavg_spread_bps) AS new_wavg_spread_bps
         FROM v_spread_history WHERE period_date >= DATE '2026-01-01' AND new_n_bonds >= 5 ORDER BY 1""",
-    "Hurricane Ian, constant holdings 2022-07-31 -> 2022-10-31": """
+    "Hurricane Ian, constant holdings 2022-07-31 -> 2022-10-31 (bonds priced >= 80 before)": """
         SELECT "group", n_bonds, ROUND(mean_d_price, 1) AS mean_pts, ROUND(median_d_price, 1) AS median_pts,
                ROUND(d_value_usd / 1e6, 1) AS d_value_usd_m, ROUND(100 * vw_rel_change, 1) AS vw_rel_pct,
                ROUND(100 * share_marked_down_5pts) AS pct_down_5pts
         FROM res_ian_by_group ORDER BY "group" DESC""",
-    "Ian total, % of NAV": """
-        SELECT ROUND(SUM(d_value_usd) / 1e6, 1) AS d_value_usd_m,
+    "Ian total, % of NAV (all bonds held on both dates)": """
+        SELECT COUNT(*) AS n_bonds, SUM(CASE WHEN impaired_pre THEN 1 ELSE 0 END) AS n_priced_below_80_before,
+               ROUND(SUM(d_value_usd) / 1e6, 1) AS d_value_usd_m,
+               ROUND(SUM(CASE WHEN "group" = 'treated' THEN d_value_usd END) / 1e6, 1) AS us_wind_multi_usd_m,
                ROUND(100 * SUM(d_value_usd) / (SELECT net_assets_usd FROM periods
                                                WHERE period_date = DATE '2022-07-31'), 2) AS pct_nav
-        FROM res_ian_by_group""",
+        FROM res_ian_panel""",
+    "Book price, fair value / par, around Ian": """
+        SELECT period_date, ROUND(par_price_pct, 1) AS price_value_over_par,
+               ROUND(wavg_price_pct, 1) AS value_weighted_price
+        FROM v_book_summary WHERE period_date IN (DATE '2022-07-31', DATE '2022-10-31') ORDER BY 1""",
     "Same quarter, US wind/multiperil, every season": """
         SELECT season, events, n_bonds, ROUND(mean_d_price, 1) AS mean_pts, ROUND(median_d_price, 1) AS median_pts
         FROM res_ian_seasons WHERE "group" = 'treated' ORDER BY season""",
@@ -72,6 +78,17 @@ QUERIES = {
                ROUND(optimal_cvar_pct, 1) AS optimal_cvar, ROUND(actual_effective_n) AS actual_eff_n,
                ROUND(optimal_effective_n) AS optimal_eff_n
         FROM res_opt_summary""",
+    "Optimizer: where the return comes from (model A)": """
+        SELECT ROUND(proxy_multiple, 2) AS proxy_multiple,
+               ROUND(proxy_equivalent_excess_pct, 2) AS bound_if_all_at_proxy_multiple,
+               optimal_n_published, ROUND(optimal_w_published_pct, 1) AS optimal_w_published_pct,
+               ROUND(optimal_excess_from_published_pct, 2) AS optimal_excess_from_published,
+               ROUND(first_stage_cvar_pct, 1) AS cvar_first_optimum_found
+        FROM res_opt_summary WHERE model = 'A_lp_same_el'""",
+    "Optimizer: CVaR budget vs best margin - EL (fund's EL budget)": """
+        SELECT ROUND(cvar_budget_pct, 1) AS cvar_budget, ROUND(excess_return_pct, 2) AS excess_return_pct,
+               ROUND(cvar_pct, 1) AS cvar_pct, binding
+        FROM res_opt_frontier ORDER BY cvar_budget_pct""",
     "Optimizer with position caps near the fund's own": """
         SELECT max_w_pct, ROUND(excess_return_pct, 2) AS excess_return_pct, ROUND(effective_n) AS effective_n
         FROM res_opt_max_w_sweep ORDER BY max_w_pct""",

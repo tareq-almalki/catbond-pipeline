@@ -1,7 +1,7 @@
 """'Cat Bond Book Monitor': a 2-3 page HTML snapshot report for the latest period.
 
 Reads the warehouse (views and ``res_*`` tables written by the analytics stage). Charts are Plotly with
-hover tooltips, loaded from the Plotly CDN; tables are plain HTML. Colors follow the validated reference
+hover tooltips, with plotly.js embedded so the file works offline; tables are plain HTML. Colors follow the validated reference
 palette used by the dashboard theme (fixed categorical order, one hue for magnitude).
 """
 
@@ -215,8 +215,11 @@ TEMPLATE = Template(
 <h2>4. Hurricane Ian and scenarios</h2>
 <div class="plot">{{ ian_chart }}</div>
 <p class="note">Constant holdings: {{ ian.constant_set_n }} bonds held on both dates. Book impact
- {{ ian_dv }} ({{ ian_pct }} of NAV). US windstorm/multiperil: mean {{ ian_mean }} pts, median {{ ian_median }} pts.
- Quarterly marks are the fund's own fair values; the control group also fell slightly, consistent with market-wide repricing after Ian.</p>
+ {{ ian_dv }} ({{ ian_pct }} of NAV, all {{ ian.constant_set_n }} bonds). The chart and group statistics leave out the
+ {{ ian.constant_set_n_impaired_pre }} bonds already priced below 80 before the storm. US windstorm/multiperil: mean
+ {{ ian_mean }} pts, median {{ ian_median }} pts; mean vs earthquake &amp; non-US: Welch p = {{ ian_p }}
+ (p = {{ ian_p_all }} with the written-down bonds included); a rank test finds no difference (p = {{ ian_mw }}),
+ so the mean is driven by a few large markdowns. Quarterly marks are the fund's own fair values.</p>
 <div class="plot">{{ scenario_chart }}</div>
 
 <h2>5. Data quality</h2>
@@ -289,7 +292,7 @@ def build_report(con: duckdb.DuckDBPyConnection | None = None, out_dir: Path = R
                 {"v": f"{bs.catbond_pct_nav:.1f}%", "l": f"of NAV (${bs.net_assets_usd / 1e9:,.2f}bn)"},
                 {"v": f"{int(bs.n_bonds)}", "l": "event-linked bonds"},
                 {"v": f"{bs.wavg_spread_bps:.0f} bps", "l": "value-weighted coupon margin"},
-                {"v": f"{bs.wavg_price_pct:.1f}", "l": "value-weighted price"},
+                {"v": f"{bs.par_price_pct:.1f}", "l": "price, fair value ÷ par"},
             ],
             peril_chart=_fig_html(
                 peril_mix_chart(q("SELECT * FROM v_exposure_by_peril")),
@@ -310,7 +313,7 @@ def build_report(con: duckdb.DuckDBPyConnection | None = None, out_dir: Path = R
             ),
             n_impaired=int(bs.n_impaired),
             ian_chart=_fig_html(
-                ian_chart(q("SELECT * FROM res_ian_panel")),
+                ian_chart(q("SELECT * FROM res_ian_panel WHERE NOT impaired_pre")),
                 "Ian marks: a minority of US wind and flood bonds fell sharply, most bonds moved little",
             ),
             ian=ian,
@@ -320,6 +323,9 @@ def build_report(con: duckdb.DuckDBPyConnection | None = None, out_dir: Path = R
             ian_pct=f"{ian['constant_set_d_value_pct_nav']:.2f}%",
             ian_mean=f"{treated.mean_d_price:.1f}",
             ian_median=f"{treated.median_d_price:.1f}",
+            ian_p=f"{ian['tests']['welch_p']:.3f}",
+            ian_p_all=f"{ian['tests']['all_bonds_welch_p']:.2f}",
+            ian_mw=f"{ian['tests']['mann_whitney_p_one_sided']:.2f}",
             scenario_chart=_fig_html(
                 scenario_chart(q("SELECT * FROM res_scenarios")),
                 "Scenario losses on the latest book as % of NAV",

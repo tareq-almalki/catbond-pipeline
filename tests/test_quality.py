@@ -59,7 +59,7 @@ def test_price_outlier_is_warning_not_critical(con):
         "WHERE description LIKE 'Integrity%' AND period_date = DATE '2022-10-31'"
     )
     results = checks.run_checks(con)
-    assert not _by_name(results, "price_within_0_115")[0].passed
+    assert not _by_name(results, "price_in_range")[0].passed
     assert checks.critical_failures(results) == []
 
 

@@ -12,8 +12,10 @@ SELECT
   b.cusip,
   b.isin,
   h.region,
-  h.peril,
-  h.region || ' / ' || h.peril AS region_peril,
+  -- one 2024-04-30 heading reads 'Mortality/Longevity'; every other period uses the longer label
+  CASE WHEN h.peril = 'Mortality/Longevity' THEN 'Mortality/Longevity/Disease' ELSE h.peril END AS peril,
+  h.region || ' / ' || CASE WHEN h.peril = 'Mortality/Longevity' THEN 'Mortality/Longevity/Disease' ELSE h.peril END
+    AS region_peril,
   h.currency,
   h.fx_rate,
   h.principal,
@@ -151,12 +153,17 @@ SELECT
     / NULLIF(SUM(CASE WHEN spread_bps > 0 THEN fair_value_usd END), 0) AS book_wavg_spread_bps,
   COUNT(CASE WHEN spread_bps > 0 THEN 1 END) AS book_n_with_spread,
   COUNT(CASE WHEN spread_bps = 0 THEN 1 END) AS book_n_zero_margin,
-  SUM(CASE WHEN spread_bps > 0 AND acquisition_date > prev_period THEN fair_value_usd * spread_bps END)
-    / NULLIF(SUM(CASE WHEN spread_bps > 0 AND acquisition_date > prev_period THEN fair_value_usd END), 0)
+  SUM(CASE WHEN spread_bps > 0 AND is_new THEN fair_value_usd * spread_bps END)
+    / NULLIF(SUM(CASE WHEN spread_bps > 0 AND is_new THEN fair_value_usd END), 0)
     AS new_wavg_spread_bps,
-  COUNT(CASE WHEN acquisition_date > prev_period THEN 1 END) AS new_n_bonds,
-  SUM(CASE WHEN acquisition_date > prev_period THEN fair_value_usd ELSE 0 END) AS new_fair_value_usd
-FROM h
+  COUNT(CASE WHEN is_new THEN 1 END) AS new_n_bonds,
+  SUM(CASE WHEN is_new THEN fair_value_usd ELSE 0 END) AS new_fair_value_usd
+FROM (
+  -- New purchase: acquired after the previous period AND not held at the previous period. Early (2019-2020)
+  -- schedules give the latest add-on date as the acquisition date, so the date alone counts top-ups as new.
+  SELECT *, COALESCE(acquisition_date > prev_period AND prev_held IS DISTINCT FROM prev_period, FALSE) AS is_new
+  FROM h
+)
 GROUP BY period_date;
 
 -- Fair value by year of scheduled maturity.
@@ -187,6 +194,9 @@ SELECT
     AS metadata_coverage_pct,
   SUM(v.fair_value_usd * v.price_pct) / NULLIF(SUM(CASE WHEN v.price_pct IS NOT NULL THEN v.fair_value_usd END), 0)
     AS wavg_price_pct,
+  -- Aggregate price: total fair value / total principal (USD), so written-down bonds count at their par.
+  100.0 * SUM(CASE WHEN v.price_pct IS NOT NULL THEN v.fair_value_usd END)
+    / NULLIF(SUM(CASE WHEN v.price_pct IS NOT NULL THEN v.principal_usd END), 0) AS par_price_pct,
   COUNT(CASE WHEN v.price_pct < 80 THEN 1 END) AS n_impaired,
   COUNT(CASE WHEN v.maturity_date < v.period_date THEN 1 END) AS n_past_maturity
 FROM v_catbond_holdings v

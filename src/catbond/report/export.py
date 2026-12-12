@@ -80,6 +80,9 @@ def write_snapshot(con: duckdb.DuckDBPyConnection, out: Path = SNAPSHOT_DIR) -> 
         "source": "SEC EDGAR, Stone Ridge Trust II (CIK 1581005)",
         "tables": sorted(frames),
     }
+    headline = config.OUTPUT_DIR / "analytics" / "headline.json"
+    if headline.exists():  # Ian significance tests, shown on the dashboard's Ian page
+        meta["ian_tests"] = json.loads(headline.read_text(encoding="utf-8"))["ian"].get("tests", {})
     (out / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     return meta
 

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T22:08:40+00:00",
+  "generated_at": "2026-12-12T22:46:45+00:00",
   "latest_period": "2026-07-31",
   "n_periods": 29,
   "source": "SEC EDGAR, Stone Ridge Trust II (CIK 1581005)",
@@ -31,5 +31,25 @@
     "scenarios",
     "spread_history",
     "trigger_mix"
-  ]
+  ],
+  "ian_tests": {
+    "n_treated": 39,
+    "n_control": 22,
+    "treated_mean": -6.692814643039278,
+    "control_mean": -1.677961399569697,
+    "treated_minus_control_mean": -5.014853243469581,
+    "treated_minus_control_median": -0.03749377799901765,
+    "welch_t": -2.4136888132300696,
+    "welch_p": 0.02041174607184382,
+    "mann_whitney_p_one_sided": 0.22860227506382924,
+    "all_bonds_n_treated": 47,
+    "all_bonds_n_control": 23,
+    "all_bonds_treated_mean": -4.813823476271466,
+    "all_bonds_control_mean": -1.6050065561101448,
+    "all_bonds_treated_minus_control_mean": -3.208816920161321,
+    "all_bonds_treated_minus_control_median": 0.3300101112234586,
+    "all_bonds_welch_t": -1.671174451948919,
+    "all_bonds_welch_p": 0.10102991945595872,
+    "all_bonds_mann_whitney_p_one_sided": 0.4551914434251999
+  }
 }

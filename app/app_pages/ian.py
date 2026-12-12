@@ -3,19 +3,23 @@ import snapshot_data as sd
 import streamlit as st
 
 panel = sd.table("ian_panel")
+clean = panel[~panel.impaired_pre]
 by = sd.table("ian_by_group").set_index("group")
+tests = sd.meta()["ian_tests"]
 seasons = sd.table("ian_seasons")
 
 st.title("Hurricane Ian event study", anchor=False)
 st.caption(
     "Landfall in southwest Florida on 2022-09-28. Marks at 2022-07-31 (before) and 2022-10-31 (after) for the "
-    f"{len(panel)} event-linked bonds held on both dates, so trades between the two snapshots cannot move the result."
+    f"{len(panel)} event-linked bonds held on both dates, so trades between the two snapshots cannot move the result. "
+    f"Group statistics leave out the {int(panel.impaired_pre.sum())} bonds already priced below 80 before the storm "
+    "(written down for earlier events); the dollar impact keeps them."
 )
 
 nav = float(panel.net_assets_usd_pre.iloc[0])  # schedule TOTAL NET ASSETS at 2022-07-31
 with st.container(horizontal=True):
-    st.metric("Book impact (held on both dates)", sd.usd_m(by.d_value_usd.sum()), border=True)
-    st.metric("Impact, % of NAV", f"{100 * by.d_value_usd.sum() / nav:.2f}%", border=True)
+    st.metric("Book impact (held on both dates)", sd.usd_m(panel.d_value_usd.sum()), border=True)
+    st.metric("Impact, % of NAV", f"{100 * panel.d_value_usd.sum() / nav:.2f}%", border=True)
     st.metric(
         "US wind / multiperil: mean change", f"{by.loc['treated', 'mean_d_price']:.1f} pts", border=True
     )
@@ -28,7 +32,7 @@ with st.container(horizontal=True):
 with st.container(border=True):
     st.markdown("**Mark change by group, Jul 31 → Oct 31 2022**")
     st.caption("Each dot is a bond; price points of par. Hover for the bond name.")
-    pts = panel.assign(group_label=panel.group.map(sd.GROUP_LABELS))[
+    pts = clean.assign(group_label=clean.group.map(sd.GROUP_LABELS))[
         ["group_label", "d_price", "description_pre", "price_pct_pre", "price_pct_post"]
     ]
     st.echarts_chart(
@@ -84,12 +88,18 @@ with st.container(border=True):
         },
         alt="US flood bonds fell most; US wind and multiperil fell on average; control fell slightly",
     )
+    st.caption(
+        f"US wind / multiperil vs earthquake & non-US, mean change {tests['treated_minus_control_mean']:+.1f} pts: "
+        f"Welch t-test p = {tests['welch_p']:.3f} (p = {tests['all_bonds_welch_p']:.2f} if the written-down bonds "
+        f"are kept). A rank test finds no shift in the typical bond (one-sided Mann-Whitney p = "
+        f"{tests['mann_whitney_p_one_sided']:.2f}): the gap in means comes from a few large markdowns."
+    )
 
 with st.container(border=True):
     st.markdown("**Same quarter in every wind season**")
     st.caption(
-        "Mean mark change Jul 31 → Oct 31, bonds held on both dates. Marks normally rise through the season "
-        "as risk elapses; labels name each season's major US landfalls."
+        "Mean mark change Jul 31 → Oct 31, bonds held on both dates and priced 80 or more at the start. Marks "
+        "normally rise through the season as risk elapses; labels name each season's major US landfalls."
     )
     wide = seasons.pivot_table(index="season", columns="group", values="mean_d_price").reset_index()
     wide["season"] = wide.season.astype(str)
@@ -117,7 +127,7 @@ with st.container(border=True):
             ],
         },
         height=320,
-        alt="US windstorm and multiperil marks fell 4.8 points on average in 2022 and 1.8 in 2021 (Ida); in the other five seasons they rose 1.8 to 3.7 points",
+        alt="US windstorm and multiperil marks fell 6.7 points on average in 2022 and 1.5 in 2021 (Ida); in the other five seasons they rose 1.5 to 3.1 points",
     )
     st.dataframe(
         wide[["season", "events"]],
@@ -145,6 +155,7 @@ with left, st.container(border=True):
     )
 with right, st.container(border=True):
     st.markdown("**Recovery (median price of bonds still held)**")
+    st.caption("Bonds priced 80 or more before the storm; each median covers only the bonds still held then")
     rec = sd.table("ian_recovery").assign(group=lambda d: d.group.map(sd.GROUP_LABELS))
     st.dataframe(
         rec,
@@ -155,7 +166,10 @@ with right, st.container(border=True):
             "price_pct_post": st.column_config.NumberColumn("Oct-22", format="%.1f"),
             "price_2023_01": st.column_config.NumberColumn("Jan-23", format="%.1f"),
             "price_2023_04": st.column_config.NumberColumn("Apr-23", format="%.1f"),
-            "n_still_held_2023_04": "Held Apr-23",
+            "n_held_pct_pre": None,
+            "n_held_pct_post": None,
+            "n_held_2023_01": "Held Jan-23",
+            "n_held_2023_04": "Held Apr-23",
         },
         alt="US windstorm and multiperil marks kept falling into January 2023 and partly recovered by April",
     )
@@ -165,7 +179,7 @@ post = h[h.period_date == pd.Timestamp("2022-10-31")]
 low = post[post.price_pct < 80]
 st.info(
     "Quarterly marks only: no intra-quarter path. Marks are the fund's own fair values as filed: Level 2 for most "
-    f"bonds, but {int((low.fair_value_level == 3).sum())} of the {len(low)} bonds below 80 at 2022-10-31 were "
+    f"bonds, but {int((low.fair_value_level.astype(str) == '3').sum())} of the {len(low)} bonds below 80 at 2022-10-31 were "
     "Level 3. The control group also fell slightly, consistent with market-wide repricing after Ian. Group labels "
     "come from the schedule's region and peril headings.",
     title="Caveats",

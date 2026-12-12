@@ -1,20 +1,31 @@
 """Constrained re-optimisation of the fund's own cat bond universe ("what the constraints imply").
 
-Universe: event-linked bonds held in the period with a positive coupon margin and an expected loss
-(published, or the flagged proxy from ``enrich/el_proxy.py``).
+Universe: event-linked bonds held in the period with a positive coupon margin, an expected loss
+(published, or the flagged proxy from ``enrich/el_proxy.py``) and a price of at least ``MIN_PRICE`` (90):
+a margin-based EL means nothing for a bond already marked down for a loss.
 
 Model A (LP):   max Σ wᵢ (spreadᵢ − ELᵢ)
                 s.t. Σ wᵢ = 1, 0 ≤ wᵢ ≤ max_w, Σ_{i∈b} wᵢ ≤ cap_b for every region/peril bucket b,
                      Σ wᵢ ELᵢ ≤ EL budget (default: the fund's own weighted EL on this universe).
 Model B (CVaR): Model A plus CVaR_α(annual loss) ≤ budget, Rockafellar-Uryasev linearisation over
                 simulated years: t + 1/((1-α)S) Σ_s z_s ≤ budget, z_s ≥ L_s·w − t, z_s ≥ 0.
+                Reported as the frontier (``res_opt_frontier``): Model A's best portfolio already has a CVaR
+                far below the fund's, so a CVaR budget equal to the fund's does not bind.
+
+The LP has many optimal portfolios (with a proxy EL, margin − EL = (m − 1)·EL for every proxy bond, so once
+the EL budget binds all proxy bonds earn the same per unit of EL). Every reported solution therefore takes a
+second stage: minimise CVaR subject to the same constraints and margin − EL ≥ stage-one optimum − 0.1 bp.
+Without it, the CVaR of "the" optimum is wherever the solver happens to stop.
 
 Stylised loss simulation (a dependency model, **not** a cat model): each region/peril bucket has
 Poisson(λ) events per year; every event draws a severity U ~ Uniform(0, 1) shared by all bonds in the
 bucket, and bond i is triggered when U > 1 − qᵢ. With qᵢ = −ln(1 − pᵢ)/λ the annual trigger probability is
 exactly pᵢ (pᵢ = attachment probability if published, else EL). A triggered bond loses ELᵢ/pᵢ of principal
 (1 when only EL is known: total loss on trigger), at most once a year. Bonds in one bucket are therefore
-comonotone within an event (riskier layers trigger first); buckets are independent.
+comonotone within an event (riskier layers trigger first); buckets are independent, except that US
+Windstorm and US Multiperil share one event stream (``SIM_BUCKETS``): one hurricane hits both. Losses are
+fractions of principal applied to market-value weights; with prices ≥ 90 this overstates a bond's loss
+share by at most ~11%.
 """
 
 from __future__ import annotations
@@ -36,16 +47,21 @@ BUCKET_CAP = 0.35
 N_YEARS = 10_000
 LAMBDA = 1.0
 SEED = 20220928  # Ian landfall date
+MIN_PRICE = 90.0
+CVAR_STAGE_TOL = 1e-5  # stage two keeps margin − EL within 0.1 bp of the stage-one optimum
+# region/peril buckets that share simulated events (one US hurricane hits wind and multiperil bonds alike)
+SIM_BUCKETS = {"United States/Multiperil": "United States/Windstorm"}
 
 
 # ---- universe & simulation -------------------------------------------------------------------------
 def build_universe(con: duckdb.DuckDBPyConnection, period: date, include_proxy: bool = True) -> pd.DataFrame:
     df = expected_loss_table(con, period)
-    keep = df.el_used_pct.notna() & (df.spread_bps > 0)
+    keep = df.el_used_pct.notna() & (df.spread_bps > 0) & (df.price_pct >= MIN_PRICE)
     if not include_proxy:
         keep &= df.el_source.str.startswith("published")
     u = df[keep].copy().reset_index(drop=True)
     u["bucket"] = u.region + "/" + u.peril
+    u["sim_bucket"] = u.bucket.map(lambda b: SIM_BUCKETS.get(b, b))
     u["spread"] = u.spread_bps / 10_000.0
     u["el"] = u.el_used_pct / 100.0
     ap = u.attachment_prob_pct / 100.0
@@ -60,8 +76,9 @@ def simulate_losses(
 ) -> sparse.csr_matrix:
     """S × n sparse matrix of annual loss fractions (0..1) per bond."""
     rng = np.random.default_rng(seed)
-    buckets = sorted(universe.bucket.unique())
-    b_idx = universe.bucket.map({b: k for k, b in enumerate(buckets)}).to_numpy()
+    col = universe.sim_bucket if "sim_bucket" in universe else universe.bucket
+    buckets = sorted(col.unique())
+    b_idx = col.map({b: k for k, b in enumerate(buckets)}).to_numpy()
     n_events = rng.poisson(lam, size=(n_years, len(buckets)))
     # max of N iid uniforms ~ V**(1/N); no event -> 0
     v = rng.random((n_years, len(buckets)))
@@ -88,9 +105,10 @@ class Solution:
     excess_return: float | None  # Σ w (spread - EL), decimal per annum
     el: float | None
     cvar: float | None
+    first_stage_cvar: float | None = None  # CVaR of the solver's first optimal vertex, for transparency
 
 
-def solve(
+def _solve_once(
     u: pd.DataFrame,
     losses: sparse.csr_matrix | None = None,
     el_budget: float | None = None,
@@ -99,23 +117,31 @@ def solve(
     max_w: float = MAX_W,
     bucket_cap: float = BUCKET_CAP,
     bucket_caps: dict[str, float] | None = None,
+    min_excess: float | None = None,
 ) -> Solution:
+    """Max margin − EL; with ``min_excess`` instead min CVaR subject to margin − EL ≥ min_excess."""
     n = len(u)
     w = cp.Variable(n, nonneg=True)
     excess = (u.spread - u.el).to_numpy()
     cons = [cp.sum(w) == 1, w <= max_w]
+    if min_excess is not None:
+        cons.append(excess @ w >= min_excess)
     for b, idx in u.groupby("bucket").indices.items():
         cons.append(cp.sum(w[idx]) <= (bucket_caps or {}).get(b, bucket_cap))
     if el_budget is not None:
         cons.append(u.el.to_numpy() @ w <= el_budget)
-    if cvar_budget is not None:
+    if cvar_budget is not None or min_excess is not None:
         if losses is None:
-            raise ValueError("cvar_budget needs simulated losses")
+            raise ValueError("a CVaR budget or CVaR stage needs simulated losses")
         s = losses.shape[0]
         t = cp.Variable()
         z = cp.Variable(s, nonneg=True)
-        cons += [z >= losses @ w - t, t + cp.sum(z) / ((1 - alpha) * s) <= cvar_budget]
-    prob = cp.Problem(cp.Maximize(excess @ w), cons)
+        cvar_expr = t + cp.sum(z) / ((1 - alpha) * s)
+        cons.append(z >= losses @ w - t)
+        if cvar_budget is not None:
+            cons.append(cvar_expr <= cvar_budget)
+    objective = cp.Minimize(cvar_expr) if min_excess is not None else cp.Maximize(excess @ w)
+    prob = cp.Problem(objective, cons)
     try:
         prob.solve(solver=cp.HIGHS)
     except cp.SolverError:
@@ -133,6 +159,35 @@ def solve(
     )
 
 
+def solve(
+    u: pd.DataFrame,
+    losses: sparse.csr_matrix | None = None,
+    el_budget: float | None = None,
+    cvar_budget: float | None = None,
+    alpha: float = ALPHA,
+    max_w: float = MAX_W,
+    bucket_cap: float = BUCKET_CAP,
+    bucket_caps: dict[str, float] | None = None,
+) -> Solution:
+    """Max margin − EL under the limits, then (with losses) the lowest-CVaR portfolio among the optima."""
+    kw = dict(
+        el_budget=el_budget,
+        cvar_budget=cvar_budget,
+        alpha=alpha,
+        max_w=max_w,
+        bucket_cap=bucket_cap,
+        bucket_caps=bucket_caps,
+    )
+    first = _solve_once(u, losses, **kw)
+    if first.weights is None or losses is None:
+        return first
+    second = _solve_once(u, losses, min_excess=first.excess_return - CVAR_STAGE_TOL, **kw)
+    if second.weights is None or second.cvar > first.cvar:
+        return first
+    second.first_stage_cvar = first.cvar
+    return second
+
+
 # ---- comparison, frontier, sensitivity -------------------------------------------------------------
 def hhi(w: np.ndarray) -> float:
     return float(np.sum(w**2))
@@ -141,6 +196,8 @@ def hhi(w: np.ndarray) -> float:
 def compare(u: pd.DataFrame, sol: Solution, losses: sparse.csr_matrix, alpha: float = ALPHA) -> dict:
     a = u.actual_w.to_numpy()
     ex = (u.spread - u.el).to_numpy()
+    pub = u.el_source.str.startswith("published").to_numpy()
+    m = float(u.spread_el_multiple.iloc[0]) if "spread_el_multiple" in u else float("nan")
     return {
         "actual_excess_return_pct": 100 * float(ex @ a),
         "optimal_excess_return_pct": 100 * sol.excess_return,
@@ -158,6 +215,16 @@ def compare(u: pd.DataFrame, sol: Solution, losses: sparse.csr_matrix, alpha: fl
         "optimal_n_bonds": int((sol.weights > 1e-6).sum()),
         "universe_n": len(u),
         "n_proxy_el": int((u.el_source == "proxy").sum()),
+        # where the margin − EL comes from: bonds with a published (web-sourced, unverified) EL vs proxy EL
+        "actual_w_published_pct": 100 * float(a[pub].sum()),
+        "optimal_w_published_pct": 100 * float(sol.weights[pub].sum()),
+        "actual_excess_from_published_pct": 100 * float(ex[pub] @ a[pub]),
+        "optimal_excess_from_published_pct": 100 * float(ex[pub] @ sol.weights[pub]),
+        "optimal_n_published": int((sol.weights[pub] > 1e-6).sum()),
+        "first_stage_cvar_pct": None if sol.first_stage_cvar is None else 100 * sol.first_stage_cvar,
+        # if every bond were priced at the proxy multiple m, margin − EL could not exceed (m − 1) × EL
+        "proxy_multiple": m,
+        "proxy_equivalent_excess_pct": 100 * (m - 1) * sol.el,
     }
 
 
@@ -216,7 +283,7 @@ def cap_sweep(
                 "cap_pct": 100 * c,
                 "status": s.status,
                 "excess_return_pct": None if s.weights is None else 100 * s.excess_return,
-                "cvar_pct": None if s.weights is None else 100 * portfolio_cvar(losses, s.weights),
+                "cvar_pct": None if s.weights is None else 100 * s.cvar,
             }
         )
     return pd.DataFrame(rows)
@@ -235,7 +302,7 @@ def max_weight_sweep(
                 "status": s.status,
                 "excess_return_pct": None if s.weights is None else 100 * s.excess_return,
                 "effective_n": None if s.weights is None else 1 / hhi(s.weights),
-                "cvar_pct": None if s.weights is None else 100 * portfolio_cvar(losses, s.weights),
+                "cvar_pct": None if s.weights is None else 100 * s.cvar,
             }
         )
     return pd.DataFrame(rows)
@@ -246,7 +313,6 @@ class OptimizationResult:
     period: date
     universe: pd.DataFrame
     lp: Solution
-    cvar: Solution
     summary: pd.DataFrame
     weights: pd.DataFrame
     buckets: pd.DataFrame
@@ -265,13 +331,11 @@ def run_optimization(con: duckdb.DuckDBPyConnection, period: date | None = None)
     actual_cvar = portfolio_cvar(losses, a)
 
     lp = solve(u, losses, el_budget=el_budget)
-    cv = solve(u, losses, el_budget=el_budget, cvar_budget=actual_cvar)
-    rows = []
-    for name, sol in (("A_lp_same_el", lp), ("B_cvar_same_el_and_cvar", cv)):
-        if sol.weights is not None:
-            rows.append({"model": name, "status": sol.status, **compare(u, sol, losses)})
-        else:
-            rows.append({"model": name, "status": sol.status})
+    rows = [
+        {"model": "A_lp_same_el", "status": lp.status, **compare(u, lp, losses)}
+        if lp.weights is not None
+        else {"model": "A_lp_same_el", "status": lp.status}
+    ]
 
     # Sensitivity to proxied ELs: same models on bonds with published EL only (cap relaxed to stay feasible).
     up = build_universe(con, period, include_proxy=False)
@@ -295,8 +359,9 @@ def run_optimization(con: duckdb.DuckDBPyConnection, period: date | None = None)
         else:
             rows.append({"model": "A_lp_published_el_only", "status": lp_pub.status})
 
-    budgets = [actual_cvar * f for f in (0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.2, 1.5, 2.0)]
-    frontier = cvar_frontier(u, losses, budgets)
+    # same EL budget as the fund, so every point is comparable with the actual book
+    budgets = [actual_cvar * f for f in (0.3, 0.35, 0.4, 0.45, 0.5, 0.6, 0.7, 0.8, 1.0)]
+    frontier = cvar_frontier(u, losses, budgets, el_budget=el_budget)
     us_wind = "United States/Windstorm"
     sweep = cap_sweep(u, losses, us_wind, [0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.50, 1.0], el_budget)
     mw = max_weight_sweep(u, losses, [0.005, 0.01, 0.015, 0.02, 0.03, 0.05, 0.10], el_budget)
@@ -306,15 +371,13 @@ def run_optimization(con: duckdb.DuckDBPyConnection, period: date | None = None)
         "cvar_pct": 100 * actual_cvar,
         "largest_actual_w_pct": 100 * float(a.max()),
     }
-    best = cv if cv.weights is not None else lp
     return OptimizationResult(
         period,
         u,
         lp,
-        cv,
         pd.DataFrame(rows),
-        weight_table(u, best),
-        bucket_table(u, best),
+        weight_table(u, lp),
+        bucket_table(u, lp),
         frontier,
         sweep,
         mw,

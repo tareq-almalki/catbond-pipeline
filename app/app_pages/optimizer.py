@@ -36,8 +36,9 @@ def optimise(include_proxy: bool, max_w: float, cap: float, el_mult: float, cvar
 
 st.title("Optimizer", anchor=False)
 st.caption(
-    "Re-weights the fund's own latest cat bond book to maximise coupon margin minus expected loss, under position, "
-    "bucket and risk limits. It shows what the constraints imply; it is not a recommendation."
+    "Re-weights the fund's own latest cat bond book (bonds priced 90 or more) to maximise coupon margin minus "
+    "expected loss, under position, bucket and risk limits, then picks the lowest-CVaR portfolio among those "
+    "earning that maximum. It shows what the constraints imply; it is not a recommendation."
 )
 
 u_all, _ = universe(True)
@@ -48,8 +49,8 @@ with st.form("opt"):
     cap = c2.slider("Max weight per region/peril bucket", 10, 100, 35, 5, format="%d%%")
     el_mult = c3.slider("Expected-loss budget, × the fund's own", 0.8, 1.5, 1.0, 0.05, format="%.2f×")
     c4, c5, c6 = st.columns(3)
-    use_cvar = c4.toggle("Also cap tail loss (CVaR 99%)", value=True)
-    cvar_mult = c5.slider("CVaR budget, × the fund's own", 0.5, 2.0, 1.0, 0.1, format="%.1f×")
+    use_cvar = c4.toggle("Also cap tail loss (CVaR 99%)", value=False)
+    cvar_mult = c5.slider("CVaR budget, × the fund's own", 0.2, 1.0, 0.35, 0.05, format="%.2f×")
     include_proxy = c6.toggle(
         "Include bonds with proxy EL",
         value=True,
@@ -93,6 +94,8 @@ with st.container(horizontal=True):
         f"{res['optimal_cvar_pct'] - res['actual_cvar_pct']:+.1f} pp",
         delta_color="inverse",
         border=True,
+        help="Average loss in the worst 1% of simulated years, for the lowest-CVaR portfolio among those with the "
+        "best margin − EL. Other portfolios earn the same return with a higher CVaR.",
     )
     st.metric(
         "Effective number of bonds",
@@ -101,6 +104,16 @@ with st.container(horizontal=True):
         delta_color="off",
         border=True,
     )
+
+pub_share = res["optimal_excess_from_published_pct"] / res["optimal_excess_return_pct"]
+st.caption(
+    f"Where the return comes from: {res['optimal_n_published']} bonds with a published (web-sourced, unverified) "
+    f"expected loss hold {res['optimal_w_published_pct']:.0f}% of the optimal book and earn "
+    f"{res['optimal_excess_from_published_pct']:.2f} of its {res['optimal_excess_return_pct']:.2f}% "
+    f"({100 * pub_share:.0f}%). Priced at the proxy multiple ({res['proxy_multiple']:.2f}×), every bond would earn "
+    f"(multiple − 1) × EL, so no portfolio could beat {res['proxy_equivalent_excess_pct']:.2f}% at this EL; the "
+    "rest of the gain is a bet on those published ELs."
+)
 
 left, right = st.columns(2)
 with left, st.container(border=True):
@@ -126,8 +139,9 @@ with left, st.container(border=True):
 with right, st.container(border=True):
     st.markdown("**Return against tail risk (default limits)**")
     st.caption(
-        "Best margin − EL at each CVaR budget with no EL budget (so EL rises from 3.0% to 4.1% along the line), "
-        "default position and bucket limits, against the fund's actual book; from the pipeline run"
+        "Best margin − EL at each CVaR budget with the fund's own EL budget and default position and bucket "
+        "limits, against the fund's actual book; from the pipeline run. The line is flat where the CVaR limit "
+        "does not bind."
     )
     fr = sd.table("opt_frontier").dropna(subset=["excess_return_pct"])
     act = sd.table("opt_summary").iloc[0]
@@ -154,7 +168,7 @@ with right, st.container(border=True):
             ],
         },
         height=360,
-        alt="The optimal book earns about 6.2 percent over EL at the fund's CVaR against 5.5 percent actual",
+        alt="With the fund's expected loss, the optimal book earns about 6.2 percent over EL at a CVaR of about 26 percent, against 5.5 percent at 64 percent for the actual book; tighter CVaR budgets cost a little return",
     )
 
 with st.container(border=True):
@@ -195,9 +209,10 @@ with st.container(border=True):
 proxy_share = 100 * float(np.mean(u_all.el_source == "proxy"))
 st.warning(
     f"{proxy_share:.0f}% of the universe has no published expected loss and uses the flagged proxy EL = "
-    "margin ÷ the median margin/EL multiple of bonds with a published EL. The proxy assumes every bond is priced "
-    "at the same multiple, which mutes differences between bonds; the published-only toggle shows how much "
-    "survives without it. Losses come from a stylised Poisson-bucket simulation, not a catastrophe model, and "
-    "published ELs are unverified.",
+    "margin ÷ the median margin/EL multiple of bonds with a published EL. Under the proxy every such bond earns "
+    "the same margin − EL per unit of EL, so the optimizer cannot tell them apart; any gain over the proxy bound "
+    "comes from the few bonds whose published multiple is above the median, and those ELs are unverified. "
+    "Losses come from a stylised Poisson-bucket simulation (one hurricane hits US wind and multiperil bonds "
+    "together), not a catastrophe model.",
     icon=":material/warning:",
 )

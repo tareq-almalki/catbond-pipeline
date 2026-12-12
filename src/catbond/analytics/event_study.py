@@ -4,6 +4,11 @@ Windows: pre 2022-07-31, post 2022-10-31, recovery 2023-01-31 and 2023-04-30.
 Core result uses a **constant-holdings set**: event-linked bonds held at both pre and post (same
 ``bond_id``), so purchases, sales and maturities between snapshots cannot move the numbers.
 
+Group statistics, the significance tests and the scenario calibration use only bonds priced at least
+``MIN_PRE_PRICE`` (80) before the event: bonds already written down for earlier losses (e.g. Caelus Re 2018,
+priced 0.5-73 in July 2022) say nothing about Ian and add noise. The fund-level dollar impact keeps every
+bond, because those dollars really moved; the all-bonds test is kept as a sensitivity (``all_bonds_*``).
+
 Groups (by the schedule's region / peril at the pre date):
 * ``treated``  United States Windstorm or Multiperil (Ian's exposure);
 * ``us_other`` other US perils excluding earthquake (e.g. FloodSmart Re: NFIP flood, also hit by Ian);
@@ -21,7 +26,6 @@ from dataclasses import dataclass, field
 from datetime import date
 
 import duckdb
-import numpy as np
 import pandas as pd
 from scipy import stats
 
@@ -40,6 +44,7 @@ SEASON_EVENTS = {
     2025: "no major US landfall",
 }
 GROUPS = ("treated", "us_other", "control")
+MIN_PRE_PRICE = 80.0
 
 
 def assign_group(region: str, peril: str) -> str:
@@ -70,7 +75,26 @@ def constant_holdings(con: duckdb.DuckDBPyConnection, pre: date, post: date) -> 
     df["rel_change"] = df.price_pct_post / df.price_pct_pre - 1
     # Mark-to-market impact on the principal held before the event (ignores later trades).
     df["d_value_usd"] = df.d_price / 100.0 * df.principal_usd_pre
+    df["impaired_pre"] = df.price_pct_pre < MIN_PRE_PRICE
     return df
+
+
+def _tests(panel: pd.DataFrame) -> dict:
+    t = panel[panel.group == "treated"].d_price
+    c = panel[panel.group == "control"].d_price
+    welch = stats.ttest_ind(t, c, equal_var=False)
+    mw = stats.mannwhitneyu(t, c, alternative="less")
+    return {
+        "n_treated": len(t),
+        "n_control": len(c),
+        "treated_mean": float(t.mean()),
+        "control_mean": float(c.mean()),
+        "treated_minus_control_mean": float(t.mean() - c.mean()),
+        "treated_minus_control_median": float(t.median() - c.median()),
+        "welch_t": float(welch.statistic),
+        "welch_p": float(welch.pvalue),
+        "mann_whitney_p_one_sided": float(mw.pvalue),
+    }
 
 
 @dataclass
@@ -109,7 +133,8 @@ def _group_table(panel: pd.DataFrame) -> pd.DataFrame:
 
 def run_event_study(con: duckdb.DuckDBPyConnection) -> EventStudy:
     panel = constant_holdings(con, PRE, POST)
-    by_group = _group_table(panel)
+    clean = panel[~panel.impaired_pre]
+    by_group = _group_table(clean)
 
     nav_pre = float(panel.net_assets_usd_pre.iloc[0])
     pre_all = _snapshot(con, PRE)
@@ -121,6 +146,7 @@ def run_event_study(con: duckdb.DuckDBPyConnection) -> EventStudy:
         "net_assets_pre_usd": nav_pre,
         "book_pre_usd": float(pre_all.fair_value_usd.sum()),
         "constant_set_n": len(panel),
+        "constant_set_n_impaired_pre": int(panel.impaired_pre.sum()),
         "constant_set_pre_usd": float(panel.fair_value_usd_pre.sum()),
         "constant_set_d_value_usd": float(panel.d_value_usd.sum()),
         "constant_set_d_value_pct_nav": float(100 * panel.d_value_usd.sum() / nav_pre),
@@ -128,8 +154,9 @@ def run_event_study(con: duckdb.DuckDBPyConnection) -> EventStudy:
         "treated_d_value_pct_nav": float(
             100 * panel.loc[panel.group == "treated", "d_value_usd"].sum() / nav_pre
         ),
-        "book_vw_price_pre": float(np.average(pre_all.price_pct, weights=pre_all.fair_value_usd)),
-        "book_vw_price_post": float(np.average(post_all.price_pct, weights=post_all.fair_value_usd)),
+        # total fair value / total principal: written-down bonds count at their par
+        "book_par_price_pre": float(100 * pre_all.fair_value_usd.sum() / pre_all.principal_usd.sum()),
+        "book_par_price_post": float(100 * post_all.fair_value_usd.sum() / post_all.principal_usd.sum()),
     }
     turnover = {
         "pre_only_n": len(set(pre_all.bond_id) - set(post_all.bond_id)),
@@ -139,17 +166,7 @@ def run_event_study(con: duckdb.DuckDBPyConnection) -> EventStudy:
         ),
     }
 
-    t = panel[panel.group == "treated"].d_price
-    c = panel[panel.group == "control"].d_price
-    welch = stats.ttest_ind(t, c, equal_var=False)
-    mw = stats.mannwhitneyu(t, c, alternative="less")
-    tests = {
-        "treated_minus_control_mean": float(t.mean() - c.mean()),
-        "treated_minus_control_median": float(t.median() - c.median()),
-        "welch_t": float(welch.statistic),
-        "welch_p": float(welch.pvalue),
-        "mann_whitney_p_one_sided": float(mw.pvalue),
-    }
+    tests = _tests(clean) | {f"all_bonds_{k}": v for k, v in _tests(panel).items()}
 
     largest = panel.nsmallest(12, "d_price")[
         [
@@ -161,11 +178,12 @@ def run_event_study(con: duckdb.DuckDBPyConnection) -> EventStudy:
             "price_pct_post",
             "d_price",
             "d_value_usd",
+            "impaired_pre",
         ]
     ].rename(columns={"description_pre": "description"})
 
     # Recovery path for constant-set bonds still held later.
-    frames = [panel[["bond_id", "description_pre", "group", "price_pct_pre", "price_pct_post"]]]
+    frames = [clean[["bond_id", "description_pre", "group", "price_pct_pre", "price_pct_post"]]]
     path = frames[0].rename(columns={"description_pre": "description"})
     for d in RECOVERY:
         snap = _snapshot(con, d)[["bond_id", "price_pct"]].rename(columns={"price_pct": f"price_{d:%Y_%m}"})
@@ -175,20 +193,24 @@ def run_event_study(con: duckdb.DuckDBPyConnection) -> EventStudy:
         ["price_pct_pre", "price_pct_post", *[c for c in recovery_cols if c[6:8] == "20"]]
     ]
     recovery = rec_group.median().reindex([g for g in GROUPS if g in path.group.unique()])
-    recovery["n_still_held_2023_04"] = path.groupby("group")[recovery_cols[-1]].count()
+    for c in recovery_cols:  # medians cover only the bonds still held on that date
+        recovery[f"n_held_{c[6:]}"] = path.groupby("group")[c].count()
 
     return EventStudy(panel, by_group, largest, impact, recovery, seasonal_comparison(con), tests, turnover)
 
 
 def seasonal_comparison(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
-    """Jul 31 -> Oct 31 constant-holdings mark changes for every year with both snapshots."""
+    """Jul 31 -> Oct 31 constant-holdings mark changes for every year with both snapshots
+    (bonds priced below ``MIN_PRE_PRICE`` at the start excluded, as in the Ian result)."""
     periods = {r[0] for r in con.execute("SELECT period_date FROM periods").fetchall()}
     rows = []
     for year in sorted({p.year for p in periods}):
         pre, post = date(year, 7, 31), date(year, 10, 31)
         if pre not in periods or post not in periods:
             continue
-        panel = constant_holdings(con, pre, post)
+        full = constant_holdings(con, pre, post)
+        panel = full[~full.impaired_pre]
+        n_excl = full[full.impaired_pre].groupby("group").size()
         for grp, g in panel.groupby("group"):
             rows.append(
                 {
@@ -196,6 +218,7 @@ def seasonal_comparison(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
                     "events": SEASON_EVENTS.get(year, ""),
                     "group": grp,
                     "n_bonds": len(g),
+                    "n_excluded_impaired": int(n_excl.get(grp, 0)),
                     "mean_d_price": g.d_price.mean(),
                     "median_d_price": g.d_price.median(),
                     "vw_rel_change": (g.rel_change * g.fair_value_usd_pre).sum() / g.fair_value_usd_pre.sum(),

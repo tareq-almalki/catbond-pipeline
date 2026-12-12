@@ -14,7 +14,7 @@ st.caption(
 
 st.caption(
     "Latest quarter-end; arrows show the change from the prior quarter-end, lines the full history. "
-    "Coupon margin and price are value-weighted."
+    "Coupon margin is value-weighted; price is total fair value ÷ total par."
 )
 k1, k2, k3, k4, k5 = st.columns(5)
 with k1:
@@ -59,12 +59,14 @@ with k4:
     )
 with k5:
     st.metric(
-        "Value-weighted price",
-        f"{latest.wavg_price_pct:.1f}",
-        f"{latest.wavg_price_pct - prev.wavg_price_pct:+.1f}",
+        "Price (value ÷ par)",
+        f"{latest.par_price_pct:.1f}",
+        f"{latest.par_price_pct - prev.par_price_pct:+.1f}",
         delta_color="off",
         border=True,
-        chart_data=bs.wavg_price_pct.round(1).tolist(),
+        help="Total fair value ÷ total principal, per 100 of par. Written-down bonds count at their full par, "
+        "so this falls when bonds take losses; a value-weighted average price would barely move.",
+        chart_data=bs.par_price_pct.round(1).tolist(),
         chart_type="line",
     )
 
@@ -91,6 +93,7 @@ with right, st.container(border=True):
     )
 
 ian = sd.table("ian_by_group").set_index("group")
+panel = sd.table("ian_panel")  # every bond held on both dates: the dollar impact keeps written-down bonds
 seasons = sd.table("ian_seasons")
 other = seasons[(seasons.group == "treated") & (seasons.season != 2022)].set_index("season").mean_d_price
 sh = sd.table("spread_history").set_index("period_date")
@@ -103,8 +106,10 @@ with st.container(border=True):
   {latest.catbond_pct_nav:.1f}% of NAV. The rest of the fund is quota shares, other reinsurance-related securities
   (preference shares, participation notes) and short-term investments.
 - **Hurricane Ian** (landfall 2022-09-28): bonds held from July 31 to October 31 2022 lost
-  **{sd.usd_m(-ian.d_value_usd.sum())}** of value, {sd.usd_m(-ian.loc["treated", "d_value_usd"])} of it in US
-  windstorm / multiperil bonds, whose marks fell {abs(ian.loc["treated", "mean_d_price"]):.1f} points on average.
+  **{sd.usd_m(-panel.d_value_usd.sum())}** of value,
+  {sd.usd_m(-panel.loc[panel.group == "treated", "d_value_usd"].sum())} of it in US windstorm / multiperil bonds,
+  whose marks fell {abs(ian.loc["treated", "mean_d_price"]):.1f} points on average (bonds priced 80 or more
+  before the storm).
   In the same quarter of the other seasons the mean change ranged from {other.min():+.1f} ({other.idxmin()}) to
   {other.max():+.1f} points ({other.idxmax()}).
 - The book has diversified: {int(latest.n_bonds)} bonds now against {int(bs.n_bonds.min())} at the low point.

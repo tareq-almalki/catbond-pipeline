@@ -10,16 +10,19 @@ SLIDERS = {  # session key -> (label, selector)
     "sh_us_wind": ("US windstorm", "United States/Windstorm"),
     "sh_us_multi": ("US multiperil", "United States/Multiperil"),
     "sh_us_quake": ("US earthquake", "United States/Earthquake"),
-    "sh_us_other": ("US flood & other US perils", "United States/*"),
+    "sh_us_flood": ("US flood", "United States/Flood"),
+    "sh_us_other": ("Other US perils", "United States/*"),
     "sh_non_us": ("Everything outside the US", "*/*"),
 }
-saved = sd.table("scenarios").set_index("scenario")
-PRESETS = {
-    "Ian-like": ast.literal_eval(saved.loc["ian_like", "shocks"]),
-    "Ian-like, severe": ast.literal_eval(saved.loc["ian_like_severe", "shocks"]),
-    "US wind −30%, multiperil −15%": {"United States/Windstorm": -0.30, "United States/Multiperil": -0.15},
-    "US quake −40%": {"United States/Earthquake": -0.40},
+NAMES = {
+    "ian_like": "Ian-like",
+    "ian_like_severe": "Ian-like, severe",
+    "us_wind_minus30_multiperil_minus15": "US wind −30%, multiperil −15%",
+    "us_quake_minus40": "US quake −40%",
 }
+saved = sd.table("scenarios").set_index("scenario")
+# the pipeline's saved shocks are the single source for every preset
+PRESETS = {label: ast.literal_eval(saved.loc[name, "shocks"]) for name, label in NAMES.items()}
 
 
 def load_preset() -> None:
@@ -40,7 +43,9 @@ st.title("Scenarios", anchor=False)
 st.caption(
     "Mark-down shocks applied to the fund's cat bond book at a quarter-end. Each bond takes the shock of the most "
     "specific row that matches its region and peril. The Ian presets use the value-weighted (or 10th-percentile) "
-    "mark change of each group of bonds held through Hurricane Ian; gains are floored at zero."
+    "mark change of each group of bonds held through Hurricane Ian (bonds priced 80 or more before the storm); "
+    "US flood takes the flood bonds' Ian shock, other US perils and non-US bonds the control group's. Gains are "
+    "floored at zero."
 )
 
 periods = sd.period_labels()
@@ -55,8 +60,9 @@ for col, (key, (label, _)) in zip(cols, SLIDERS.items(), strict=True):
     )
 
 # a preset applies its exact shocks; the sliders show them rounded to whole percents
+# every slider is kept, zeros included: a 0 must stop a bond falling through to a wildcard row
 shocks = PRESETS.get(st.session_state.preset) or {
-    sel: st.session_state[key] / 100 for key, (_, sel) in SLIDERS.items() if st.session_state[key]
+    sel: st.session_state[key] / 100 for key, (_, sel) in SLIDERS.items()
 }
 h = sd.table("holdings")
 pdate = pd.Timestamp(period)
@@ -104,15 +110,9 @@ with left, st.container(border=True):
 with right, st.container(border=True):
     st.markdown("**Saved scenarios on the latest book**")
     st.caption("Computed by the pipeline's analytics stage")
-    names = {
-        "ian_like": "Ian-like",
-        "ian_like_severe": "Ian-like, severe",
-        "us_wind_minus30_multiperil_minus15": "US wind −30%, multiperil −15%",
-        "us_quake_minus40": "US quake −40%",
-    }
     st.dataframe(
         saved.reset_index().assign(
-            scenario=lambda d: d.scenario.map(names), loss_m=lambda d: d.loss_usd / 1e6
+            scenario=lambda d: d.scenario.map(NAMES), loss_m=lambda d: d.loss_usd / 1e6
         )[["scenario", "loss_m", "loss_pct_book", "loss_pct_nav", "n_bonds_hit"]],
         hide_index=True,
         column_config={

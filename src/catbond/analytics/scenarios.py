@@ -1,13 +1,18 @@
 """Scenario shocks on a period's cat bond book.
 
 A scenario maps selectors to relative mark changes, e.g. ``{"United States/Windstorm": -0.30,
-"*/Multiperil": -0.15}``: every bond whose ``region/peril`` matches loses that fraction of its fair value.
+"United States/Multiperil": -0.15}``: every bond whose ``region/peril`` matches loses that fraction of
+its fair value.
 Selectors are ``region/peril`` with ``*`` as a wildcard; the most specific matching selector wins
 (exact > region/* > */peril > */*).
 
 Presets calibrated to the observed Ian marks (constant holdings, 2022-07-31 → 2022-10-31): the shock for
 each event-study group is that group's value-weighted relative change (``ian_like``) or its 10th-percentile
-relative change (``ian_like_severe``), applied to today's book. Gains are floored at zero.
+relative change (``ian_like_severe``), applied to today's book. Gains are floored at zero. The ``us_other``
+group was all flood bonds in 2022, so its shock goes to US Flood only; other US perils (wildfire, mortality,
+fire) take the control shock.
+
+Every preset here and on the dashboard comes from :func:`standard_presets`, so the two cannot disagree.
 """
 
 from __future__ import annotations
@@ -64,11 +69,23 @@ def ian_presets(by_group: pd.DataFrame, panel: pd.DataFrame) -> dict[str, dict[s
         presets[name] = {
             "United States/Windstorm": g.get("treated", 0.0),
             "United States/Multiperil": g.get("treated", 0.0),
-            "United States/*": g.get("us_other", 0.0),
             "United States/Earthquake": g.get("control", 0.0),
+            "United States/Flood": g.get("us_other", 0.0),
+            "United States/*": g.get("control", 0.0),
             "*/*": g.get("control", 0.0),
         }
     return presets
+
+
+def standard_presets(by_group: pd.DataFrame, panel: pd.DataFrame) -> dict[str, dict[str, float]]:
+    """The four saved scenarios: two Ian calibrations and two round-number shocks."""
+    return ian_presets(by_group, panel) | {
+        "us_wind_minus30_multiperil_minus15": {
+            "United States/Windstorm": -0.30,
+            "United States/Multiperil": -0.15,
+        },
+        "us_quake_minus40": {"United States/Earthquake": -0.40},
+    }
 
 
 def latest_book(

@@ -140,21 +140,26 @@ Views (`db/views.sql`): `v_catbond_holdings`, `v_exposure_by_region_peril`, `v_e
 
 | check | severity | rule |
 |---|---|---|
-| total_investments_tie | critical | Σ holdings within ±2% of the schedule's TOTAL INVESTMENTS |
-| elb_section_total_tie | critical | Σ event-linked holdings within $10 of TOTAL EVENT LINKED BONDS |
+| total_investments_tie | critical | Σ holdings within $10,000 of the schedule's TOTAL INVESTMENTS (was ±2%, which is $30m+ at today's NAV; observed gaps are rounding) |
+| elb_section_total_tie | critical | Σ event-linked holdings within $10 of TOTAL EVENT LINKED BONDS (same document, so this checks the parser, not the numbers) |
 | no_duplicate_holdings | critical | no duplicate `(accession, bond_id)`, and no row needed a `~n` suffix in staging |
 | elb_region_peril_present | critical | every event-linked bond has region and peril |
-| price_within_0_115 | warning | event-linked price_pct in [0, 115] |
+| price_in_range | warning | event-linked price_pct in [0, 125] (observed maximum 114.85) |
 | impaired_below_80 | info | lists bonds priced < 80 per period |
 | coupon_parse_rate | warning | ≥ 98% of event-linked bonds |
 | reconcile_match_rate | warning | ≥ 95% of event-linked bonds matched to XML (periods with XML) |
 | period_continuity | warning | no missing quarter-end between first and last period |
 | held_past_maturity | info | event-linked bonds with maturity before the period date |
 | metadata_coverage_latest | info | % of latest book by fair value with deal metadata |
-| xml_value_agreement | info | schedule vs XML value differences > 1% and > $10k |
+| xml_value_agreement | warning | Σ event-linked value in the separately filed N-PORT XML within 2% of the schedule's (an independent source; observed within 0.3%, except 2020-01-31 at −1.3%, trade-date timing); bonds differing > 1% and > $10k counted |
 
 `python -m catbond.pipeline dq` writes `dq_results`, `output/dq_results.csv`, `output/dq_summary.md`, and
 exits 1 if any critical check fails.
+
+Peril labels: one 2024-04-30 heading reads "Mortality/Longevity"; `v_catbond_holdings` maps it to the label
+every other period uses, "Mortality/Longevity/Disease". Coupon margins are averaged across floating indices
+(T-bill, money-market fund rate, SOFR, EURIBOR): the index differences are small next to the margins, but
+the averages are not margins over one rate.
 
 ## 7. Deal metadata and the EL proxy
 
@@ -184,7 +189,9 @@ published EL and a positive margin (≥ 5 such bonds; otherwise pooled across al
 coupons get no proxy (`missing`) and are excluded from the optimizer. At 2026-07-31, m = 4.18 from 15
 bonds (range 2.0-6.8). Limitation: the multiple falls as EL rises (Alamo Re C at 2.1x vs Sanders Re II A-2
 at 6.8x), so one median overstates EL for low-risk bonds and understates it for high-risk ones. Optimizer
-results are reported with and without proxied bonds.
+results are reported with and without proxied bonds. The proxy is not applied to distressed bonds in the
+optimizer (price < 90, §8.4): a margin-based EL means nothing for a bond already marked down for a loss
+(e.g. Hestia Re 2022-1 A at 52.5 would get 0.02%).
 
 ## 8. Analytics (`python -m catbond.pipeline analytics`)
 
@@ -195,7 +202,10 @@ Peril and region mix per period, region × peril heatmap, top holdings, concentr
 bond weights within the cat bond book, effective N = 1/HHI), maturity ladder, coupon-margin history and
 trigger mix (trigger only where curated). All shares are of the event-linked book by schedule fair value.
 New-purchase margins use bonds whose acquisition date (from the schedule) falls after the previous
-quarter-end; charts and the report show that average only for quarters with at least five such bonds, since
+quarter-end **and** that were not held at the previous quarter-end. The second condition matters for
+2019-2020: those schedules give the latest add-on date as "Original Acquisition Date" (Aozora Re 2016-1 A,
+held since 2019-07, shows 01/31/2020), so the date alone counted 46 of 104 top-ups as new purchases. From
+2022 on the two rules agree. Charts and the report show that average only for quarters with at least five such bonds, since
 a quarter with one to four purchases says more about those deals than about the market.
 
 ### 8.2 Hurricane Ian event study (`analytics/event_study.py`)
@@ -206,6 +216,17 @@ a quarter with one to four purchases says more about those deals than about the 
 - Groups by the schedule's region/peril at pre: `treated` = US Windstorm + US Multiperil; `us_other` = other
   US perils except earthquake (FloodSmart Re NFIP flood, which Ian also hit); `control` = earthquake and
   all non-US bonds. Tests: Welch t-test and one-sided Mann-Whitney, treated vs control.
+- **Pre-event price ≥ 80.** Group statistics, tests, the seasonal comparison and the scenario calibration
+  use only bonds priced at least 80 before the event. 9 of the 74 bonds were already written down for
+  earlier events (e.g. Caelus Re 2018 and Caelus V classes, Residential Re 2016-I, priced 0.5-73.5) and
+  barely move, which dilutes the group means. The fund-level $ impact keeps all 74, because those dollars
+  really moved, and the all-bonds test is reported as a sensitivity (`all_bonds_*` in `headline.json`).
+  Result: treated mean −6.7 vs control −1.7, Welch p = 0.020; with all bonds −4.8 vs −1.6, p = 0.10. The
+  one-sided Mann-Whitney test is not significant either way (p = 0.23 / 0.46): Ian moved a few bonds a lot,
+  not the typical bond.
+- **Book price** in KPIs is total fair value ÷ total principal (`par_price_pct`), so written-down bonds
+  count at their par (82.9 → 77.5 across Ian). The fair-value-weighted average price (`wavg_price_pct`, 96.8
+  → 91.5) gives near-zero weight to written-down bonds and is kept only in the views.
 - **Seasonal comparison**: the same Jul 31 → Oct 31 measurement for every year with marks at both ends
   (2019-2025), labelled with that season's major US landfalls. Marks normally rise through the season as
   risk elapses, so the relevant comparison for Ian is the usual seasonal gain, not zero.
@@ -218,30 +239,47 @@ a quarter with one to four purchases says more about those deals than about the 
 A scenario maps `region/peril` selectors (wildcard `*`, most specific wins) to relative changes in fair
 value; loss = −shock × fair value, reported in $, % of book and % of NAV on the latest book. Presets:
 `ian_like` (each event-study group's value-weighted relative mark change), `ian_like_severe` (each group's
-10th-percentile relative change), `us_wind_minus30_multiperil_minus15` (the plan's example) and
-`us_quake_minus40` (illustrative; all US earthquake bonds, since the schedule does not split California out). Gains are floored at zero. Cat-in-a-Box polygon selection is not
+10th-percentile relative change), `us_wind_minus30_multiperil_minus15` (the plan's example; the multiperil
+shock applies to US multiperil only, matching the name) and
+`us_quake_minus40` (illustrative; all US earthquake bonds, since the schedule does not split California out). Gains are floored at zero.
+In the Ian presets the `us_other` shock (measured on 4 FloodSmart/SD Re flood bonds) goes to US Flood only;
+other US perils (brushfire, mortality, fire) take the control group's shock, since nothing in Ian says how
+they would move. All four presets come from `scenarios.standard_presets`; the dashboard reads them from the
+saved `res_scenarios` table, so dashboard and pipeline cannot disagree (tested). Cat-in-a-Box polygon selection is not
 implemented: covered areas are curated for only a handful of bonds.
 
 ### 8.4 Re-optimisation (`analytics/optimize.py`)
-- Universe: latest-period event-linked bonds with a positive coupon margin and an EL (published or proxy,
-  §7). Return proxy = coupon margin over the floating index; EL = annual expected loss; objective
+- Universe: latest-period event-linked bonds with a positive coupon margin, an EL (published or proxy,
+  §7) and a price of at least 90 (265 of 273 bonds at 2026-07-31). Return proxy = coupon margin over the floating index; EL = annual expected loss; objective
   Σ w (spread − EL). Margins are the schedule's coupon terms, not yields: bonds trading away from par are
   not adjusted.
 - Model A (LP, HiGHS via cvxpy): Σw = 1, 0 ≤ w ≤ 5%, every region/peril bucket ≤ 35%, portfolio EL ≤ the
   fund's own weighted EL on the same universe (so A and the fund are compared at equal EL).
-- Model B adds CVaR99 of annual portfolio loss ≤ the fund's own CVaR (Rockafellar-Uryasev).
+- **Second stage.** The LP has many optimal portfolios, so every reported solution (headline, frontier,
+  sweeps, dashboard) re-solves for the lowest CVaR99 among portfolios within 0.1 bp of the optimal
+  margin − EL. Without it the reported CVaR is wherever HiGHS stops (61.7% for the first optimum found vs
+  25.6% at the lowest).
+- CVaR budget (Rockafellar-Uryasev) adds CVaR99 of annual portfolio loss ≤ a budget. A budget equal to the
+  fund's own CVaR does not bind, so the trade-off is reported as a frontier at the fund's EL budget.
 - **Loss simulation** (stylised dependency model, not a cat model): 10,000 years, seed 20220928.
   Each region/peril bucket has Poisson(λ = 1) events a year; each event draws a severity U ~ U(0,1)
-  shared by the bucket's bonds; bond i triggers when U > 1 − qᵢ, qᵢ = −ln(1 − pᵢ)/λ, so its annual trigger
+  shared by the bucket's bonds (US Windstorm and US Multiperil share one event stream, since one hurricane
+hits both); bond i triggers when U > 1 − qᵢ, qᵢ = −ln(1 − pᵢ)/λ, so its annual trigger
   probability is exactly pᵢ (attachment probability if published, else EL). A triggered bond loses
   ELᵢ/pᵢ (1 if only EL is known), at most once a year. Within a bucket bonds are comonotone in an event
-  (riskier layers trigger first); buckets are independent. This makes tails heavy: the fund's simulated
-  CVaR99 is ~37% of the book, an artefact of the comonotone-bucket assumption and full-loss severities.
+  (riskier layers trigger first); other buckets are independent. This makes tails heavy: the fund's
+  simulated CVaR99 is 64% of the book, an artefact of the comonotone-bucket assumption and full-loss
+  severities. Losses are fractions of principal applied to market-value weights; with prices ≥ 90 that
+  overstates a bond's loss share by at most ~11%.
 - Outputs: optimal vs actual weights by bond and bucket; return, EL, CVaR, HHI gaps; CVaR-budget frontier
-  (no EL budget); US-windstorm cap sweep; maximum-weight sweep.
-- **Proxy caveat:** for a proxied bond EL = spread/m, so spread − EL = spread × (1 − 1/m) rises with spread
-  and the optimizer prefers high-margin bonds for that reason alone. Only bonds with a published EL carry
-  relative-value information; the published-only variant (15 bonds, max weight relaxed to 10% to be
+  at the fund's EL budget; US-windstorm cap sweep; maximum-weight sweep; and a decomposition of the return
+  by EL source.
+- **Proxy caveat:** for a proxied bond EL = spread/m, so spread − EL = (m − 1) × EL: every proxy bond earns
+  the same per unit of EL. Once the EL budget binds they are interchangeable, and no portfolio of them can
+  beat (m − 1) × EL budget = 3.18 × 1.80% = 5.74%. The optimum's extra return (6.19%) comes entirely from
+  bonds whose published multiple exceeds m: 7 bonds with web-sourced, unverified ELs take 35% of the
+  optimal book. Because m is the median of those same 15 bonds, about half beat it by construction. Only
+  bonds with a published EL carry relative-value information; the published-only variant (15 bonds, max weight relaxed to 10% to be
   feasible, no bucket caps) is reported alongside. Read the results as "what these constraints imply",
   not as a view that the fund is mispositioned: it has liquidity, mandate and view constraints that are
   not visible in filings.
@@ -259,12 +297,13 @@ implemented: covered areas are curated for only a handful of bonds.
   - "New purchases" margins are shown only for quarters with at least five bonds first acquired in the
     quarter (same rule as §8.1).
   - The Scenarios page applies a preset's exact shocks; its sliders show them rounded to whole percent, and
-    moving a slider switches to a custom scenario. Results for the four presets match the pipeline's
-    `res_scenarios` table.
-  - The Optimizer page re-solves Models A/B live on the snapshot's universe (`opt_universe`, same
-    simulation seed) with user limits: maximum weight, bucket cap, EL budget and optional CVaR budget as
-    multiples of the fund's own, and a published-EL-only switch. The frontier chart is the pipeline's
-    CVaR-only frontier (no EL budget, default limits), so it sits above the same-EL headline result.
+    moving a slider switches to a custom scenario. A custom scenario keeps every slider, zeros included, so
+    a slider at 0 keeps its bonds at 0 instead of passing them to a broader row. Results for the four
+    presets match the pipeline's `res_scenarios` table (`tests/test_app.py`).
+  - The Optimizer page re-solves live on the snapshot's universe (`opt_universe`, same simulation seed,
+    with the second stage) with user limits: maximum weight, bucket cap, EL budget and optional CVaR budget
+    as multiples of the fund's own, and a published-EL-only switch. The frontier chart is the pipeline's
+    CVaR frontier at the fund's EL budget and default limits.
 - **Report** (`report/build_report.py`): one self-contained HTML file (`output/report/`, plotly.js
   embedded, ~4.9 MB) with KPIs, exposure, spreads, notable mark moves, Ian and scenarios, and DQ.
 - **Refresh** (`.github/workflows/refresh.yml`): weekly `python -m catbond.pipeline all` with a restored

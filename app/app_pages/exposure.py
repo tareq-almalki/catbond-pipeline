@@ -109,8 +109,9 @@ sh = sd.with_label(sd.table("spread_history"))
 with st.container(border=True):
     st.markdown("**Coupon margin over the floating index**")
     st.caption(
-        "Value-weighted, bps. New purchases: bonds whose original acquisition date falls in the quarter "
-        "(shown when at least five were bought). Zero-margin discount notes and fixed coupons excluded."
+        "Value-weighted, bps. New purchases: bonds acquired in the quarter and not held at the previous "
+        "quarter-end (shown when at least five were bought). Margins over T-bill, money-market and other "
+        "floating indices are averaged together. Zero-margin discount notes and fixed coupons excluded."
     )
     sh = sh.assign(new_spread=sh.new_wavg_spread_bps.where(sh.new_n_bonds >= 5))
     spec = sd.line_spec(sh, "quarter", {"book_wavg_spread_bps": "Whole book"}, "bps", "%.0f")

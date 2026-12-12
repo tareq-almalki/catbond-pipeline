@@ -24,7 +24,13 @@ m1, m2, m3, m4 = st.columns([3, 3, 2, 1])
 with m1:
     st.metric("Region / peril", f"{first.region} / {first.peril}", border=True)
 with m2:
-    st.metric("Coupon", f"{first.coupon_index or 'n/a'} + {first.spread_bps or 0:.0f} bps", border=True)
+    if pd.notna(first.spread_bps):
+        coupon = f"{first.coupon_index or 'n/a'} + {first.spread_bps:.0f} bps"
+    elif pd.notna(first.fixed_rate_pct):
+        coupon = f"{first.fixed_rate_pct:.2f}% fixed"
+    else:
+        coupon = "n/a"
+    st.metric("Coupon", coupon, border=True)
 with m3:
     st.metric("Maturity", sd.qlabel(hist.maturity_date.iloc[-1]), border=True)
 with m4:

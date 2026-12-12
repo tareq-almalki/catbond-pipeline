@@ -20,28 +20,38 @@ is printed, with the query behind it, by `python scripts/findings.py` against th
   2019, fell to $195M by January 2023 and is $283M across 273 bonds (17.9% of $1.58B) at July 2026. The rest
   of the fund is quota shares and other reinsurance-related securities. The effective number of bonds
   (1 / Herfindahl) fell from 52 to 34 in April 2022 and has since risen to 167; the ten largest positions
-  went from 45% of the book to 13%.
+  were 32% of the book in 2019, peaked at 45% in April 2022 and are 13% now.
 - **Peril mix moved from multiperil to windstorm.** Multiperil fell from 63.9% to 43.4% of the book and
   windstorm rose from 14.2% to 34.9%; earthquake held near 14%. Flood bonds have been held since 2020;
   cyber (from 2024), terrorism (2025) and brushfire (2026) are new, each at most 2.3% of the latest book.
   The United States is 84.5% of the latest book.
 - **Coupon margins peaked in 2024 and are easing.** The value-weighted margin over the floating index rose
-  from 596 bps (2019) to a peak of 814 bps (2024-25) and is 727 bps now. Bonds first bought in a quarter
-  (quarters with ≥ 5 purchases) peaked at 974 bps in July 2024; 2026 purchases came in at 520-671 bps.
+  from 596 bps (2019) to a peak of 814 bps (2024-25) and is 727 bps now. New purchases (bonds acquired in the
+  quarter and not held the quarter before; quarters with ≥ 5) peaked at 974 bps in July 2024; 2026
+  purchases came in at 520-671 bps.
 - **Hurricane Ian cost the book $18.4M, 1.53% of NAV,** measured on the 74 bonds held on both 2022-07-31
-  and 2022-10-31, so trading cannot move the result. US windstorm/multiperil bonds lost $12.5M: mean mark
-  −4.8 points, median −1.0, 26% marked down by 5 points or more. The hit was concentrated (Integrity Re
-  2020-1 A 98.9 → 45.0, Kilimanjaro III Re 2019-1 A-1/A-2 ~93 → 60, FloodSmart Re 2020 B 95.4 → 17.5), so the
-  mean gap to the control group (−3.2 points) is not significant (Welch p = 0.10). In the same quarter of the
-  other six seasons the US wind/multiperil mean ranged from −1.8 (2021, Ida) to +3.7 points.
-- **Scenarios on today's book:** an Ian-like repeat (each group's observed value-weighted change) costs
-  $28.9M (1.83% of NAV); the severe version (10th-percentile changes) $53.9M (3.41%); US windstorm −30% with
-  multiperil −15% $46.3M (2.93%); US earthquake −40% $13.2M (0.83%).
-- **What tighter optimisation would imply.** At the fund's own expected loss, concentrating into 21 bonds at
-  a 5% cap raises margin minus expected loss from 5.46% to 6.20%, and with a CVaR cap it does so at a
-  simulated CVaR99 of 25.3% against the fund's 36.6%. With position limits nearer the fund's own (≤ 1.5%) the
-  gain shrinks to 5.88%. 254 of the 269 bonds use the proxy EL, which favours high-margin bonds by
-  construction, so read this as what the constraints imply, not as a view on the fund's positioning.
+  and 2022-10-31, so trading cannot move the result. The book's price (fair value ÷ par) fell from 82.9 to
+  77.5. US windstorm/multiperil bonds lost $12.5M. Leaving out the 9 bonds already priced below 80 before the
+  storm (written down for earlier events), their mean mark fell 6.7 points, the median only 1.4, and 28%
+  fell by 5 points or more. The hit was concentrated (Integrity Re 2020-1 A 98.9 → 45.0, Kilimanjaro III Re
+  2019-1 A-1/A-2 ~93 → 60, FloodSmart Re 2020 B 95.4 → 17.5). The mean gap to the control group (−5.0
+  points) is significant (Welch p = 0.02), but a rank test finds no shift in the typical bond (p = 0.23), and
+  with the written-down bonds kept the gap is −3.2 points, p = 0.10. In the same quarter of the other six
+  seasons the US wind/multiperil mean ranged from −1.5 (2021, Ida) to +3.1 points.
+- **Scenarios on today's book:** an Ian-like repeat (each group's observed value-weighted change; US flood
+  takes the flood bonds' change, other US perils the control group's) costs $25.0M (1.58% of NAV); the
+  severe version (10th-percentile changes) $47.8M (3.02%); US windstorm −30% with US multiperil −15% $42.7M
+  (2.70%); US earthquake −40% $13.2M (0.83%).
+- **What tighter optimisation would imply, and why it is mostly a bet on seven numbers.** At the fund's own
+  expected loss, re-weighting the 265 bonds priced 90 or more into 24 bonds at a 5% cap raises margin minus
+  expected loss from 5.45% to 6.19%. But 250 of those bonds use the proxy EL (margin ÷ 4.18), under which
+  every bond earns the same 3.18 × EL, so no portfolio of them could beat 5.74%. The rest of the gain comes
+  from 7 bonds whose published, web-sourced and unverified ELs imply a higher multiple; they take 35% of the
+  optimal book. The optimum is not unique: among the portfolios earning 6.19%, the lowest simulated CVaR99
+  is 25.6%, against 64.4% for the fund (US wind and multiperil bonds share hurricane events in the
+  simulation); a tighter CVaR budget costs little (6.11% at 19.3%). With position limits nearer the fund's
+  own (≤ 1.5%) the gain shrinks to 5.88%. Read this as what the constraints imply, not as a view on the
+  fund's positioning.
 
 ![Hurricane Ian event study](docs/img/ian.jpg)
 
@@ -113,7 +123,7 @@ Copy-Item .env.example .env   # then set SEC_USER_AGENT="Your Name you@example.c
 python -m catbond.pipeline all          # first run: ~90 EDGAR requests, about a minute
 python scripts/findings.py              # the numbers above, with their queries
 streamlit run app/dashboard.py          # dashboard on http://localhost:8501
-pytest                                  # 110 tests, offline (fixtures from five years of filings)
+pytest                                  # 115 tests, offline (fixtures from five years of filings)
 ```
 
 Stages can be run one at a time (`ingest`, `load`, `enrich`, `dq`, `analytics`, `export`, `report`, `sync`,

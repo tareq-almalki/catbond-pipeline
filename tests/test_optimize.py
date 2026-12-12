@@ -109,3 +109,27 @@ def test_portfolio_cvar_simple_case():
     losses = sparse.csr_matrix(np.array([[1.0], [0.0], [0.0], [0.0]] * 25))  # 25% of years lose 100%
     assert opt.portfolio_cvar(losses, np.array([1.0]), alpha=0.9) == pytest.approx(1.0)
     assert opt.portfolio_cvar(losses, np.array([1.0]), alpha=0.5) == pytest.approx(0.5)
+
+
+def test_second_stage_picks_lowest_cvar_at_same_return(setup):
+    u, losses = setup
+    el_budget = float(u.el @ u.actual_w)
+    first = opt._solve_once(u, losses, el_budget=el_budget)
+    best = opt.solve(u, losses, el_budget=el_budget)
+    assert best.excess_return == pytest.approx(first.excess_return, abs=2 * opt.CVAR_STAGE_TOL)
+    assert best.cvar <= first.cvar + 1e-9
+    assert best.first_stage_cvar is None or best.first_stage_cvar == pytest.approx(first.cvar)
+
+
+def test_us_wind_and_multiperil_share_events():
+    u = _universe(n=8)
+    u["sim_bucket"] = u.bucket.map(lambda b: opt.SIM_BUCKETS.get(b, b))
+    u["p_trigger"] = 0.2
+    u["severity"] = 1.0
+    losses = opt.simulate_losses(u, n_years=5000, seed=3).toarray() > 0
+    wind = u.index[u.bucket == "United States/Windstorm"][0]
+    multi = u.index[u.bucket == "United States/Multiperil"][0]
+    quake = u.index[u.bucket == "Japan/Earthquake"][0]
+    # equal trigger probability and one shared severity draw: the two always trigger together
+    assert (losses[:, wind] == losses[:, multi]).all()
+    assert not (losses[:, wind] == losses[:, quake]).all()

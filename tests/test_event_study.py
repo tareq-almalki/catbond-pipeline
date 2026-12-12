@@ -49,6 +49,9 @@ def con(tmp_path):
         _holding(post, "J1", "Japan", "Earthquake", 99.5),
         _holding(pre, "F1", "United States", "Flood", 96),
         _holding(post, "F1", "United States", "Flood", 60),
+        # already written down before Ian: in the dollar impact, out of group statistics
+        _holding(pre, "OLD", "United States", "Windstorm", 40),
+        _holding(post, "OLD", "United States", "Windstorm", 42),
         # sold before post: must be excluded
         _holding(pre, "SOLD", "United States", "Windstorm", 97),
         # bought after Ian: must be excluded
@@ -67,7 +70,8 @@ def con(tmp_path):
 
 def test_constant_holdings_only(con):
     panel = es.constant_holdings(con, es.PRE, es.POST)
-    assert set(panel.bond_id) == {"W1", "M1", "Q1", "J1", "F1"}
+    assert set(panel.bond_id) == {"W1", "M1", "Q1", "J1", "F1", "OLD"}
+    assert panel.set_index("bond_id").impaired_pre.to_dict()["OLD"]
 
 
 def test_groups_and_impact(con):
@@ -78,10 +82,13 @@ def test_groups_and_impact(con):
     assert groups["Q1"] == groups["J1"] == "control"
     assert res.by_group.loc["treated", "mean_d_price"] == pytest.approx((-54 + -1) / 2)
     # mark-to-market impact on pre-event principal: Σ Δprice/100 × principal
-    expected = (-54 - 1 - 1 - 0.5 - 36) / 100 * 1_000_000
+    expected = (-54 - 1 - 1 - 0.5 - 36 + 2) / 100 * 1_000_000
     assert res.fund_impact["constant_set_d_value_usd"] == pytest.approx(expected)
     assert res.fund_impact["constant_set_d_value_pct_nav"] == pytest.approx(100 * expected / 100e6)
     assert res.turnover == {"pre_only_n": 1, "post_only_n": 1, "pre_only_matured_by_post": 0}
+    assert res.by_group.loc["treated", "n_bonds"] == 2  # OLD excluded from group statistics
+    assert res.fund_impact["constant_set_n_impaired_pre"] == 1
+    assert res.tests["n_treated"] == 2 and res.tests["all_bonds_n_treated"] == 3
 
 
 def test_assign_group():
@@ -112,6 +119,29 @@ def test_scenario_arithmetic():
     assert s["loss_usd"] == pytest.approx(3.0 + 3.0)
     assert s["loss_pct_nav"] == pytest.approx(1.0)
     assert s["n_bonds_hit"] == 2
+
+
+def test_zero_shock_stops_wildcard_fallthrough():
+    """A slider at 0 must keep its bonds at 0, not hand them to a broader row (dashboard bug, 2026-12)."""
+    shocks = {"United States/Earthquake": 0.0, "United States/*": -0.52, "*/*": 0.0}
+    assert sc.shock_for("United States", "Earthquake", shocks) == 0.0
+    assert sc.shock_for("Japan", "Windstorm", shocks) == 0.0
+    assert sc.shock_for("United States", "Flood", shocks) == -0.52
+
+
+def test_standard_presets_multiperil_is_us_only():
+    by_group = pd.DataFrame(
+        {"vw_rel_change": [-0.10, -0.50, -0.02]}, index=["treated", "us_other", "control"]
+    )
+    panel = pd.DataFrame({"group": ["treated", "us_other", "control"], "rel_change": [-0.1, -0.5, -0.02]})
+    p = sc.standard_presets(by_group, panel)
+    assert set(p) == {"ian_like", "ian_like_severe", "us_wind_minus30_multiperil_minus15", "us_quake_minus40"}
+    assert sc.shock_for("Global", "Multiperil", p["us_wind_minus30_multiperil_minus15"]) == 0.0
+    assert sc.shock_for("United States", "Multiperil", p["us_wind_minus30_multiperil_minus15"]) == -0.15
+    # Ian's us_other shock was measured on flood bonds: only US Flood takes it
+    assert sc.shock_for("United States", "Flood", p["ian_like"]) == -0.50
+    assert sc.shock_for("United States", "Brushfire", p["ian_like"]) == -0.02
+    assert sc.shock_for("United States", "Mortality/Longevity/Disease", p["ian_like"]) == -0.02
 
 
 def test_ian_presets_floor_gains_at_zero():

@@ -2,17 +2,17 @@
 
 | # | check | severity |
 |---|---|---|
-| 1 | holdings sum within ±2% of the schedule's TOTAL INVESTMENTS | critical |
+| 1 | holdings sum within $10,000 of the schedule's TOTAL INVESTMENTS | critical |
 | 1b | event-linked holdings sum within $10 of TOTAL EVENT LINKED BONDS | critical |
 | 2 | no duplicate (accession, bond_id) | critical |
 | 3 | every event-linked bond has region and peril | critical |
-| 4 | price_pct within [0, 115]; prices < 80 listed as impaired | warning / info |
+| 4 | price_pct within [0, 125]; prices < 80 listed as impaired | warning / info |
 | 5 | coupon parse rate ≥ 98% of event-linked bonds | warning |
 | 6 | reconcile match rate ≥ 95% of event-linked bonds (periods with XML), unmatched listed | warning |
 | 7 | no missing quarter-end between the first and last period | warning |
 | 8 | bonds held past scheduled maturity listed | info |
 | 9 | deal-metadata coverage by fair value, latest period | info |
-| 10 | XML vs schedule value disagreements counted | info |
+| 10 | event-linked value in the N-PORT XML within 2% of the schedule's (independent source) | warning |
 """
 
 from __future__ import annotations
@@ -23,9 +23,10 @@ from datetime import UTC, date, datetime
 import duckdb
 import pandas as pd
 
-TI_TOL = 0.02
+TI_TOL_USD = 10_000.0  # observed gaps are rounding (< $1k); 2% would hide a $30m+ parsing error
 ELB_TOL_USD = 10.0
-PRICE_MAX = 115.0
+PRICE_MAX = 125.0  # observed maximum 114.85 (Integrity Re III 2025-1 D, 2025-10-31)
+XML_TOL = 0.02  # observed: within 0.3%, except 2020-01-31 at -1.3% (trade-date timing)
 IMPAIRED_BELOW = 80.0
 COUPON_MIN_RATE = 0.98
 MATCH_MIN_RATE = 0.95
@@ -69,7 +70,7 @@ def check_total_investments(con) -> list[CheckResult]:
             CheckResult(
                 "total_investments_tie",
                 "critical",
-                bool(abs(gap) <= TI_TOL),
+                bool(abs(r.parsed - r.reported) <= TI_TOL_USD),
                 f"parsed {r.parsed:,.0f} vs reported {r.reported:,.0f} ({gap:+.4%})",
                 r.period_date,
                 r.accession,
@@ -147,13 +148,13 @@ def check_prices(con) -> list[CheckResult]:
     )
     out.append(
         CheckResult(
-            "price_within_0_115",
+            "price_in_range",
             "warning",
             bad.empty,
             f"{len(bad)} outliers"
             + (": " + _list(f"{r.period_date} {r.description} {r.price_pct:.1f}" for r in bad.itertuples()))
             if len(bad)
-            else "all event-linked prices within [0, 115]",
+            else f"all event-linked prices within [0, {PRICE_MAX:.0f}]",
         )
     )
     imp = _df(
@@ -280,21 +281,34 @@ def check_metadata_coverage(con) -> list[CheckResult]:
 
 
 def check_value_agreement(con) -> list[CheckResult]:
+    """The section-total tie compares the parser with the same document's printed total; this one compares the
+    schedule with the separately filed N-PORT XML, so it can catch an error both schedule numbers share."""
     df = _df(
         con,
         """
-        SELECT p.period_date, COUNT(i.issue) n
-        FROM periods p LEFT JOIN reconcile_issues i
-          ON i.period_date = p.period_date AND i.issue = 'value_mismatch'
+        SELECT p.period_date,
+               SUM(v.fair_value_usd) FILTER (WHERE v.xml_value_usd IS NOT NULL) AS schedule_usd,
+               SUM(v.xml_value_usd) AS xml_usd,
+               (SELECT COUNT(*) FROM reconcile_issues i
+                 WHERE i.period_date = p.period_date AND i.issue = 'value_mismatch') AS n_bonds
+        FROM periods p JOIN v_catbond_holdings v ON v.period_date = p.period_date
         WHERE p.xml_accession IS NOT NULL GROUP BY 1 ORDER BY 1
         """,
     )
-    return [
-        CheckResult(
-            "xml_value_agreement", "info", True, f"{r.n} holdings differ >1% and >$10k", r.period_date
+    out = []
+    for r in df.itertuples():
+        gap = (r.xml_usd - r.schedule_usd) / r.schedule_usd if r.schedule_usd else float("nan")
+        out.append(
+            CheckResult(
+                "xml_value_agreement",
+                "warning",
+                bool(abs(gap) <= XML_TOL),
+                f"XML {r.xml_usd:,.0f} vs schedule {r.schedule_usd:,.0f} ({gap:+.2%}); "
+                f"{r.n_bonds} bonds differ >1% and >$10k",
+                r.period_date,
+            )
         )
-        for r in df.itertuples()
-    ]
+    return out
 
 
 ALL_CHECKS = [
