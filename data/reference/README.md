@@ -32,3 +32,22 @@ from the World Bank press release (`fetched_page`). All rows are `verified=false
 
 Every event-linked bond of the latest period plus the US windstorm / multiperil bonds held at 2022-07-31,
 ordered by fair value, with `has_metadata` / `has_el` flags: the list to work through when adding rows.
+
+## `tbill_3m.csv` and `tbill_3m.json` (fetched, committed)
+
+The 3-month Treasury bill secondary-market rate, daily, from 2019: FRED series DTB3 (Federal Reserve
+H.15), `observation_date` and `dtb3_discount_pct` exactly as published (discount basis, percent).
+`tbill_3m.json` records the source URL, publisher and retrieval time. Refresh with
+`python scripts/fetch_tbill.py`. The screener converts the rate to an investment yield
+(METHODOLOGY.md §11.4).
+
+## `screener_precision_sample_<quarter>_v<version>.csv` (generated, then judged)
+
+A random sample of 100 holdings the cat bond screener flagged in other funds' filings, with the filing
+fields used as evidence (`n_other_funds`, `dedicated_holders`: other funds holding the same security, and
+those of them whose names say they hold cat bonds) and three judgement columns: `judgement` (`catbond`,
+`not`, `unsure`), `judged_why`, and `judged_by`. Drawn by `python -m catbond.pipeline market-screen
+--sample` and judged by `scripts/judge_screener_sample.py`: from filing evidence and v1's event-linked
+bonds first; rows that stay unsure are settled by a hand review of one public page per issuer, cited in
+`judged_why` (these never feed the screener). One file per screener version; earlier versions are kept as
+the record of why a rule changed.

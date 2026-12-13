@@ -6,7 +6,8 @@ report → sync. ``all`` runs every stage; ``sync`` is a no-op unless DATABASE_U
 Market (all funds, SEC N-PORT data sets; not part of ``all``): ``market-download --quarter 2026q3`` is the
 only step that uses the network. ``market`` rebuilds the market warehouse from cached zips:
 market-load → market-stage → market-dq. ``market-verify`` re-hashes the cached zips (after moving them,
-set CATBOND_BULK_DIR to their new folder).
+set CATBOND_BULK_DIR to their new folder). ``market-screen`` flags cat bonds in every fund's holdings and
+scores the rules against Stone Ridge (v1 warehouse); ``--sample`` also draws a precision sample to judge.
 """
 
 from __future__ import annotations
@@ -348,6 +349,29 @@ def market_dq() -> int:
     return 1 if failed else 0
 
 
+def market_screen(quarter: str | None, draw_sample: bool) -> int:
+    """Rebuild the screener over every staged quarter, score it against Stone Ridge, write the report."""
+    from catbond.market import ingest, screen
+
+    with ingest.connect() as con:
+        counts = screen.build_screen(con)
+        scores = screen.evaluate(con)
+        quarter = quarter or con.execute("SELECT MAX(quarter) FROM mart_screen").fetchone()[0]
+        path = screen.write_report(con, scores, quarter, config.MARKET_OUTPUT_DIR)
+        if draw_sample:
+            out = config.MARKET_OUTPUT_DIR / f"screener_sample_{quarter}_v{screen.SCREENER_VERSION}.csv"
+            screen.sample_for_review(con, quarter).to_csv(out, index=False)
+            print(f"Sample to judge: {out} (judged copy goes to {screen.sample_path(quarter)})")
+    print(counts)
+    for s in scores:
+        print(
+            f"{s.report_date}: recall {s.recall:.1%} ({s.found_by_rules}/{s.answer_key_bonds}), "
+            f"by value {s.recall_usd:.1%}; precision on Stone Ridge rows {s.precision:.1%}"
+        )
+    print(f"Report: {path}")
+    return 0
+
+
 def _market_stage_runner(name: str, args: argparse.Namespace):
     quarters = list(args.quarter or [])
     return {
@@ -356,10 +380,18 @@ def _market_stage_runner(name: str, args: argparse.Namespace):
         "market-load": lambda: market_load(quarters),
         "market-stage": lambda: market_stage(args.full),
         "market-dq": market_dq,
+        "market-screen": lambda: market_screen((args.quarter or [None])[-1], args.sample),
     }[name]
 
 
-MARKET_STAGES = ("market-download", "market-verify", "market-load", "market-stage", "market-dq")
+MARKET_STAGES = (
+    "market-download",
+    "market-verify",
+    "market-load",
+    "market-stage",
+    "market-dq",
+    "market-screen",
+)
 # Offline: rebuild the market warehouse from cached zips. market-download is always a separate step.
 MARKET_PIPELINE = ("market-load", "market-stage", "market-dq")
 
@@ -393,6 +425,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--full", action="store_true", help="market-stage: re-type every quarter, not just new ones"
+    )
+    parser.add_argument(
+        "--sample", action="store_true", help="market-screen: also draw a precision sample to judge"
     )
     args = parser.parse_args(argv)
     logging.basicConfig(

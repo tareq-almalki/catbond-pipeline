@@ -1,0 +1,10 @@
+{
+  "series": "DTB3",
+  "title": "3-Month Treasury Bill Secondary Market Rate, Discount Basis (percent, daily)",
+  "source_url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DTB3",
+  "publisher": "Board of Governors of the Federal Reserve System (H.15), via FRED",
+  "retrieved_at": "2026-12-13T20:08:28+00:00",
+  "first_date": "2019-01-02",
+  "last_date": "2026-12-10",
+  "rows": 1986
+}

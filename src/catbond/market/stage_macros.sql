@@ -12,9 +12,10 @@ CREATE OR REPLACE MACRO nport_text(x) AS CASE WHEN TRIM(x) IN ('', 'N/A') THEN N
 CREATE OR REPLACE MACRO nport_lei(x) AS
     CASE WHEN regexp_full_match(nport_text(x), '[0-9A-Z]{18}[0-9]{2}') AND nport_text(x) <> '00000000000000000000'
          THEN nport_text(x) END;
--- CUSIP: 8 characters + check digit; '*', '@', '#' occur in private placement numbers. 000000000 is a placeholder.
+-- CUSIP: 8 characters + check digit; '*', '@', '#' occur in private placement numbers. 000000000 and 999999999
+-- are placeholders (999999999 is reported by 9,666 different issuers in 2026q3).
 CREATE OR REPLACE MACRO nport_cusip(x) AS
-    CASE WHEN regexp_full_match(UPPER(TRIM(x)), '[0-9A-Z*@#]{8}[0-9]') AND TRIM(x) <> '000000000'
+    CASE WHEN regexp_full_match(UPPER(TRIM(x)), '[0-9A-Z*@#]{8}[0-9]') AND TRIM(x) NOT IN ('000000000', '999999999')
          THEN UPPER(TRIM(x)) END;
 CREATE OR REPLACE MACRO nport_isin(x) AS
     CASE WHEN regexp_full_match(UPPER(TRIM(x)), '[A-Z]{2}[0-9A-Z]{9}[0-9]') THEN UPPER(TRIM(x)) END;

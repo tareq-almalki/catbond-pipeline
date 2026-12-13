@@ -1,0 +1,120 @@
+"""Judge a screener precision sample: filing evidence first, then the results of a hand review.
+
+    python scripts/judge_screener_sample.py output/market/screener_sample_2026q3_v2.csv \
+        data/reference/screener_precision_sample_2026q3_v2.csv
+
+Judgement, in order:
+1. HAND_REVIEWED: rows the filing evidence left unsure, settled by a second review that read one public
+   page per issuer by hand (cited in the reason). These settle sample rows only; they never feed the
+   screener, which uses filing fields and the T-bill series alone.
+2. ``not``: an operating company whose name abbreviates something else as "RE" (real estate, resources,
+   resorts) or contains "PCC", or a reinsurer's own corporate debt; listed by hand in OPERATING_COMPANIES.
+3. ``catbond``: the same special-purpose vehicle (name stem such as "polestar re" or "residential
+   reinsurance") appears among the bonds Stone Ridge files under EVENT LINKED BONDS (v1 warehouse); or
+   another fund whose name says it holds cat bonds holds the same security (``dedicated_holders``); or
+   the sampled holding's own fund is such a fund. Stems keep a Roman numeral after "Re", so "Kilimanjaro
+   II Re" and "Kilimanjaro III Re" stay different vehicles.
+4. ``unsure``: none of the above.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+import duckdb
+import pandas as pd
+
+from catbond import config
+from catbond.market.screen import DEDICATED_FUND
+
+BY_SCRIPT = "Claude, from filing fields and v1 (script)"
+BY_REVIEW = "second review requested by the repo owner (one public page per issuer, read by hand)"
+
+# issuer pattern -> (judgement, reason with its source)
+HAND_REVIEWED = {
+    r"quercus ii re": (
+        "catbond",
+        "Quercus II Re DAC Class A: Groupama's French convective storm indemnity cat bond "
+        "(https://www.artemis.bm/deal-directory/quercus-ii-re-dac/); the filing agrees: EUR floating at "
+        "13.32%. Its 2031 maturity is probably the final legal maturity, as PIMCO also reports 2031 for "
+        "Quercus Re DAC where Stone Ridge reports 2027",
+    ),
+}
+OPERATING_COMPANIES = {
+    r"anywhere re|anywhere real estate|realogy": "Anywhere Real Estate Group (real estate company bonds)",
+    r"canadian nat": "Canadian Natural Resources (oil and gas company bonds)",
+    r"comstock": "Comstock Resources (oil and gas company bonds)",
+    r"host hotels": "Host Hotels & Resorts (REIT bonds)",
+    r"rexford": "Rexford Industrial Realty (REIT bonds)",
+    r"reinsurance gr": "Reinsurance Group of America (reinsurer's own corporate bonds)",
+    r"pcc global": "PCC Global plc: Paragon Customer Communications' 8.25% EUR senior secured notes due "
+    "2030, ISIN XS3200021502 (issuer's offering release, found in the second review); the filing "
+    "agrees: fixed 8.25%, EUR, 2030-11-15, held by ten high-yield funds",
+}
+ROMAN = {"i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xvi", "xvii"}
+
+
+def stem(name: str) -> str | None:
+    """Vehicle stem: words up to "re" (plus a Roman numeral), "reinsurance", or "pcc"."""
+    words = re.findall(r"[a-z0-9]+", (name or "").lower())
+    words = ["re" if w == "reinsurance" else w for w in words]  # "Residential Reinsurance" = "Residential Re"
+    for key in ("re", "pcc"):
+        if key in words:
+            i = words.index(key)
+            out = words[: i + 1]
+            if key == "re" and i + 1 < len(words) and words[i + 1] in ROMAN:
+                out.append(words[i + 1])
+            return " ".join(out)
+    return None
+
+
+def v1_stems(v1_path: Path) -> dict[str, str]:
+    con = duckdb.connect(str(v1_path), read_only=True)
+    rows = con.execute(
+        "SELECT DISTINCT COALESCE(deal_name, description) FROM bonds WHERE section = 'EVENT LINKED BONDS'"
+    ).fetchall()
+    out: dict[str, str] = {}
+    for (name,) in rows:
+        s = stem(name)
+        if s:
+            out.setdefault(s, name)
+    return out
+
+
+def judge(row, known: dict[str, str]) -> tuple[str, str, str]:
+    text = f"{row.issuer_name} | {row.issuer_title}".lower()
+    for pattern, (verdict, why) in HAND_REVIEWED.items():
+        if re.search(pattern, text):
+            return verdict, why, BY_REVIEW
+    for pattern, why in OPERATING_COMPANIES.items():
+        if re.search(pattern, text):
+            return "not", why, BY_SCRIPT
+    for name in (row.issuer_title, row.issuer_name):
+        s = stem(name)
+        if s and s in known:
+            return "catbond", f"same vehicle as Stone Ridge event-linked bond {known[s]!r}", BY_SCRIPT
+    if isinstance(row.dedicated_holders, str) and row.dedicated_holders.strip():
+        return "catbond", f"same security held by {row.dedicated_holders}", BY_SCRIPT
+    if re.search(DEDICATED_FUND, str(row.fund_name)):
+        return "catbond", f"held by {row.fund_name}, a fund whose name says it holds cat bonds", BY_SCRIPT
+    why = "vehicle-style name; not in Stone Ridge's list and no fund named for cat bonds holds it"
+    return "unsure", why, BY_SCRIPT
+
+
+def main(src: str, dst: str) -> None:
+    df = pd.read_csv(src)
+    known = v1_stems(config.WAREHOUSE_PATH)
+    judged = [judge(r, known) for r in df.itertuples()]
+    df["judgement"] = [j for j, _, _ in judged]
+    df["judged_why"] = [w for _, w, _ in judged]
+    df["judged_by"] = [b for _, _, b in judged]
+    df.to_csv(dst, index=False)
+    print(df.judgement.value_counts().to_string())
+    print(df.groupby(["confidence", "judgement"]).size().to_string())
+    print(df.groupby(["judged_by", "judgement"]).size().to_string())
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2])

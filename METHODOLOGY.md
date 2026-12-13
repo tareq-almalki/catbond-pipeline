@@ -360,8 +360,9 @@ May, and a few late filings back to 2024). Cross-fund comparisons therefore use 
   empty for USD rows. Check: for 238,965 of 239,258 non-USD holdings (rate ≠ 1 ± 0.05, > 0.1% of NAV),
   value ÷ net assets equals the reported `PERCENTAGE` within 1% of itself; dividing by the rate first
   matches none.
-- **CUSIP placeholders:** `N/A` (1,503,029 rows) and `000000000` (609,406) mean "no CUSIP" and are treated
-  as null. Real CUSIPs fill 62.5% of holdings; an ISIN (from IDENTIFIERS) fills 75.8%.
+- **CUSIP placeholders:** `N/A` (1,503,029 rows), `000000000` (609,406) and `999999999` (17,842 rows
+  from 9,666 different issuers) mean "no CUSIP" and are treated as null. Real CUSIPs fill 62.5% of
+  holdings; an ISIN (from IDENTIFIERS) fills 75.8%.
 - **IDENTIFIERS has up to three rows per holding** (ISIN, ticker, other); never more than one ISIN. It is
   collapsed to one row per holding before any join, or holdings would be counted two or three times.
 - **DEBT_SECURITY** has no key in the readme but has exactly one row per holding in 2026 Q3. It gives
@@ -439,8 +440,8 @@ cannot rely on asset category, issuer type, domicile and an "Re" name alone.
 
 - **Types.** Dates `DD-MON-YYYY` → DATE; amounts → DOUBLE; `Y`/`N` → BOOLEAN; `N/A` and blanks → NULL.
   CUSIP: 8 characters plus a check digit, letters, digits and the private-placement characters `*`, `@`,
-  `#` (`74751*AK2` occurs); `000000000` → NULL. ISIN: two letters, nine characters, a digit. LEI: 20
-  characters, all-zero → NULL. Check digits are not validated.
+  `#` (`74751*AK2` occurs); `000000000` and `999999999` → NULL. ISIN: two letters, nine characters, a
+  digit. LEI: 20 characters, all-zero → NULL. Check digits are not validated.
 - **`stg_filing`**: one row per NPORT-P and NPORT-P/A (late-filing notices, NT NPORT-P, have no report and
   are left out), with `fund_key` and a `status`:
   0. A filing with no parseable filing date cannot be ordered against the others: it is `undated`,
@@ -461,9 +462,9 @@ cannot rely on asset category, issuer type, domicile and an "Re" name alone.
   decisions are listed by the warning `resubmission_order_known` rather than reordered.
   `stg_same_day_overlap` keeps the pairwise overlaps for review (`share_a`, and `overlap_share` over the
   smaller filing). In 2026 Q3: 14,025 current, 34 superseded, 7 resubmitted filings; 2 multi-part
-  reports. These counts were measured before the `share_a` fix; the fixture's real cases (both
-  resubmission types and the two-part report) come out the same under it, and the full quarter is to be
-  re-counted on the next `market-stage` run.
+  reports. Re-counted after the `share_a` fix (full re-stage, 2026-12-13): unchanged. In all four loaded
+  quarters the old and new rules mark exactly the same filings as resubmitted (8, 14, 25 and 7), no
+  filing is undated, and every resubmission was decided between filings from the same filer agent.
 - **`stg_identifier`**: IDENTIFIERS collapsed to one row per (quarter, holding): the ISIN (the lowest if
   a holding ever had two; none did in 2026 Q3), ticker and other identifier.
 - **`stg_holding`**: holdings of current filings only, typed, with the ISIN and the DEBT_SECURITY fields
@@ -505,3 +506,93 @@ holdings.
 
 2026 Q3 result: 25 checks, 0 critical failures. The one warning is Monetta Fund's same-day correction
 (83% overlap), which staging treats as a resubmission, as intended.
+
+### 11.4 Cat bond screener (`market/screen.sql`, `screen.py`, `market-screen`)
+
+The screener flags event-linked bonds (catastrophe, mortality, cyber, as v1's `EVENT LINKED BONDS` section
+defines them) among every fund's current holdings, using only filing fields and the 3-month T-bill. Each
+candidate goes to `mart_screen` with its features, the rules that fired (`rules`), a `confidence`, and the
+`screener_version`. `flag_rules` is what the rules alone say; `flag` adds R4.
+
+**3-month T-bill** (`data/reference/tbill_3m.csv`, from FRED series DTB3, the Federal Reserve's H.15
+secondary-market rate; source URL and retrieval date in `tbill_3m.json`; `scripts/fetch_tbill.py` refreshes
+it). DTB3 is quoted on a discount basis; cat bond floating coupons are set off the T-bill money-market
+yield, so it is converted to an investment (coupon-equivalent) yield, `365·d / (360 − 91·d)`, and the
+latest value on or before the report date is used. Checked against v1: coupon minus Stone Ridge's printed
+spread equals this yield within 0.09 points on the median in all five reports (within 0.05 in four).
+`margin_pct` = annualized rate − T-bill, for USD floating or variable coupons only.
+
+**Rules (version 2).**
+- **R1, name.** Issuer name or title contains the word "Re", "Reinsurance", "PCC" or "protected cell",
+  "catastrophe" or "disaster relief", or a World Bank (IBRD) note with "CAR" in the title. **R1vehicle**
+  is the strict form: "Re" (optionally a year or Roman numeral) followed by Ltd, Limited, DAC, Pte or plc;
+  "Reinsurance" followed by a year; PCC; protected cell; catastrophe; disaster relief; IBRD CAR. Broad
+  ticker-style patterns (`CAT`, `CAR` alone) are not used: they match Caterpillar and Avis notes.
+- **R2, instrument.** Asset category `DBT` and issuer type corporate, other, or non-US sovereign /
+  supranational (`CORP`, `OTHER`, `NUSS`). Drops equity, municipal ("Disaster Area Revenue", school
+  district "RE-1") and US government debt.
+- **R3term.** Matures within 96 months of the report date, or up to 24 months before it and still held
+  (bonds in extension). Of the known cat bonds held across funds in 2026 Q3, 99% mature within 96
+  months.
+- **R3rate.** Floating or variable coupon, and for USD a margin over the T-bill between 1 and 30 points
+  (known cat bonds held across funds in 2026 Q3: 5th percentile 1.7, 99th 24.6). Non-USD floating
+  coupons pass; there is no T-bill for them.
+- **R4, known.** CUSIP, ISIN or bond ID is one v1 has filed as event-linked (1,000 identifiers). Counts
+  toward `flag` only for a debt holding (one fund reports cat bond ISINs against private-equity partnership
+  interests). Never used for recall.
+- **R5, exclusions.** Reinsurers' and insurers' own debt (Reinsurance Group of America, Everest Re,
+  Swiss Re, Munich Re, Hannover, SCOR, Wilton Re, PartnerRe, RenaissanceRe, Arch, Axis, Fidelis,
+  Hamilton); and holdings with no positive coupon, which in Stone Ridge's reports are sidecar and
+  collateral notes reported at 0% or with no rate.
+- **Confidence.** High: R1, R2, R3term, R3rate, not R5. Medium: R1vehicle, R2, R3term, not R5 (the rate
+  test failed: fixed coupon, or margin under 1 point, as for bonds near maturity or priced at a discount).
+  Otherwise no flag.
+
+**Scoring.** Recall uses the rules only (R4 excluded) on Stone Ridge's own reports: the answer key is
+every bond v1 parsed from the printed schedule's event-linked section that also has an XML value, matched
+to the bulk row by CUSIP, ISIN or bond ID (all 1,220 match). Precision outside Stone Ridge comes from a
+random sample of 100 rule-flagged holdings in other funds whose identifier is not already known to v1 (the
+rows where errors can hide), drawn with a fixed seed per version. `scripts/judge_screener_sample.py`
+judges each row from filing evidence: `catbond` if the same vehicle (name stem, such as "polestar re"; a
+Roman numeral after "Re" is part of the stem) appears in Stone Ridge's event-linked bonds, or the security
+is held by a fund whose name says it holds cat bonds (cat bond, catastrophe, reinsurance,
+insurance-linked, ILS), whether another fund or the sampled holder itself; `not` for an operating
+company's bond; `unsure` otherwise. Rows still unsure then go to a second review that reads one public
+page per issuer by hand; its verdicts and sources are kept in the script (`HAND_REVIEWED`, and the issuer
+list) so the file regenerates the same. That review only settles sample rows: deal pages never feed the
+screener. Each row records `judged_why` and `judged_by`. When rows stay unsure, precision is reported as a
+range, counting them as wrong and as right. Samples:
+`data/reference/screener_precision_sample_<quarter>_v<version>.csv`.
+
+**Results, version 2** (4 quarters loaded; 2026 Q3 sample):
+
+| Stone Ridge report | cat bonds | found by rules | recall | recall by value | precision on Stone Ridge rows |
+|---|---|---|---|---|---|
+| 2024-07-31 | 187 | 185 | 98.9% | 99.8% | 100% |
+| 2025-07-31 | 247 | 245 | 99.2% | 99.9% | 100% |
+| 2026-01-31 | 246 | 245 | 99.6% | 99.9% | 100% |
+| 2026-04-30 | 267 | 265 | 99.3% | 99.7% | 100% |
+| 2026-07-31 | 273 | 272 | 99.6% | 99.9% | 100% |
+
+The 2024-07-31 report is the holdout: the rules were set on 2026 Q3. Misses: Hypatia Ltd. and Vita
+Capital VI (names without "Re"), and three new bonds reported at a 0% coupon (Bayou Re 2026-1 A,
+Hestia Re 2026-1 C, Sanders Re III 2026-3 A), which R5 excludes along with the sidecar notes.
+
+2026 Q3 sample: **99 cat bonds, 1 not: precision 99%** (high confidence 91 of 91; medium 8 of 9). From
+filing evidence alone it is 96 cat bonds, 1 not and 3 unsure (96% to 99%): the second review settled
+Quercus II Re DAC (3 rows, held only by PIMCO funds) as Groupama's French convective storm cat bond.
+The one false hit is PCC Global plc, Paragon Customer Communications' fixed-rate EUR senior secured
+note: "PCC" here is the company's name, not a protected cell company, and R1vehicle accepts "PCC" on its
+own. It is 10 holdings (about $28 million) in 2026 Q3, all medium confidence; a later version could
+require "PCC" to come with Ltd/Limited or a cell name. 2026 Q3 with R4: 3,486 holdings in 89 funds,
+$10.13 billion.
+
+**Version history.**
+- v1: medium confidence used the broad R1. Sample (seed 20261213): 73 cat bonds, 23 not, 4 unsure, so
+  precision 73% to 77%. All 23 wrong rows were medium: company bonds whose names abbreviate Real Estate,
+  Resources or Resorts as "RE" (Anywhere Real Estate, Canadian Natural Resources, Comstock Resources, Host
+  Hotels & Resorts, Rexford Industrial Realty) and Reinsurance Group of America written "REINSURANCE GRP.
+  OF". Recall was the same as v2. (Its sample's evidence column counted the sampled fund among the
+  dedicated holders; v2's lists other funds there and the judging checks the holder's own name.)
+- v2: medium confidence needs R1vehicle; R5 also matches "REINSURANCE GRP." Recall unchanged; the 23
+  wrong rows are gone and none of Stone Ridge's medium-only cat bonds were lost.

@@ -1,0 +1,150 @@
+"""Offline tests for the cat bond screener (src/catbond/market/screen.sql, screen.py).
+
+Inputs are real: the 2026q3 bulk fixture (ten filings, Stone Ridge's 2026-07-31 report whole), v1's
+event-linked bonds in that report (tests/fixtures/v1_stone_ridge_catbonds_2026-07-31.csv, built by
+scripts/make_screen_fixture.py), and the committed FRED T-bill series (data/reference/tbill_3m.csv).
+"""
+
+from __future__ import annotations
+
+import csv
+import shutil
+from pathlib import Path
+
+import duckdb
+import pytest
+
+from catbond.market import ingest, screen, stage
+
+FIXTURES = Path(__file__).parent / "fixtures"
+BULK = FIXTURES / "nport_bulk_2026q3_sample.zip"
+ANSWER_KEY = FIXTURES / "v1_stone_ridge_catbonds_2026-07-31.csv"
+QUARTER = "2026q3"
+SR_ACC = "0001193125-26-407010"
+
+
+def _mini_v1(path: Path, extra_known: list[str] = ()) -> Path:
+    """A v1-shaped warehouse holding only Stone Ridge's 2026-07-31 event-linked bonds."""
+    with ANSWER_KEY.open(encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    v1 = duckdb.connect(str(path))
+    v1.execute("CREATE TABLE bonds (section TEXT, bond_id TEXT, cusip TEXT, isin TEXT)")
+    v1.execute(
+        "CREATE TABLE v_catbond_holdings "
+        "(accession TEXT, bond_id TEXT, cusip TEXT, isin TEXT, xml_value_usd DOUBLE)"
+    )
+    for r in rows:
+        cusip, isin = r["cusip"] or None, r["isin"] or None
+        v1.execute("INSERT INTO bonds VALUES ('EVENT LINKED BONDS', ?, ?, ?)", [r["bond_id"], cusip, isin])
+        v1.execute(
+            "INSERT INTO v_catbond_holdings VALUES (?, ?, ?, ?, ?)",
+            [r["accession"], r["bond_id"], cusip, isin, float(r["xml_value_usd"])],
+        )
+    for isin in extra_known:
+        v1.execute("INSERT INTO bonds VALUES ('EVENT LINKED BONDS', ?, NULL, ?)", [isin, isin])
+    v1.close()
+    return path
+
+
+@pytest.fixture
+def staged(tmp_path):
+    bulk = tmp_path / "bulk"
+    bulk.mkdir()
+    shutil.copy(BULK, bulk / f"{QUARTER}_nport.zip")
+    ingest.write_sidecar(bulk / f"{QUARTER}_nport.zip", ingest.zip_url(QUARTER))  # as market-download does
+    con = ingest.connect(tmp_path / "market.duckdb")
+    ingest.load_quarter(con, QUARTER, bulk_dir=bulk)
+    stage.build_staging(con)
+    yield con
+    con.close()
+
+
+@pytest.fixture
+def screened(staged, tmp_path):
+    v1 = _mini_v1(tmp_path / "v1.duckdb")
+    screen.build_screen(staged, v1_path=v1)
+    return staged, v1
+
+
+def test_recall_and_precision_on_stone_ridge(screened):
+    con, v1 = screened
+    (score,) = screen.evaluate(con, v1_path=v1)
+    assert (score.accession, score.answer_key_bonds) == (SR_ACC, 273)
+    assert score.found_by_rules == 272 and score.recall_usd > 0.998
+    assert score.flagged_by_rules == score.flagged_true == 272  # nothing else in the filing is flagged
+    # the one miss: a new bond reported at a 0% coupon, which R5 treats like a collateral note
+    assert score.misses.issuer_title.tolist() == ["Sanders Re III 2026-3 Class A"]
+    assert "R5nocoupon" in score.misses.rules.iloc[0]
+
+
+def test_flagged_row_carries_its_features_and_rules(screened):
+    con, _ = screened
+    row = con.execute(
+        "SELECT confidence, rules, round(tbill_pct, 4), round(margin_pct, 4), months_to_maturity, "
+        "screener_version FROM mart_screen "
+        "WHERE accession = ? AND issuer_title = 'Veraison Re 2025-1 Class B'",
+        [SR_ACC],
+    ).fetchone()
+    # DTB3 on 2026-07-31 is 3.69 (discount); investment yield 365*d/(360-91*d) = 3.7765%
+    assert row[0] == "high"
+    assert row[1] == ["R1", "R1vehicle", "R2", "R3term", "R3rate", "R4"]
+    assert row[2] == pytest.approx(3.7765, abs=1e-4)
+    assert row[3] == pytest.approx(9.97 - 3.7765, abs=1e-3)
+    assert row[5] == screen.SCREENER_VERSION
+
+
+def test_other_funds_in_the_fixture_have_no_cat_bonds(screened):
+    con, _ = screened
+    assert con.execute("SELECT COUNT(*) FROM mart_screen WHERE flag AND cik <> '1581005'").fetchone()[0] == 0
+
+
+def test_known_identifier_on_a_non_debt_holding_is_not_flagged(staged, tmp_path):
+    # Some funds report cat bond ISINs against private-fund interests; R4 alone must not flag those.
+    isin, asset_cat = staged.execute(
+        "SELECT isin, asset_cat FROM stg_holding WHERE accession = ? AND isin IS NOT NULL "
+        "AND asset_cat <> 'DBT' LIMIT 1",
+        [SR_ACC],
+    ).fetchone()
+    screen.build_screen(staged, v1_path=_mini_v1(tmp_path / "v1.duckdb", extra_known=[isin]))
+    row = staged.execute(
+        "SELECT r4_known, flag FROM mart_screen WHERE accession = ? AND isin = ?", [SR_ACC, isin]
+    ).fetchone()
+    assert row == (True, False), asset_cat
+
+
+def test_without_v1_the_rules_still_run(staged, tmp_path):
+    counts = screen.build_screen(staged, v1_path=tmp_path / "missing.duckdb")
+    assert counts["known_identifiers"] == 0
+    assert counts["flagged_by_rules"] == counts["flagged"] == 272
+    assert screen.evaluate(staged, v1_path=tmp_path / "missing.duckdb") == []
+
+
+def test_build_is_repeatable(screened):
+    con, v1 = screened
+    before = con.execute("SELECT holding_id, confidence, rules FROM mart_screen ORDER BY 1").fetchall()
+    screen.build_screen(con, v1_path=v1)
+    assert (
+        con.execute("SELECT holding_id, confidence, rules FROM mart_screen ORDER BY 1").fetchall() == before
+    )
+
+
+def test_placeholder_cusips_are_null(staged):
+    got = staged.execute(
+        "SELECT nport_cusip('999999999'), nport_cusip('000000000'), nport_cusip('92335TAE9')"
+    )
+    assert got.fetchone() == (None, None, "92335TAE9")
+
+
+def test_sample_leaves_out_stone_ridge_and_known_bonds(screened):
+    con, _ = screened
+    df = screen.sample_for_review(con, QUARTER)
+    assert len(df) == 0  # every flagged row in the fixture is Stone Ridge's
+    assert {"judgement", "judged_why", "dedicated_holders", "n_other_funds"} <= set(df.columns)
+
+
+def test_judged_precision_counts_unsure_both_ways(tmp_path):
+    p = tmp_path / "sample.csv"
+    p.write_text("holding_id,judgement\n1,catbond\n2,catbond\n3,not\n4,unsure\n", encoding="utf-8")
+    got = screen.judged_precision(p)
+    assert (got["catbond"], got["not"], got["unsure"]) == (2, 1, 1)
+    assert (got["precision_low"], got["precision_high"]) == (0.5, 0.75)
