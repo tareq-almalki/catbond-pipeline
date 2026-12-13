@@ -350,6 +350,93 @@ def test_changed_staging_sql_rebuilds_every_quarter(staged):
     ]
 
 
+def _copy_filing(lines: list[str], new_acc: str, keep: int | None = None, id_offset: int = 0) -> list[str]:
+    """Append a copy of Stone Ridge's rows under ``new_acc`` (its first ``keep`` rows only, if given).
+
+    ``id_offset`` shifts the holding IDs so they stay unique within the quarter."""
+    rows = [ln for ln in lines[1:] if ln.startswith(SR_ACC + "\t")][:keep]
+    copies = []
+    for ln in rows:
+        fields = ln.rstrip("\n").split("\t")
+        fields[0] = new_acc
+        if id_offset:
+            fields[1] = str(int(fields[1]) + id_offset)
+        copies.append("\t".join(fields) + "\n")
+    if lines[-1] and not lines[-1].endswith("\n"):
+        lines = [*lines[:-1], lines[-1] + "\n"]
+    return lines + copies
+
+
+def _zip_with_copy(bulk_dir: Path, dst: Path, new_acc: str, keep: int | None) -> Path:
+    """The fixture plus a same-day filing ``new_acc`` for Stone Ridge's report."""
+    src = bulk_dir / f"{QUARTER}_nport.zip"
+    step = dst.with_name("step.zip")
+    for table in ("SUBMISSION", "REGISTRANT", "FUND_REPORTED_INFO"):
+        _rewrite(src, step, table, lambda lines: _copy_filing(lines, new_acc))
+        shutil.move(step, dst)
+        src = dst.with_name("src.zip")
+        shutil.copy(dst, src)
+    _rewrite(src, dst, "FUND_REPORTED_HOLDING", lambda ln: _copy_filing(ln, new_acc, keep, 10**9))
+    return dst
+
+
+def test_small_later_filing_does_not_drop_the_full_report(con, bulk_dir, tmp_path):
+    # A later same-day filing holding 5 of the report's 318 holdings: only 2% of the full report's
+    # holdings reappear in it, so the full report stays current (as a part, beside the small filing).
+    later = "0001193125-26-407999"
+    z = _zip_with_copy(bulk_dir, tmp_path / "subset.zip", later, keep=5)
+    ingest.load_quarter(con, QUARTER, path=z)
+    stage.build_staging(con)
+    st = _status(con)
+    assert st[SR_ACC] == ("current", 2) and st[later] == ("current", 2)
+    share_a, overlap = con.execute(
+        "SELECT share_a, overlap_share FROM stg_same_day_overlap WHERE accession_a = ?", [SR_ACC]
+    ).fetchone()
+    assert (round(share_a, 3), overlap) == (round(5 / 318, 3), 1.0)
+    by_name = {r.check_name: r for r in checks.run_checks(con, v1_path=tmp_path / "no_v1.duckdb")}
+    assert not by_name["same_day_filings_clear_cut"].passed  # the odd pair is listed for review
+
+
+def test_full_resubmission_still_drops_the_earlier_filing(con, bulk_dir, tmp_path):
+    later = "0001193125-26-407999"
+    z = _zip_with_copy(bulk_dir, tmp_path / "again.zip", later, keep=None)
+    ingest.load_quarter(con, QUARTER, path=z)
+    stage.build_staging(con)
+    st = _status(con)
+    assert st[SR_ACC][0] == "resubmitted" and st[later] == ("current", 1)
+    by_name = {r.check_name: r for r in checks.run_checks(con, v1_path=tmp_path / "no_v1.duckdb")}
+    assert by_name["resubmission_order_known"].passed
+
+
+def test_resubmission_across_filer_agents_is_flagged(con, bulk_dir, tmp_path):
+    other_agent = "0009999999-26-000001"
+    z = _zip_with_copy(bulk_dir, tmp_path / "agent.zip", other_agent, keep=None)
+    ingest.load_quarter(con, QUARTER, path=z)
+    stage.build_staging(con)
+    assert _status(con)[SR_ACC][0] == "resubmitted"
+    by_name = {r.check_name: r for r in checks.run_checks(con, v1_path=tmp_path / "no_v1.duckdb")}
+    assert not by_name["resubmission_order_known"].passed
+    assert other_agent in by_name["resubmission_order_known"].detail
+
+
+def test_missing_filing_date_is_flagged_not_current(con, bulk_dir, tmp_path):
+    def blank_date(lines):
+        return [
+            ln.replace(f"{SR_ACC}\t29-SEP-2026\t", f"{SR_ACC}\t\t") if ln.startswith(SR_ACC) else ln
+            for ln in lines
+        ]
+
+    z = tmp_path / "undated.zip"
+    _rewrite(bulk_dir / f"{QUARTER}_nport.zip", z, "SUBMISSION", blank_date)
+    ingest.load_quarter(con, QUARTER, path=z)
+    stage.build_staging(con)
+    assert _status(con)[SR_ACC] == ("undated", 0)
+    failed = checks.critical_failures(checks.run_checks(con, v1_path=tmp_path / "no_v1.duckdb"))
+    assert [(r.check_name, r.detail) for r in failed] == [
+        ("typed:filing_date", "1 values missing or did not parse")
+    ]
+
+
 def test_stone_ridge_fund_row(staged):
     row = staged.execute(
         "SELECT series_name, series_lei, first_report_date, n_reports FROM stg_fund "

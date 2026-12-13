@@ -439,14 +439,27 @@ cannot rely on asset category, issuer type, domicile and an "Re" name alone.
   characters, all-zero → NULL. Check digits are not validated.
 - **`stg_filing`**: one row per NPORT-P and NPORT-P/A (late-filing notices, NT NPORT-P, have no report and
   are left out), with `fund_key` and a `status`:
+  0. A filing with no parseable filing date cannot be ordered against the others: it is `undated`,
+     never current, and the critical check `typed:filing_date` fails until it is looked at.
   1. Only filings made on the **latest filing date** for a (fund, report date) count; earlier ones are
      `superseded`.
-  2. Among filings on that date, one whose distinct holdings (issuer name, title, CUSIP; not values)
-     reappear at ≥ 50% in a later-numbered filing on the same date is `resubmitted` and dropped.
+  2. Among filings on that date, one whose **own** distinct holdings (issuer name, title, CUSIP; not
+     values) reappear at ≥ 50% in a later-numbered filing on the same date is `resubmitted` and dropped
+     (`share_a` = shared ÷ the earlier filing's holdings). A later filing that is a small subset of an
+     earlier full report therefore does not drop the full report; both stay as parts, and the pair is
+     listed by the same-day warning. (Until this was fixed the code divided by the smaller filing's
+     count, which would have dropped the full report in that case.)
   3. The rest are `current`; `n_parts` > 1 marks a report filed in several parts, whose holdings are
      all kept.
-  `stg_same_day_overlap` keeps the pairwise overlaps for review. In 2026 Q3: 14,025 current, 34
-  superseded, 7 resubmitted filings; 2 multi-part reports.
+  **Limitation, "later-numbered":** the bulk data gives a filing date but no time, so same-day filings
+  are ordered by accession number. An accession is `<filer agent CIK>-<yy>-<sequence>`, so the order is
+  real only when both filings come from the same filer agent; between agents it is a guess. Such
+  decisions are listed by the warning `resubmission_order_known` rather than reordered.
+  `stg_same_day_overlap` keeps the pairwise overlaps for review (`share_a`, and `overlap_share` over the
+  smaller filing). In 2026 Q3: 14,025 current, 34 superseded, 7 resubmitted filings; 2 multi-part
+  reports. These counts were measured before the `share_a` fix; the fixture's real cases (both
+  resubmission types and the two-part report) come out the same under it, and the full quarter is to be
+  re-counted on the next `market-stage` run.
 - **`stg_identifier`**: IDENTIFIERS collapsed to one row per (quarter, holding): the ISIN (the lowest if
   a holding ever had two; none did in 2026 Q3), ticker and other identifier.
 - **`stg_holding`**: holdings of current filings only, typed, with the ISIN and the DEBT_SECURITY fields
@@ -460,11 +473,13 @@ cannot rely on asset category, issuer type, domicile and an "Re" name alone.
 
 Results go to `market_dq_results` and `output/market/dq_summary.md`; a critical failure exits nonzero.
 Critical: rows loaded equal the file's data rows; dates, holding IDs, holding values and net assets
-parse wherever text is present; no duplicate (quarter, holding ID) in staging; every raw holding has a
+parse wherever text is present, and every NPORT-P / NPORT-P/A has a filing date; no duplicate
+(quarter, holding ID) in staging; every raw holding has a
 submission; every filing has a fund key and report date; Stone Ridge's staged holdings equal the v1
 warehouse for every shared accession (count, total value within $1, every v1 cat bond found within $1).
 Warnings: missing columns; other fields that fail to parse; an accession in two quarters; same-day
-filings that overlap partially (between 0% and 90%); a holding with two ISINs or two debt rows; fewer
+filings that overlap partially (between 0% and 90% of either filing's holdings); a resubmission
+decided between filings from different filer agents; a holding with two ISINs or two debt rows; fewer
 than 95% of current reports with holdings between 0.5× and 2× net assets (2026 Q3: 96.5%, median
 1.000×). Info: amendments, dropped filings and holding rows, multi-part reports, filings without
 holdings.

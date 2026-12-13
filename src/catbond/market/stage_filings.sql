@@ -32,15 +32,22 @@ LEFT JOIN raw_fund_reported_info i USING (quarter, accession_number)
 WHERE s.sub_type IN ('NPORT-P', 'NPORT-P/A');
 
 -- Which filings make up the report for each (fund, report date)?
+-- 0. A filing without a parseable filing date cannot be placed in time: it is 'undated', never current
+--    (the data-quality step fails on any such filing).
 -- 1. Only filings made on the latest filing date count; earlier ones are superseded (amendments restate
 --    the whole report).
 -- 2. Several filings on that date are either parts of one report (large funds split their holdings
 --    across filings; the parts share no holding) or the same report submitted again, sometimes with
 --    corrected values. Holdings are compared by identity (issuer, title, CUSIP), not value: a filing
---    whose holdings mostly (>= 50%) reappear in a later-numbered filing on the same date is a
---    resubmission and is dropped. Partial overlaps are listed by the data-quality step.
+--    whose own holdings mostly (>= 50% of its distinct holdings) reappear in a later-numbered filing on
+--    the same date is a resubmission and is dropped. A later filing that is a small subset of an earlier
+--    full report does not drop the full report. "Later-numbered" compares accession numbers, which is
+--    only a true order when both come from the same filer agent (the accession's first 10 digits);
+--    pairs from different agents are flagged by the data-quality step. Partial overlaps are listed too.
 CREATE OR REPLACE TEMP TABLE _latest AS
-SELECT *, filing_date = MAX(filing_date) OVER (PARTITION BY fund_key, report_date) AS on_latest_date
+SELECT *,
+       COALESCE(filing_date = MAX(filing_date) OVER (PARTITION BY fund_key, report_date), FALSE)
+           AS on_latest_date
 FROM _filing;
 
 CREATE OR REPLACE TEMP TABLE _same_day AS
@@ -60,6 +67,8 @@ FROM raw_fund_reported_holding h
 JOIN _same_day d ON d.quarter = h.quarter AND d.accession = h.accession_number;
 
 -- Pairwise overlap between same-day filings, by distinct holding identity (kept for the DQ report).
+-- share_a: the share of accession_a's own holdings found in accession_b (what the rule uses);
+-- overlap_share: shared holdings over the smaller filing's (how alike the two are, for review).
 CREATE OR REPLACE TABLE stg_same_day_overlap AS
 WITH n AS (SELECT accession, COUNT(*) AS n_keys FROM _holding_key GROUP BY 1),
 pairs AS (
@@ -81,7 +90,10 @@ o AS (
     LEFT JOIN n na ON na.accession = p.accession_a
     LEFT JOIN n nb ON nb.accession = p.accession_b
 )
-SELECT *, shared_keys / NULLIF(LEAST(n_keys_a, n_keys_b), 0) AS overlap_share
+SELECT *,
+       shared_keys / NULLIF(n_keys_a, 0) AS share_a,
+       shared_keys / NULLIF(LEAST(n_keys_a, n_keys_b), 0) AS overlap_share,
+       split_part(accession_a, '-', 1) = split_part(accession_b, '-', 1) AS same_filer_agent
 FROM o;
 
 CREATE OR REPLACE TABLE stg_filing AS
@@ -89,8 +101,9 @@ WITH s AS (
     SELECT
         l.* EXCLUDE (on_latest_date),
         CASE
+            WHEN l.filing_date IS NULL THEN 'undated'
             WHEN NOT l.on_latest_date THEN 'superseded'
-            WHEN l.accession IN (SELECT accession_a FROM stg_same_day_overlap WHERE overlap_share >= 0.5)
+            WHEN l.accession IN (SELECT accession_a FROM stg_same_day_overlap WHERE share_a >= 0.5)
                 THEN 'resubmitted'
             ELSE 'current'
         END AS status
