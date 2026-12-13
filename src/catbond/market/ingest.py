@@ -2,10 +2,11 @@
 
 * ``download_quarter`` is the only step that touches the network. It fetches ``<yyyyqN>_nport.zip``
   through the EDGAR client into ``data/cache/bulk/`` and keeps it forever, with a ``.json`` sidecar
-  holding its size and SHA-256.
-* ``load_quarter`` is offline. It streams the tables in ``RAW_TABLES`` straight out of the cached zip
-  (nothing is unzipped to disk) into ``raw_<table>``: every column as text exactly as filed, empty
-  fields as NULL, plus ``quarter`` and ``source_file``. A quarter is replaced in one transaction, so
+  holding its size and SHA-256 (written only right after a complete download).
+* ``load_quarter`` is offline. It checks the cached zip against its sidecar (``check_zip``), then
+  streams the tables in ``RAW_TABLES`` straight out of it (nothing is unzipped to disk) into
+  ``raw_<table>``: every column as text exactly as filed, empty fields as NULL, plus ``quarter`` and
+  ``source_file``. A quarter is replaced in one transaction, so
   loading it again gives the same rows.
 
 Each load also counts the newlines in the file it read, so the data-quality step can compare the rows
@@ -143,14 +144,16 @@ def sha256_file(path: Path, chunk: int = 1 << 22) -> str:
     return h.hexdigest()
 
 
-def zip_meta(path: Path, url: str | None = None) -> dict:
-    """Size and SHA-256 of a cached zip, from its ``.json`` sidecar (written on first use)."""
-    sidecar = path.with_name(path.name + ".json")
-    if sidecar.is_file():
-        meta = json.loads(sidecar.read_text(encoding="utf-8"))
-        if meta.get("bytes") == path.stat().st_size:
-            return meta
-        log.warning("%s: size changed since its sidecar was written; recomputing the hash", path.name)
+def sidecar_path(path: Path) -> Path:
+    return path.with_name(path.name + ".json")
+
+
+def write_sidecar(path: Path, url: str | None = None) -> dict:
+    """Record a freshly downloaded zip's size and SHA-256 in its ``.json`` sidecar.
+
+    Only ``download_quarter`` calls this, right after a complete download. Nothing else writes a
+    sidecar, so a zip damaged later can never be recorded as the reference.
+    """
     meta = {
         "file": path.name,
         "url": url,
@@ -158,7 +161,36 @@ def zip_meta(path: Path, url: str | None = None) -> dict:
         "sha256": sha256_file(path),
         "hashed_at": datetime.now(UTC).isoformat(timespec="seconds"),
     }
-    sidecar.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    sidecar_path(path).write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    return meta
+
+
+def check_zip(path: Path) -> dict:
+    """The sidecar of a cached zip, after checking the file's size and SHA-256 against it.
+
+    Raises ``BulkFormatError`` when there is no sidecar or the file no longer matches it. Never writes
+    or rewrites the sidecar.
+    """
+    sidecar = sidecar_path(path)
+    if not sidecar.is_file():
+        raise BulkFormatError(
+            f"{path.name} has no .json sidecar from its download, so it cannot be checked. Copy the "
+            f"sidecar from a copy that passed market-verify, or move this zip aside and run "
+            f"market-download for its quarter."
+        )
+    meta = json.loads(sidecar.read_text(encoding="utf-8"))
+    size = path.stat().st_size
+    if size != meta.get("bytes"):
+        raise BulkFormatError(
+            f"{path.name} is {size:,} bytes but {meta.get('bytes')} were recorded at download "
+            f"(truncated or replaced?). Restore it from a copy that passes market-verify."
+        )
+    sha = sha256_file(path)
+    if sha != meta.get("sha256"):
+        raise BulkFormatError(
+            f"{path.name}: sha256 {sha[:16]}… does not match {str(meta.get('sha256'))[:16]}… recorded at "
+            f"download. Restore it from a copy that passes market-verify."
+        )
     return meta
 
 
@@ -174,7 +206,7 @@ def verify_cache(bulk_dir: Path | None = None) -> list[tuple[str, bool, str]]:
     sums: list[str] = []
     for q in cached_quarters(d):
         p = zip_path(q, d)
-        sidecar = p.with_name(p.name + ".json")
+        sidecar = sidecar_path(p)
         if not sidecar.is_file():
             results.append((p.name, False, "no .json sidecar, so nothing to compare against"))
             continue
@@ -200,11 +232,15 @@ def verify_cache(bulk_dir: Path | None = None) -> list[tuple[str, bool, str]]:
 
 
 def download_quarter(client: EdgarClient, quarter: str, bulk_dir: Path | None = None) -> dict:
-    """Fetch one quarter's zip into the cache unless it is already there. Returns its sidecar."""
+    """Fetch one quarter's zip into the cache unless it is already there. Returns its sidecar.
+
+    A fresh download gets a new sidecar. A zip already cached is checked against its sidecar instead
+    (``check_zip``), and a mismatch or a missing sidecar raises ``BulkFormatError``.
+    """
     path = zip_path(quarter, bulk_dir)
     url = zip_url(quarter)
     fetched = client.download_file(url, path)
-    meta = zip_meta(path, url)
+    meta = write_sidecar(path, url) if fetched else check_zip(path)
     log.info(
         "%s %s (%s bytes, sha256 %s)",
         "Downloaded" if fetched else "Cached",
@@ -319,7 +355,7 @@ def load_quarter(
             f"{path} is not cached. Download it first: python -m catbond.pipeline market-download "
             f"--quarter {quarter}"
         )
-    meta = zip_meta(path, zip_url(quarter))
+    meta = check_zip(path)  # size and SHA-256 against the download record; never rewrites it
     ensure_raw_schema(con)
     counts: dict[str, int] = {}
     with zipfile.ZipFile(path) as zf:
