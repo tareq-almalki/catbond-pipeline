@@ -525,16 +525,52 @@ def test_row_count_check_catches_a_short_load(staged, tmp_path):
     assert [r.check_name for r in failed] == ["raw_rows_match_file:IDENTIFIERS"]
 
 
+def _staging_rows(con) -> dict[str, list[tuple]]:
+    return {t: con.execute(f"SELECT * FROM {t} ORDER BY ALL").fetchall() for t in stage.STAGING_TABLES}
+
+
 def test_isolated_staging_matches_in_process(con, bulk_dir, tmp_path):
     ingest.load_quarter(con, QUARTER, bulk_dir=bulk_dir)
     in_process = stage.build_staging(con)
+    in_process_rows = _staging_rows(con)
     con.close()  # the child process needs the file to itself
     db = tmp_path / "market.duckdb"
     assert stage.build_staging_isolated(db, full=True) == in_process
     with ingest.connect(db) as again:
+        assert _staging_rows(again) == in_process_rows  # same contents, not just the same counts
         assert stage.quarters_to_stage(again) == []
         n = again.execute("SELECT holdings FROM market_stage_log WHERE quarter = ?", [QUARTER]).fetchone()[0]
         assert n == _expected_rows()["FUND_REPORTED_HOLDING"]
+
+
+def test_failed_child_leaves_a_usable_warehouse(con, bulk_dir, tmp_path, monkeypatch):
+    import subprocess
+
+    ingest.load_quarter(con, QUARTER, bulk_dir=bulk_dir)
+    stage.build_staging(con)
+    con.close()
+    db = tmp_path / "market.duckdb"
+    monkeypatch.setattr(
+        stage.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, returncode=3)
+    )
+    with pytest.raises(RuntimeError, match="exit 3"):
+        stage.build_staging_isolated(db, full=True)  # full: _prepare drops stg_holding first
+    with ingest.connect(db) as after:
+        assert stage._object_type(after, "stg_holding") == "VIEW"
+        failed = checks.critical_failures(checks.run_checks(after, v1_path=tmp_path / "no_v1.duckdb"))
+        assert [(r.check_name, r.detail) for r in failed] == [("quarter_staged", "not staged")]
+
+
+def test_failed_quarter_in_process_leaves_a_usable_warehouse(staged, tmp_path, monkeypatch):
+    def boom(con, quarter, digest):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(stage, "stage_quarter", boom)
+    with pytest.raises(RuntimeError, match="disk full"):
+        stage.build_staging(staged, full=True)
+    assert stage._object_type(staged, "stg_holding") == "VIEW"
+    failed = checks.critical_failures(checks.run_checks(staged, v1_path=tmp_path / "no_v1.duckdb"))
+    assert [r.check_name for r in failed] == ["quarter_staged"]
 
 
 def test_unstaged_quarter_fails_the_checks(staged, tmp_path):
