@@ -287,9 +287,29 @@ def test_only_current_holdings_are_staged(staged):
 
 
 def test_staging_is_idempotent(staged):
+    assert stage.quarters_to_stage(staged) == []  # nothing new since the fixture's build
+    first_run = staged.execute("SELECT staged_at FROM market_stage_log").fetchall()
     again = stage.build_staging(staged)
     assert again == stage.build_staging(staged)
-    assert again["stg_holding"] == staged.execute("SELECT COUNT(*) FROM stg_holding").fetchone()[0]
+    assert staged.execute("SELECT staged_at FROM market_stage_log").fetchall() == first_run  # not re-typed
+    assert again["stg_holding"] == 318 + 4 + 58 + 2 + 6  # SR + Solana /A + Monetta /A + Founder + 2 parts
+
+
+def test_reloading_a_quarter_restages_it(staged, bulk_dir):
+    before = stage.build_staging(staged)
+    ingest.load_quarter(staged, QUARTER, bulk_dir=bulk_dir)
+    assert stage.quarters_to_stage(staged) == [QUARTER]
+    assert stage.build_staging(staged) == before
+    assert stage.quarters_to_stage(staged) == []
+
+
+def test_changed_staging_sql_rebuilds_every_quarter(staged):
+    before = stage.build_staging(staged)
+    staged.execute("UPDATE market_stage_log SET stage_sql_sha256 = 'older'")
+    assert stage.build_staging(staged) == before
+    assert staged.execute("SELECT DISTINCT stage_sql_sha256 FROM market_stage_log").fetchall() == [
+        (stage.sql_hash(),)
+    ]
 
 
 def test_stone_ridge_fund_row(staged):
@@ -316,9 +336,71 @@ def test_checks_pass_on_fixture(staged, tmp_path):
     assert staged.execute("SELECT COUNT(*) FROM market_dq_results").fetchone()[0] == len(results)
 
 
+def _mini_v1(staged, path: Path, nudge_usd: float = 0.0) -> None:
+    """A v1-shaped warehouse built from the fixture's staged Stone Ridge rows (the bulk side of the tie).
+
+    One money-market holding is logged as ``xml_unmatched`` instead of kept in ``holdings`` (as v1 does
+    for XML rows with no schedule row), and one cat bond is known only from the printed schedule.
+    """
+    import duckdb
+
+    rows = staged.execute(
+        "SELECT issuer_title, cusip, isin, value_usd, asset_cat FROM stg_holding WHERE accession = ?",
+        [SR_ACC],
+    ).fetchall()
+    v1 = duckdb.connect(str(path))
+    v1.execute("CREATE TABLE holdings (accession TEXT, xml_value_usd DOUBLE)")
+    v1.execute("CREATE TABLE reconcile_issues (accession TEXT, issue TEXT, detail TEXT)")
+    v1.execute(
+        "CREATE TABLE v_catbond_holdings "
+        "(accession TEXT, bond_id TEXT, cusip TEXT, isin TEXT, xml_value_usd DOUBLE)"
+    )
+    mmf_done = False
+    for title, cusip, isin, value, asset_cat in rows:
+        if asset_cat == "STIV" and not mmf_done:
+            v1.execute(
+                "INSERT INTO reconcile_issues VALUES (?, 'xml_unmatched', ?)",
+                [SR_ACC, json.dumps({"value_usd": value, "cusip": cusip})],
+            )
+            mmf_done = True
+            continue
+        v1.execute("INSERT INTO holdings VALUES (?, ?)", [SR_ACC, value])
+        if asset_cat == "DBT" and cusip and " Re " in f" {title} ":
+            v1.execute(
+                "INSERT INTO v_catbond_holdings VALUES (?, ?, ?, ?, ?)",
+                [SR_ACC, cusip, cusip, isin, value + nudge_usd],
+            )
+    v1.execute("INSERT INTO v_catbond_holdings VALUES (?, 'SCHEDULEONLY', NULL, NULL, NULL)", [SR_ACC])
+    v1.close()
+    assert mmf_done
+
+
+def test_v1_tie_uses_the_xml_side_only(staged, tmp_path):
+    v1_path = tmp_path / "v1.duckdb"
+    _mini_v1(staged, v1_path)
+    (result,) = checks.check_v1_tie(staged, v1_path)
+    assert result.passed, result.detail
+    assert "318 holdings vs v1 318" in result.detail
+    assert "0 not found" in result.detail and "1 only in the printed schedule" in result.detail
+
+
+def test_v1_tie_fails_on_a_value_gap(staged, tmp_path):
+    v1_path = tmp_path / "v1.duckdb"
+    _mini_v1(staged, v1_path, nudge_usd=5.0)
+    (result,) = checks.check_v1_tie(staged, v1_path)
+    assert not result.passed
+    assert "0 not found" in result.detail and " 0 off by" not in result.detail
+
+
 def test_row_count_check_catches_a_short_load(staged, tmp_path):
     staged.execute(
         "UPDATE market_load_log SET rows_loaded = rows_loaded - 1 WHERE table_name = 'IDENTIFIERS'"
     )
     failed = checks.critical_failures(checks.run_checks(staged, v1_path=tmp_path / "no_v1.duckdb"))
     assert [r.check_name for r in failed] == ["raw_rows_match_file:IDENTIFIERS"]
+
+
+def test_unstaged_quarter_fails_the_checks(staged, tmp_path):
+    staged.execute("DELETE FROM market_stage_log")  # as if a run stopped after loading
+    failed = checks.critical_failures(checks.run_checks(staged, v1_path=tmp_path / "no_v1.duckdb"))
+    assert [(r.check_name, r.detail) for r in failed] == [("quarter_staged", "not staged")]

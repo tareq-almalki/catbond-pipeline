@@ -5,6 +5,7 @@
 | 1 | rows loaded equal the data rows in each file | critical |
 | 2 | every documented column was present in the file | warning |
 | 3 | typed fields parse wherever the raw text is present (dates, amounts, holding IDs) | critical / warning |
+| 3b | every loaded quarter is staged, from its latest load, with the current staging SQL | critical |
 | 4 | no duplicate (quarter, holding_id) in staged holdings | critical |
 | 5 | every raw holding belongs to a filing in the same quarter | critical |
 | 6 | every filing has a fund key and a report date | critical |
@@ -135,6 +136,39 @@ def check_typed_fields(con) -> list[MarketCheck]:
             n = bad.get(q, 0)
             out.append(MarketCheck(f"typed:{name}", severity, n == 0, f"{n:,} values did not parse", q))
     return out
+
+
+def check_staged(con) -> list[MarketCheck]:
+    """Every loaded quarter is staged, from its latest load, with the current staging SQL."""
+    from catbond.market import stage
+
+    rows = _rows(
+        con,
+        """
+        SELECT l.quarter, s.quarter IS NULL, s.raw_loaded_at IS DISTINCT FROM l.loaded_at,
+               s.stage_sql_sha256 IS DISTINCT FROM ?
+        FROM (SELECT quarter, MAX(loaded_at) AS loaded_at FROM market_load_log GROUP BY 1) l
+        LEFT JOIN market_stage_log s USING (quarter)
+        ORDER BY 1
+        """,
+        [stage.sql_hash()],
+    )
+    return [
+        MarketCheck(
+            "quarter_staged",
+            "critical",
+            not (missing or stale_raw or stale_sql),
+            "not staged"
+            if missing
+            else "staged from an older load"
+            if stale_raw
+            else "staged with older staging SQL"
+            if stale_sql
+            else "staged from its latest load",
+            q,
+        )
+        for q, missing, stale_raw, stale_sql in rows
+    ]
 
 
 # ---- keys ----------------------------------------------------------------------------------------
@@ -291,7 +325,13 @@ def check_versions(con) -> list[MarketCheck]:
 
 # ---- tie to v1 -----------------------------------------------------------------------------------
 def check_v1_tie(con, v1_path: Path | None = None) -> list[MarketCheck]:
-    """Stone Ridge's staged holdings against the v1 warehouse (parsed from the same filings' XML)."""
+    """Stone Ridge's staged holdings against the v1 warehouse, which parsed the same filings' XML.
+
+    The bulk data is the N-PORT XML, so it is compared with v1's XML side only: holdings that carry an
+    XML value plus the XML holdings v1 logs as ``xml_unmatched`` (no row in the printed schedule, such as
+    a money-market fund). Cat bonds that v1 knows only from the printed schedule have no XML value and
+    cannot be in the bulk data; they are counted in the detail, not failed.
+    """
     v1_path = Path(v1_path or config.WAREHOUSE_PATH)
     if not v1_path.is_file():
         return [MarketCheck("v1_stone_ridge_tie", "info", True, f"no v1 warehouse at {v1_path}; skipped")]
@@ -301,15 +341,19 @@ def check_v1_tie(con, v1_path: Path | None = None) -> list[MarketCheck]:
             con,
             f"""
             WITH b AS (SELECT * FROM stg_holding WHERE cik = '{V1_CIK}'),
-            acc AS (SELECT DISTINCT accession FROM b
-                    WHERE accession IN (SELECT accession FROM v1.holdings WHERE xml_value_usd IS NOT NULL)),
+            v1_xml AS (
+                SELECT accession, xml_value_usd AS value_usd FROM v1.holdings WHERE xml_value_usd IS NOT NULL
+                UNION ALL
+                SELECT accession, TRY_CAST(json_extract_string(detail, '$.value_usd') AS DOUBLE)
+                FROM v1.reconcile_issues WHERE issue = 'xml_unmatched'
+            ),
+            acc AS (SELECT DISTINCT accession FROM b WHERE accession IN (SELECT accession FROM v1_xml)),
             tot AS (
                 SELECT a.accession,
                        (SELECT COUNT(*) FROM b WHERE b.accession = a.accession) AS n_bulk,
                        (SELECT SUM(value_usd) FROM b WHERE b.accession = a.accession) AS v_bulk,
-                       (SELECT COUNT(*) FROM v1.holdings h WHERE h.accession = a.accession
-                          AND h.xml_value_usd IS NOT NULL) AS n_v1,
-                       (SELECT SUM(xml_value_usd) FROM v1.holdings h WHERE h.accession = a.accession) AS v_v1
+                       (SELECT COUNT(*) FROM v1_xml x WHERE x.accession = a.accession) AS n_v1,
+                       (SELECT SUM(value_usd) FROM v1_xml x WHERE x.accession = a.accession) AS v_v1
                 FROM acc a
             ),
             cb AS (
@@ -323,10 +367,13 @@ def check_v1_tie(con, v1_path: Path | None = None) -> list[MarketCheck]:
                      AND bk.cusip = v.bond_id
             )
             SELECT t.accession, t.n_bulk, t.n_v1, t.v_bulk, t.v_v1,
-                   (SELECT COUNT(*) FROM cb WHERE cb.accession = t.accession),
-                   (SELECT COUNT(*) FROM cb WHERE cb.accession = t.accession AND cb.bulk_value IS NULL),
                    (SELECT COUNT(*) FROM cb WHERE cb.accession = t.accession
-                      AND ABS(cb.bulk_value - cb.xml_value_usd) > {V1_VALUE_TOL_USD})
+                      AND cb.xml_value_usd IS NOT NULL),
+                   (SELECT COUNT(*) FROM cb WHERE cb.accession = t.accession AND cb.xml_value_usd IS NOT NULL
+                      AND cb.bulk_value IS NULL),
+                   (SELECT COUNT(*) FROM cb WHERE cb.accession = t.accession
+                      AND ABS(cb.bulk_value - cb.xml_value_usd) > {V1_VALUE_TOL_USD}),
+                   (SELECT COUNT(*) FROM cb WHERE cb.accession = t.accession AND cb.xml_value_usd IS NULL)
             FROM tot t ORDER BY 1
             """,
         )
@@ -337,15 +384,17 @@ def check_v1_tie(con, v1_path: Path | None = None) -> list[MarketCheck]:
             MarketCheck("v1_stone_ridge_tie", "info", True, "no Stone Ridge accession in both warehouses")
         ]
     out = []
-    for acc, n_b, n_v, v_b, v_v, n_cb, missing, off in rows:
+    for acc, n_b, n_v, v_b, v_v, n_cb, missing, off, schedule_only in rows:
         ok = n_b == n_v and abs((v_b or 0) - (v_v or 0)) <= V1_VALUE_TOL_USD and missing == 0 and off == 0
         out.append(
             MarketCheck(
                 "v1_stone_ridge_tie",
                 "critical",
                 ok,
-                f"{acc}: {n_b} holdings vs v1 {n_v}; ${v_b:,.0f} vs ${v_v:,.0f}; {n_cb} v1 cat bonds, "
-                f"{missing} not found, {off} off by > ${V1_VALUE_TOL_USD:,.0f}",
+                f"{acc}: {n_b} holdings vs v1 {n_v} (XML side); ${v_b:,.0f} vs ${v_v:,.0f}; "
+                f"{n_cb} v1 cat bonds in the XML, {missing} not found, "
+                f"{off} off by > ${V1_VALUE_TOL_USD:,.0f}; "
+                f"{schedule_only} only in the printed schedule (not expected in bulk)",
             )
         )
     return out
@@ -355,6 +404,7 @@ ALL_CHECKS = [
     check_row_counts,
     check_missing_columns,
     check_typed_fields,
+    check_staged,
     check_holding_key,
     check_orphan_holdings,
     check_filing_keys,

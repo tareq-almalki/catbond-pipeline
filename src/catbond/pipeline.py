@@ -305,11 +305,11 @@ def market_load(quarters: list[str]) -> int:
     return 0
 
 
-def market_stage() -> int:
+def market_stage(full: bool = False) -> int:
     from catbond.market import ingest, stage
 
     with ingest.connect() as con:
-        counts = stage.build_staging(con)
+        counts = stage.build_staging(con, full=full)
         status = stage.filing_status_counts(con)
     for t, n in counts.items():
         print(f"{t:22s} {n:12,d} rows")
@@ -354,7 +354,7 @@ def _market_stage_runner(name: str, args: argparse.Namespace):
         "market-download": lambda: market_download(quarters, args.all_quarters),
         "market-verify": market_verify,
         "market-load": lambda: market_load(quarters),
-        "market-stage": market_stage,
+        "market-stage": lambda: market_stage(args.full),
         "market-dq": market_dq,
     }[name]
 
@@ -390,6 +390,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--all-quarters", action="store_true", help="market-download: every quarter on the SEC data sets page"
+    )
+    parser.add_argument(
+        "--full", action="store_true", help="market-stage: re-type every quarter, not just new ones"
     )
     args = parser.parse_args(argv)
     logging.basicConfig(
