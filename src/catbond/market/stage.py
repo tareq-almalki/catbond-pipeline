@@ -146,8 +146,12 @@ def build_staging(con: duckdb.DuckDBPyConnection, full: bool = False) -> dict[st
     """
     digest = sql_hash()
     _prepare(con, digest, full)
-    for quarter in quarters_to_stage(con):
-        stage_quarter(con, quarter, digest)
+    try:
+        for quarter in quarters_to_stage(con):
+            stage_quarter(con, quarter, digest)
+    except BaseException:
+        _restore_after_failure(con)
+        raise
     return _finish(con)
 
 
@@ -167,15 +171,30 @@ def build_staging_isolated(db_path: Path | str | None = None, full: bool = False
     env = dict(os.environ)
     src = str(Path(__file__).resolve().parents[2])  # so the child imports this same catbond package
     env["PYTHONPATH"] = os.pathsep.join(p for p in (src, env.get("PYTHONPATH")) if p)
-    for quarter in todo:
-        cmd = [sys.executable, "-m", "catbond.market.stage", "--db", str(db_path), "--quarter", quarter]
-        result = subprocess.run(cmd, env=env, check=False)
-        if result.returncode:
-            raise RuntimeError(
-                f"Staging {quarter} failed (exit {result.returncode}); it stays marked as not staged"
-            )
+    try:
+        for quarter in todo:
+            cmd = [sys.executable, "-m", "catbond.market.stage", "--db", str(db_path), "--quarter", quarter]
+            result = subprocess.run(cmd, env=env, check=False)
+            if result.returncode:
+                raise RuntimeError(
+                    f"Staging {quarter} failed (exit {result.returncode}); it stays marked as not staged"
+                )
+    except BaseException:
+        with ingest.connect(db_path) as con:
+            _restore_after_failure(con)
+        raise
     with ingest.connect(db_path) as con:
         return _finish(con)
+
+
+def _restore_after_failure(con: duckdb.DuckDBPyConnection) -> None:
+    """After a quarter failed: rebuild the filing tables and the ``stg_holding`` view (``_prepare`` may
+    have dropped it) from the quarters that did stage, so ``market-dq`` can run and report the failed
+    quarter as not staged. An error here is logged, not raised, so the original failure is what shows."""
+    try:
+        _finish(con)
+    except Exception:
+        log.exception("Could not rebuild the staging views after a failed quarter")
 
 
 def _finish(con: duckdb.DuckDBPyConnection) -> dict[str, int]:
