@@ -4,13 +4,14 @@
 |---|---|---|
 | 1 | rows loaded equal the data rows in each file | critical |
 | 2 | every documented column was present in the file | warning |
-| 3 | typed fields parse wherever the raw text is present (dates, amounts, holding IDs) | critical / warning |
+| 3 | typed fields parse where present; every filing has a filing date | critical / warning |
 | 3b | every loaded quarter is staged, from its latest load, with the current staging SQL | critical |
 | 4 | no duplicate (quarter, holding_id) in staged holdings | critical |
 | 5 | every raw holding belongs to a filing in the same quarter | critical |
 | 6 | every filing has a fund key and a report date | critical |
 | 7 | each accession appears in one quarter only | warning |
 | 8 | same-day filings either share no holding or mostly the same ones | warning |
+| 8b | a resubmission is only decided between filings from the same filer agent | warning |
 | 9 | at most one ISIN and one debt row per holding | warning |
 | 10 | holdings total within 0.5×–2× of net assets for ≥ 95% of current filings | warning |
 | 11 | amendments, resubmissions, multi-part reports, filings without holdings | info |
@@ -97,8 +98,9 @@ def check_missing_columns(con) -> list[MarketCheck]:
 # ---- typing --------------------------------------------------------------------------------------
 # (name, severity, SQL counting raw values that are present but did not parse)
 TYPED_FIELDS = [
+    # A filing date is required, not just parseable: without one a filing cannot be versioned.
     ("filing_date", "critical",
-     "SELECT quarter, COUNT(*) FROM raw_submission WHERE filing_date IS NOT NULL "
+     "SELECT quarter, COUNT(*) FROM raw_submission WHERE sub_type IN ('NPORT-P', 'NPORT-P/A') "
      "AND nport_date(filing_date) IS NULL GROUP BY 1"),
     ("report_date", "critical",
      "SELECT quarter, COUNT(*) FROM raw_submission WHERE report_date IS NOT NULL "
@@ -134,7 +136,8 @@ def check_typed_fields(con) -> list[MarketCheck]:
         bad = dict(_rows(con, sql))
         for q in quarters:
             n = bad.get(q, 0)
-            out.append(MarketCheck(f"typed:{name}", severity, n == 0, f"{n:,} values did not parse", q))
+            what = "missing or did not parse" if name == "filing_date" else "did not parse"
+            out.append(MarketCheck(f"typed:{name}", severity, n == 0, f"{n:,} values {what}", q))
     return out
 
 
@@ -224,9 +227,21 @@ def check_same_day_overlap(con) -> list[MarketCheck]:
     rows = _rows(
         con,
         """
-        SELECT o.fund_key, o.report_date, o.accession_a, o.accession_b, o.overlap_share, f.status
+        SELECT o.fund_key, o.report_date, o.accession_a, o.accession_b, o.share_a,
+               o.shared_keys / NULLIF(o.n_keys_b, 0), f.status
         FROM stg_same_day_overlap o JOIN stg_filing f ON f.accession = o.accession_a
-        WHERE o.overlap_share > 0 AND o.overlap_share < 0.9 ORDER BY 1, 2
+        WHERE (o.share_a > 0 AND o.share_a < 0.9)
+           OR (o.shared_keys > 0 AND o.shared_keys < 0.9 * o.n_keys_b)
+        ORDER BY 1, 2
+        """,
+    )
+    agents = _rows(
+        con,
+        """
+        SELECT o.fund_key, o.report_date, o.accession_a, o.accession_b
+        FROM stg_same_day_overlap o JOIN stg_filing f ON f.accession = o.accession_a
+        WHERE f.status = 'resubmitted' AND NOT o.same_filer_agent AND o.share_a >= 0.5
+        ORDER BY 1, 2
         """,
     )
     return [
@@ -234,9 +249,22 @@ def check_same_day_overlap(con) -> list[MarketCheck]:
             "same_day_filings_clear_cut",
             "warning",
             not rows,
-            _list(f"{f} {d} {a}/{b} share {s:.0%}: {a} treated as {st}" for f, d, a, b, s, st in rows)
-            or "same-day filings share either nothing or ≥ 90% of holdings",
-        )
+            _list(
+                f"{f} {d} {a}/{b}: {sa:.0%} of {a} in {b}, {sb:.0%} of {b} in {a}; {a} treated as {st}"
+                for f, d, a, b, sa, sb, st in rows
+            )
+            or "same-day filings share either nothing or ≥ 90% of each one's holdings",
+        ),
+        MarketCheck(
+            "resubmission_order_known",
+            "warning",
+            not agents,
+            _list(
+                f"{f} {d}: {a} dropped for {b}, filed by different agents (order by number is a guess)"
+                for f, d, a, b in agents
+            )
+            or "every resubmission was decided between filings from the same filer agent",
+        ),
     ]
 
 
@@ -298,6 +326,7 @@ def check_versions(con) -> list[MarketCheck]:
                COUNT(*) FILTER (WHERE f.is_amendment),
                COUNT(*) FILTER (WHERE f.status = 'superseded'),
                COUNT(*) FILTER (WHERE f.status = 'resubmitted'),
+               COUNT(*) FILTER (WHERE f.status = 'undated'),
                COALESCE(SUM(h.n) FILTER (WHERE f.status <> 'current'), 0),
                COUNT(DISTINCT (f.fund_key, f.report_date))
                    FILTER (WHERE f.status = 'current' AND f.n_parts > 1),
@@ -314,12 +343,13 @@ def check_versions(con) -> list[MarketCheck]:
             "filing_versions",
             "info",
             True,
-            f"amendments: {amend:,}; dropped: {sup:,} superseded filings and {resub:,} resubmissions "
-            f"({rows_dropped:,} holding rows); multi-part reports: {parts:,}; current filings without "
-            f"holdings: {empty:,}; late-filing notices (NT NPORT-P) skipped: {nt.get(q, 0):,}",
+            f"amendments: {amend:,}; dropped: {sup:,} superseded filings, {resub:,} resubmissions and "
+            f"{undated:,} without a filing date ({rows_dropped:,} holding rows); multi-part reports: "
+            f"{parts:,}; current filings without holdings: {empty:,}; "
+            f"late-filing notices (NT NPORT-P) skipped: {nt.get(q, 0):,}",
             q,
         )
-        for q, amend, sup, resub, rows_dropped, parts, empty in rows
+        for q, amend, sup, resub, undated, rows_dropped, parts, empty in rows
     ]
 
 
