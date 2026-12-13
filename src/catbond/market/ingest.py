@@ -162,6 +162,43 @@ def zip_meta(path: Path, url: str | None = None) -> dict:
     return meta
 
 
+def verify_cache(bulk_dir: Path | None = None) -> list[tuple[str, bool, str]]:
+    """Re-hash every cached zip against the size and SHA-256 recorded when it was downloaded.
+
+    Meant for after the folder is copied somewhere else (an external drive, another machine). Also
+    reports leftover ``.part`` files and writes ``SHA256SUMS`` (the recorded hashes, in the usual
+    ``<sha256>  <file>`` format) so the copy can be checked with other tools too.
+    """
+    d = Path(bulk_dir or config.BULK_DIR)
+    results: list[tuple[str, bool, str]] = []
+    sums: list[str] = []
+    for q in cached_quarters(d):
+        p = zip_path(q, d)
+        sidecar = p.with_name(p.name + ".json")
+        if not sidecar.is_file():
+            results.append((p.name, False, "no .json sidecar, so nothing to compare against"))
+            continue
+        meta = json.loads(sidecar.read_text(encoding="utf-8"))
+        size = p.stat().st_size
+        if size != meta["bytes"]:
+            results.append((p.name, False, f"size {size:,} bytes, recorded {meta['bytes']:,}"))
+            continue
+        sha = sha256_file(p)
+        ok = sha == meta["sha256"]
+        detail = (
+            f"{size:,} bytes, sha256 matches"
+            if ok
+            else f"sha256 {sha[:16]}…, recorded {meta['sha256'][:16]}…"
+        )
+        results.append((p.name, ok, detail))
+        sums.append(f"{meta['sha256']}  {p.name}")
+    for part in sorted(d.glob("*.part")):
+        results.append((part.name, False, "unfinished download; rerun market-download to resume it"))
+    if sums:
+        (d / "SHA256SUMS").write_text("\n".join(sums) + "\n", encoding="utf-8")
+    return results
+
+
 def download_quarter(client: EdgarClient, quarter: str, bulk_dir: Path | None = None) -> dict:
     """Fetch one quarter's zip into the cache unless it is already there. Returns its sidecar."""
     path = zip_path(quarter, bulk_dir)

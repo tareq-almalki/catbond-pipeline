@@ -159,6 +159,44 @@ def test_download_quarter_uses_the_client_and_writes_sidecar(tmp_path):
     assert client.urls == [ingest.zip_url(QUARTER)] * 2
 
 
+def test_verify_cache_after_a_copy(bulk_dir, tmp_path):
+    ingest.zip_meta(bulk_dir / f"{QUARTER}_nport.zip")  # recorded at download time
+    drive = tmp_path / "drive" / "bulk"
+    shutil.copytree(bulk_dir, drive)
+    assert [(name, ok) for name, ok, _ in ingest.verify_cache(drive)] == [(f"{QUARTER}_nport.zip", True)]
+    sums = (drive / "SHA256SUMS").read_text(encoding="utf-8").split()
+    assert sums[1] == f"{QUARTER}_nport.zip" and len(sums[0]) == 64
+
+
+def test_verify_cache_catches_a_bad_copy(bulk_dir):
+    path = bulk_dir / f"{QUARTER}_nport.zip"
+    ingest.zip_meta(path)
+    data = bytearray(path.read_bytes())
+    data[100] ^= 0xFF  # same size, one byte changed
+    path.write_bytes(bytes(data))
+    (bulk_dir / "2019q4_nport.zip.part").write_bytes(b"partial")
+    results = {name: ok for name, ok, _ in ingest.verify_cache(bulk_dir)}
+    assert results == {f"{QUARTER}_nport.zip": False, "2019q4_nport.zip.part": False}
+
+
+def test_bulk_dir_and_market_db_follow_settings(monkeypatch, tmp_path):
+    import importlib
+
+    from catbond import config
+
+    monkeypatch.setenv("CATBOND_BULK_DIR", str(tmp_path / "drive" / "bulk"))
+    monkeypatch.setenv("CATBOND_MARKET_DB", str(tmp_path / "drive" / "market.duckdb"))
+    try:
+        importlib.reload(config)
+        bulk, market_db = config.BULK_DIR, config.MARKET_WAREHOUSE_PATH
+        assert bulk == tmp_path / "drive" / "bulk"
+        assert market_db == tmp_path / "drive" / "market.duckdb"
+        assert ingest.zip_path(QUARTER) == tmp_path / "drive" / "bulk" / f"{QUARTER}_nport.zip"
+    finally:
+        monkeypatch.undo()
+        importlib.reload(config)
+
+
 # ---- staging -------------------------------------------------------------------------------------
 def _status(con) -> dict[str, tuple]:
     rows = con.execute("SELECT accession, status, n_parts FROM stg_filing").fetchall()

@@ -414,6 +414,10 @@ cannot rely on asset category, issuer type, domicile and an "Re" name alone.
   and `source_file`. A column not in the documented layout stops the load; a documented column missing
   from a file is loaded as NULL and logged. Each quarter is replaced in one transaction, so a reload
   gives the same rows. The other 24 tables stay in the cached zips.
+- The zips (about 12 GB for 28 quarters) and the market warehouse can live outside the repository:
+  `CATBOND_BULK_DIR` and `CATBOND_MARKET_DB` (environment or `.env`) point to them. `market-verify`
+  re-hashes every zip against the size and SHA-256 recorded when it was downloaded, lists unfinished
+  `.part` files and writes `SHA256SUMS`, so a copied folder can be checked before another copy is removed.
 - `market_load_log` records, per quarter and table, the rows loaded, the data rows counted in the file
   as it streamed past (newlines), missing columns and the zip's SHA-256.
 - 2026 Q3 loads in about 30 seconds; loading it twice gave identical counts in every table.

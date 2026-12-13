@@ -23,10 +23,6 @@ REFERENCE_DIR = DATA_DIR / "reference"
 COVERAGE_DIR = DATA_DIR / "coverage"
 WAREHOUSE_PATH = DATA_DIR / "warehouse" / "catbond.duckdb"
 OUTPUT_DIR = Path(os.environ.get("CATBOND_OUTPUT_DIR", ROOT / "output"))
-
-# Market (all funds): SEC quarterly N-PORT data set zips, kept forever, and their own warehouse.
-BULK_DIR = CACHE_DIR / "bulk"
-MARKET_WAREHOUSE_PATH = DATA_DIR / "warehouse" / "market.duckdb"
 MARKET_OUTPUT_DIR = OUTPUT_DIR / "market"
 
 # Source fund: Stone Ridge Trust II -> Stone Ridge Reinsurance Risk Premium Interval Fund.
@@ -95,3 +91,10 @@ def sec_user_agent() -> str:
 def database_url() -> str | None:
     """Optional Postgres target for the cloud sync (Phase 6)."""
     return get_setting("DATABASE_URL")
+
+
+# Market (all funds): the SEC quarterly N-PORT data set zips (kept forever; about 12 GB) and the market
+# warehouse built from them. Both can live elsewhere, such as an external drive, by setting
+# CATBOND_BULK_DIR / CATBOND_MARKET_DB (environment, .env or the Windows user environment).
+BULK_DIR = Path(get_setting("CATBOND_BULK_DIR") or CACHE_DIR / "bulk")
+MARKET_WAREHOUSE_PATH = Path(get_setting("CATBOND_MARKET_DB") or DATA_DIR / "warehouse" / "market.duckdb")

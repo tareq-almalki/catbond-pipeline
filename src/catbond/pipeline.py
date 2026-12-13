@@ -5,7 +5,8 @@ report → sync. ``all`` runs every stage; ``sync`` is a no-op unless DATABASE_U
 
 Market (all funds, SEC N-PORT data sets; not part of ``all``): ``market-download --quarter 2026q3`` is the
 only step that uses the network. ``market`` rebuilds the market warehouse from cached zips:
-market-load → market-stage → market-dq.
+market-load → market-stage → market-dq. ``market-verify`` re-hashes the cached zips (after moving them,
+set CATBOND_BULK_DIR to their new folder).
 """
 
 from __future__ import annotations
@@ -277,6 +278,18 @@ def market_download(quarters: list[str], all_quarters: bool) -> int:
     return 0
 
 
+def market_verify() -> int:
+    """Re-hash every cached zip against its download record (run after copying the folder elsewhere)."""
+    from catbond.market import ingest
+
+    results = ingest.verify_cache()
+    for name, ok, detail in results:
+        print(f"{'ok  ' if ok else 'FAIL'} {name}: {detail}")
+    bad = [r for r in results if not r[1]]
+    print(f"\n{len(results) - len(bad)} of {len(results)} files verified in {config.BULK_DIR}")
+    return 1 if bad or not results else 0
+
+
 def market_load(quarters: list[str]) -> int:
     """Raw layer from cached zips only (no network). Default: every cached quarter."""
     from catbond.market import ingest
@@ -339,13 +352,14 @@ def _market_stage_runner(name: str, args: argparse.Namespace):
     quarters = list(args.quarter or [])
     return {
         "market-download": lambda: market_download(quarters, args.all_quarters),
+        "market-verify": market_verify,
         "market-load": lambda: market_load(quarters),
         "market-stage": market_stage,
         "market-dq": market_dq,
     }[name]
 
 
-MARKET_STAGES = ("market-download", "market-load", "market-stage", "market-dq")
+MARKET_STAGES = ("market-download", "market-verify", "market-load", "market-stage", "market-dq")
 # Offline: rebuild the market warehouse from cached zips. market-download is always a separate step.
 MARKET_PIPELINE = ("market-load", "market-stage", "market-dq")
 

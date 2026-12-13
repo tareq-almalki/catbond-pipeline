@@ -11,7 +11,7 @@
 - Surface uncertainty: when a filing's format breaks the parser, show the raw snippet and the fix, don't silently skip.
 
 ## Market data (all funds, `src/catbond/market/`)
-- Bulk N-PORT zips are downloaded only through src/catbond/edgar/client.py and kept in data/cache/bulk/. Never delete them. Check for a cached zip before any download.
+- Bulk N-PORT zips are downloaded only through src/catbond/edgar/client.py and kept in data/cache/bulk/, or the folder `CATBOND_BULK_DIR` points to (such as an external drive). Never delete them. Check for a cached zip before any download. After copying the folder somewhere, run `market-verify` there before removing any other copy.
 - The market warehouse (data/warehouse/market.duckdb) is rebuilt only from cached zips; network access is the separate `market-download` step.
 - Screener rules are versioned. Changing a rule re-scores the answer key (Stone Ridge, from the v1 warehouse), and the new precision/recall goes in METHODOLOGY.md in the same commit.
 - Don't scrape deal sites for classification. The screener uses filing fields plus public reference series (such as T-bill rates), each stored in data/reference/ with its source URL.
