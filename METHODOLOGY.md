@@ -14,7 +14,9 @@ an assumption.
 
 - All requests carry a descriptive User-Agent with a contact email (`SEC_USER_AGENT`), are throttled
   by a token bucket at 5 requests/second (SEC's limit is 10), and retry 429/5xx/connection errors with
-  exponential backoff (1 s, 2 s, 4 s, ...; 5 retries).
+  exponential backoff (1 s, 2 s, 4 s, ...; 5 retries). When a 429 or 503 carries `Retry-After`
+  (seconds or an HTTP date), the wait is the longer of that and the backoff, capped at 120 s; every
+  retry still passes the 5 requests/second limiter.
 - Documents inside a filing folder are cached forever under `data/cache/filings/<accession>/`, since
   filed content does not change. The company submissions index is refreshed when older than a day.
 
@@ -406,8 +408,10 @@ cannot rely on asset category, issuer type, domicile and an "Re" name alone.
 
 - `python -m catbond.pipeline market-download --quarter 2026q3` is the only market step that uses the
   network. It streams the zip through `edgar/client.py` (same User-Agent and rate limit; a dropped
-  connection resumes with an HTTP Range request; the file is moved into place only when its size
-  matches the server's) and writes a `.json` sidecar with its size and SHA-256.
+  connection resumes with an HTTP Range request guarded by `If-Range` with the first response's ETag,
+  else Last-Modified, so a file replaced on the server meanwhile is fetched again from byte 0 instead
+  of being spliced; a partial file with no saved validator also starts over; the file is moved into
+  place only when its size matches the server's) and writes a `.json` sidecar with its size and SHA-256.
 - **The sidecar is the download record and is written only then**, right after a complete download.
   `market-load`, and `market-download` for a zip already cached, re-hash the zip and stop with an error
   if its size or SHA-256 differs from the sidecar; they never rewrite it, so a zip truncated or damaged
