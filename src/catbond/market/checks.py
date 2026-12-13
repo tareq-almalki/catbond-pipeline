@@ -15,7 +15,7 @@
 | 9 | at most one ISIN and one debt row per holding | warning |
 | 10 | holdings total within 0.5×–2× of net assets for ≥ 95% of current filings | warning |
 | 11 | amendments, resubmissions, multi-part reports, filings without holdings | info |
-| 12 | Stone Ridge: staged holdings match the v1 warehouse for every shared accession | critical |
+| 12 | Stone Ridge: staged holdings match v1's XML side, and no v1 XML filing is missing | critical |
 """
 
 from __future__ import annotations
@@ -354,66 +354,112 @@ def check_versions(con) -> list[MarketCheck]:
 
 
 # ---- tie to v1 -----------------------------------------------------------------------------------
+def _sql_str(value: str) -> str:
+    """A SQL string literal (single quotes doubled), for statements that take no parameters (ATTACH)."""
+    return "'" + value.replace("'", "''") + "'"
+
+
+V1_TIE_SQL = f"""
+WITH b AS (SELECT * FROM stg_holding WHERE cik = '{V1_CIK}'),
+v1_xml AS (
+    SELECT accession, xml_value_usd AS value_usd FROM v1.holdings WHERE xml_value_usd IS NOT NULL
+    UNION ALL
+    SELECT accession, TRY_CAST(json_extract_string(detail, '$.value_usd') AS DOUBLE)
+    FROM v1.reconcile_issues WHERE issue = 'xml_unmatched'
+),
+acc AS (SELECT DISTINCT accession FROM b WHERE accession IN (SELECT accession FROM v1_xml)),
+tot AS (
+    SELECT a.accession,
+           (SELECT COUNT(*) FROM b WHERE b.accession = a.accession) AS n_bulk,
+           (SELECT SUM(value_usd) FROM b WHERE b.accession = a.accession) AS v_bulk,
+           (SELECT COUNT(*) FROM v1_xml x WHERE x.accession = a.accession) AS n_v1,
+           (SELECT SUM(value_usd) FROM v1_xml x WHERE x.accession = a.accession) AS v_v1
+    FROM acc a
+),
+-- Bulk values per identifier, so a security held in two lots is one value (no double counting).
+by_cusip AS (SELECT accession, cusip, SUM(value_usd) AS v FROM b WHERE cusip IS NOT NULL GROUP BY ALL),
+by_isin AS (SELECT accession, isin, SUM(value_usd) AS v FROM b WHERE isin IS NOT NULL GROUP BY ALL),
+m AS (
+    SELECT v.accession, v.xml_value_usd,
+           CASE WHEN c.cusip IS NOT NULL THEN 'cusip:' || c.cusip
+                WHEN i.isin IS NOT NULL THEN 'isin:' || i.isin
+                WHEN k.cusip IS NOT NULL THEN 'cusip:' || k.cusip END AS match_key,
+           COALESCE(c.v, i.v, k.v) AS bulk_value
+    FROM v1.v_catbond_holdings v
+    JOIN acc USING (accession)
+    LEFT JOIN by_cusip c ON c.accession = v.accession AND c.cusip = v.cusip
+    LEFT JOIN by_isin i ON c.cusip IS NULL AND i.accession = v.accession AND i.isin = v.isin
+    LEFT JOIN by_cusip k ON c.cusip IS NULL AND i.isin IS NULL AND k.accession = v.accession
+         AND k.cusip = v.bond_id
+),
+-- v1 rows that matched the same bulk identifier (v1 keeps lots as bond_id, bond_id~2, ...) are summed.
+cb AS (
+    SELECT accession, match_key, SUM(xml_value_usd) AS v1_value, ANY_VALUE(bulk_value) AS bulk_value
+    FROM m WHERE match_key IS NOT NULL AND xml_value_usd IS NOT NULL GROUP BY ALL
+)
+SELECT t.accession, t.n_bulk, t.n_v1, t.v_bulk, t.v_v1,
+       (SELECT COUNT(*) FROM m WHERE m.accession = t.accession AND m.xml_value_usd IS NOT NULL),
+       (SELECT COUNT(*) FROM m WHERE m.accession = t.accession AND m.xml_value_usd IS NOT NULL
+          AND m.match_key IS NULL),
+       (SELECT COUNT(*) FROM cb WHERE cb.accession = t.accession
+          AND ABS(cb.bulk_value - cb.v1_value) > {V1_VALUE_TOL_USD}),
+       (SELECT COUNT(*) FROM m WHERE m.accession = t.accession AND m.xml_value_usd IS NULL)
+FROM tot t ORDER BY 1
+"""
+
+# v1 accessions with an XML side that were filed in a quarter the market warehouse has loaded, but
+# have no current holdings there: absent from the bulk data, or present with another status.
+V1_MISSING_SQL = f"""
+WITH x AS (
+    SELECT DISTINCT accession FROM v1.holdings WHERE xml_value_usd IS NOT NULL
+    UNION
+    SELECT DISTINCT accession FROM v1.reconcile_issues WHERE issue = 'xml_unmatched'
+),
+f AS (
+    SELECT x.accession, fl.filed_date,
+           CAST(year(fl.filed_date) AS VARCHAR) || 'q' || CAST(quarter(fl.filed_date) AS VARCHAR) AS quarter
+    FROM x JOIN v1.filings fl USING (accession)
+)
+SELECT f.accession, f.filed_date, f.quarter, s.status
+FROM f
+LEFT JOIN stg_filing s ON s.accession = f.accession
+WHERE f.quarter IN (SELECT quarter FROM market_load_log)
+  AND f.accession NOT IN (SELECT accession FROM stg_holding WHERE cik = '{V1_CIK}')
+ORDER BY 1
+"""
+
+
 def check_v1_tie(con, v1_path: Path | None = None) -> list[MarketCheck]:
     """Stone Ridge's staged holdings against the v1 warehouse, which parsed the same filings' XML.
 
     The bulk data is the N-PORT XML, so it is compared with v1's XML side only: holdings that carry an
     XML value plus the XML holdings v1 logs as ``xml_unmatched`` (no row in the printed schedule, such as
-    a money-market fund). Cat bonds that v1 knows only from the printed schedule have no XML value and
-    cannot be in the bulk data; they are counted in the detail, not failed.
+    a money-market fund). Per shared accession: holding count, total value, and each v1 cat bond with an
+    XML value found in the bulk rows (CUSIP, else ISIN, else a CUSIP-like bond_id) within $1, values
+    summed per identifier on both sides. Cat bonds that v1 knows only from the printed schedule have no
+    XML value and cannot be in the bulk data; they are counted in the detail, not failed. A v1 XML
+    accession filed in a quarter that is loaded but missing from the bulk data's current holdings fails.
     """
     v1_path = Path(v1_path or config.WAREHOUSE_PATH)
     if not v1_path.is_file():
         return [MarketCheck("v1_stone_ridge_tie", "info", True, f"no v1 warehouse at {v1_path}; skipped")]
-    con.execute(f"ATTACH '{v1_path.as_posix()}' AS v1 (READ_ONLY)")
+    con.execute(f"ATTACH {_sql_str(v1_path.as_posix())} AS v1 (READ_ONLY)")
     try:
-        rows = _rows(
-            con,
-            f"""
-            WITH b AS (SELECT * FROM stg_holding WHERE cik = '{V1_CIK}'),
-            v1_xml AS (
-                SELECT accession, xml_value_usd AS value_usd FROM v1.holdings WHERE xml_value_usd IS NOT NULL
-                UNION ALL
-                SELECT accession, TRY_CAST(json_extract_string(detail, '$.value_usd') AS DOUBLE)
-                FROM v1.reconcile_issues WHERE issue = 'xml_unmatched'
-            ),
-            acc AS (SELECT DISTINCT accession FROM b WHERE accession IN (SELECT accession FROM v1_xml)),
-            tot AS (
-                SELECT a.accession,
-                       (SELECT COUNT(*) FROM b WHERE b.accession = a.accession) AS n_bulk,
-                       (SELECT SUM(value_usd) FROM b WHERE b.accession = a.accession) AS v_bulk,
-                       (SELECT COUNT(*) FROM v1_xml x WHERE x.accession = a.accession) AS n_v1,
-                       (SELECT SUM(value_usd) FROM v1_xml x WHERE x.accession = a.accession) AS v_v1
-                FROM acc a
-            ),
-            cb AS (
-                SELECT v.accession, v.bond_id, v.xml_value_usd,
-                       COALESCE(bc.value_usd, bi.value_usd, bk.value_usd) AS bulk_value
-                FROM v1.v_catbond_holdings v
-                JOIN acc USING (accession)
-                LEFT JOIN b bc ON bc.accession = v.accession AND bc.cusip = v.cusip
-                LEFT JOIN b bi ON bc.cusip IS NULL AND bi.accession = v.accession AND bi.isin = v.isin
-                LEFT JOIN b bk ON bc.cusip IS NULL AND bi.isin IS NULL AND bk.accession = v.accession
-                     AND bk.cusip = v.bond_id
-            )
-            SELECT t.accession, t.n_bulk, t.n_v1, t.v_bulk, t.v_v1,
-                   (SELECT COUNT(*) FROM cb WHERE cb.accession = t.accession
-                      AND cb.xml_value_usd IS NOT NULL),
-                   (SELECT COUNT(*) FROM cb WHERE cb.accession = t.accession AND cb.xml_value_usd IS NOT NULL
-                      AND cb.bulk_value IS NULL),
-                   (SELECT COUNT(*) FROM cb WHERE cb.accession = t.accession
-                      AND ABS(cb.bulk_value - cb.xml_value_usd) > {V1_VALUE_TOL_USD}),
-                   (SELECT COUNT(*) FROM cb WHERE cb.accession = t.accession AND cb.xml_value_usd IS NULL)
-            FROM tot t ORDER BY 1
-            """,
-        )
+        rows = _rows(con, V1_TIE_SQL)
+        missing_acc = _rows(con, V1_MISSING_SQL)
     finally:
         con.execute("DETACH v1")
-    if not rows:
-        return [
-            MarketCheck("v1_stone_ridge_tie", "info", True, "no Stone Ridge accession in both warehouses")
-        ]
-    out = []
+    out = [
+        MarketCheck(
+            "v1_stone_ridge_tie",
+            "critical",
+            False,
+            f"{acc}: v1 parsed its XML (filed {filed}, quarter {q} is loaded) but "
+            + (f"the bulk data has it as {status}" if status else "it is not in the bulk data"),
+            q,
+        )
+        for acc, filed, q, status in missing_acc
+    ]
     for acc, n_b, n_v, v_b, v_v, n_cb, missing, off, schedule_only in rows:
         ok = n_b == n_v and abs((v_b or 0) - (v_v or 0)) <= V1_VALUE_TOL_USD and missing == 0 and off == 0
         out.append(
@@ -421,12 +467,21 @@ def check_v1_tie(con, v1_path: Path | None = None) -> list[MarketCheck]:
                 "v1_stone_ridge_tie",
                 "critical",
                 ok,
-                f"{acc}: {n_b} holdings vs v1 {n_v} (XML side); ${v_b:,.0f} vs ${v_v:,.0f}; "
+                f"{acc}: {n_b} holdings vs v1 {n_v} (XML side); ${v_b or 0:,.0f} vs ${v_v or 0:,.0f}; "
                 f"{n_cb} v1 cat bonds in the XML, {missing} not found, "
-                f"{off} off by > ${V1_VALUE_TOL_USD:,.0f}; "
+                f"{off} identifiers off by > ${V1_VALUE_TOL_USD:,.0f}; "
                 f"{schedule_only} only in the printed schedule (not expected in bulk)",
             )
         )
+    if not out:
+        return [
+            MarketCheck(
+                "v1_stone_ridge_tie",
+                "info",
+                True,
+                "no v1 XML accession filed in a loaded quarter, so nothing to compare",
+            )
+        ]
     return out
 
 

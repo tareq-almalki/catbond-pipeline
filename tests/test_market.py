@@ -461,60 +461,187 @@ def test_checks_pass_on_fixture(staged, tmp_path):
     assert staged.execute("SELECT COUNT(*) FROM market_dq_results").fetchone()[0] == len(results)
 
 
-def _mini_v1(staged, path: Path, nudge_usd: float = 0.0) -> None:
-    """A v1-shaped warehouse built from the fixture's staged Stone Ridge rows (the bulk side of the tie).
+SNAPSHOT = Path(__file__).parents[1] / "app" / "snapshot"
+SR_PERIOD = "2026-07-31"
+# v1's bonds carry the XML's identifiers; the snapshot keeps only bond_id. One bond's bond_id is not an
+# identifier the bulk row carries (the filing gives no CUSIP), so its ISIN, as filed, is given here.
+V1_ISIN = {"YQ2208250": "XS3019877813"}
+VERAISON = "92335TAE9"  # Veraison Re 2025-1 Class B
 
-    One money-market holding is logged as ``xml_unmatched`` instead of kept in ``holdings`` (as v1 does
-    for XML rows with no schedule row), and one cat bond is known only from the printed schedule.
+
+def _mini_v1(path: Path, bulk_con, nudge: dict[str, float] | None = None, lots: str | None = None) -> None:
+    """A v1 warehouse with v1's own schema and views (``init_schema``), holding v1's real results.
+
+    Cat bonds: v1's 273 event-linked bonds for 2026-07-31 with the XML values v1 parsed, from the
+    committed app snapshot (output of the v1 pipeline, not of the bulk staging). The snapshot does not
+    keep v1's other 45 XML holdings (quota shares, money funds, T-bills), so those are taken from the
+    fixture's original bulk rows, and their sum plus the cat bonds is checked against v1's recorded XML
+    total for the report (``periods.xml_holdings_value_usd``), which is independent of the bulk data. One
+    money fund goes to ``reconcile_issues`` as ``xml_unmatched``, as v1 logs XML rows with no schedule
+    row; one cat bond known only from the printed schedule is added (no XML value).
+
+    ``nudge`` adds dollars to named v1 cat bonds; ``lots`` splits one cat bond into two v1 rows (40% and
+    60%, bond_id and bond_id~2), as v1 stores a security held in two lots.
     """
     import duckdb
 
-    rows = staged.execute(
-        "SELECT issuer_title, cusip, isin, value_usd, asset_cat FROM stg_holding WHERE accession = ?",
-        [SR_ACC],
+    from catbond.db import load as v1db
+
+    snap = duckdb.connect()
+    cats = snap.execute(
+        f"SELECT bond_id, deal_name, class, xml_value_usd FROM '{(SNAPSHOT / 'holdings.parquet').as_posix()}'"
+        f" WHERE period_date = '{SR_PERIOD}' ORDER BY bond_id"
     ).fetchall()
+    xml_total = snap.execute(
+        f"SELECT xml_holdings_value_usd FROM '{(SNAPSHOT / 'periods.parquet').as_posix()}'"
+        f" WHERE period_date = '{SR_PERIOD}'"
+    ).fetchone()[0]
+    snap.close()
+    assert len(cats) == 273
+    ids = {b for b, *_ in cats}
+    isins = ids | set(V1_ISIN.values())
+    rest = [
+        r
+        for r in bulk_con.execute(
+            "SELECT holding_id, cusip, isin, value_usd, asset_cat FROM stg_holding WHERE accession = ? "
+            "ORDER BY holding_id",
+            [SR_ACC],
+        ).fetchall()
+        if r[1] not in ids and r[2] not in isins
+    ]
+    assert len(rest) == 45
+    assert abs(sum(v for *_, v in cats) + sum(r[3] for r in rest) - xml_total) <= 1.0
+
     v1 = duckdb.connect(str(path))
-    v1.execute("CREATE TABLE holdings (accession TEXT, xml_value_usd DOUBLE)")
-    v1.execute("CREATE TABLE reconcile_issues (accession TEXT, issue TEXT, detail TEXT)")
+    v1db.init_schema(v1)  # v1's schema.sql and views.sql, including v_catbond_holdings
     v1.execute(
-        "CREATE TABLE v_catbond_holdings "
-        "(accession TEXT, bond_id TEXT, cusip TEXT, isin TEXT, xml_value_usd DOUBLE)"
+        "INSERT INTO filings (accession, cik, form_type, filed_date, period_date) "
+        "VALUES (?, '1581005', 'NPORT-P', '2026-09-29', ?)",
+        [SR_ACC, SR_PERIOD],
     )
-    mmf_done = False
-    for title, cusip, isin, value, asset_cat in rows:
-        if asset_cat == "STIV" and not mmf_done:
+    v1.execute(
+        "INSERT INTO periods (period_date, accession, xml_accession, xml_holdings_value_usd) "
+        "VALUES (?, ?, ?, ?)",
+        [SR_PERIOD, SR_ACC, SR_ACC, xml_total],
+    )
+
+    def add(bond_id, deal, cls, cusip, isin, section, value):
+        v1.execute(
+            "INSERT INTO bonds (bond_id, deal_name, class, cusip, isin, section) VALUES (?, ?, ?, ?, ?, ?)",
+            [bond_id, deal, cls, cusip, isin, section],
+        )
+        v1.execute(
+            "INSERT INTO holdings (accession, bond_id, period_date, section, xml_value_usd) "
+            "VALUES (?, ?, ?, ?, ?)",
+            [SR_ACC, bond_id, SR_PERIOD, section, value],
+        )
+
+    elb = "EVENT LINKED BONDS"
+    for bond_id, deal, cls, value in cats:
+        cusip = bond_id if len(bond_id) == 9 and bond_id not in V1_ISIN else None
+        isin = V1_ISIN.get(bond_id) or (bond_id if len(bond_id) == 12 else None)
+        value += (nudge or {}).get(bond_id, 0.0)
+        if bond_id == lots:
+            add(bond_id, deal, cls, cusip, isin, elb, round(value * 0.4, 2))
+            add(f"{bond_id}~2", deal, cls, cusip, isin, elb, round(value - round(value * 0.4, 2), 2))
+        else:
+            add(bond_id, deal, cls, cusip, isin, elb, value)
+    add("SCHEDULEONLY", "Schedule-only test row", None, None, None, elb, None)
+    mmf = next(r for r in rest if r[4] == "STIV")
+    for holding_id, cusip, isin, value, _ in rest:
+        if holding_id == mmf[0]:
             v1.execute(
-                "INSERT INTO reconcile_issues VALUES (?, 'xml_unmatched', ?)",
-                [SR_ACC, json.dumps({"value_usd": value, "cusip": cusip})],
+                "INSERT INTO reconcile_issues (accession, period_date, side, issue, detail) "
+                "VALUES (?, ?, 'xml', 'xml_unmatched', ?)",
+                [SR_ACC, SR_PERIOD, json.dumps({"value_usd": value, "cusip": cusip, "isin": isin})],
             )
-            mmf_done = True
-            continue
-        v1.execute("INSERT INTO holdings VALUES (?, ?)", [SR_ACC, value])
-        if asset_cat == "DBT" and cusip and " Re " in f" {title} ":
-            v1.execute(
-                "INSERT INTO v_catbond_holdings VALUES (?, ?, ?, ?, ?)",
-                [SR_ACC, cusip, cusip, isin, value + nudge_usd],
-            )
-    v1.execute("INSERT INTO v_catbond_holdings VALUES (?, 'SCHEDULEONLY', NULL, NULL, NULL)", [SR_ACC])
+        else:
+            add(f"OTHER{holding_id}", None, None, cusip, isin, "OTHER", value)
     v1.close()
-    assert mmf_done
+
+
+def _staged_from(con, zip_path: Path):
+    ingest.load_quarter(con, QUARTER, path=zip_path)
+    stage.build_staging(con)
+    return con
 
 
 def test_v1_tie_uses_the_xml_side_only(staged, tmp_path):
-    v1_path = tmp_path / "v1.duckdb"
-    _mini_v1(staged, v1_path)
+    v1_path = tmp_path / "it's v1" / "v1.duckdb"  # a quote in the path must not break ATTACH
+    v1_path.parent.mkdir()
+    _mini_v1(v1_path, staged)
     (result,) = checks.check_v1_tie(staged, v1_path)
     assert result.passed, result.detail
-    assert "318 holdings vs v1 318" in result.detail
-    assert "0 not found" in result.detail and "1 only in the printed schedule" in result.detail
+    assert "318 holdings vs v1 318" in result.detail and "$1,586,676,712 vs $1,586,676,712" in result.detail
+    assert "273 v1 cat bonds in the XML, 0 not found" in result.detail
+    assert "1 only in the printed schedule" in result.detail
 
 
 def test_v1_tie_fails_on_a_value_gap(staged, tmp_path):
     v1_path = tmp_path / "v1.duckdb"
-    _mini_v1(staged, v1_path, nudge_usd=5.0)
+    _mini_v1(v1_path, staged, nudge={VERAISON: 5.0})
     (result,) = checks.check_v1_tie(staged, v1_path)
     assert not result.passed
-    assert "0 not found" in result.detail and " 0 off by" not in result.detail
+    assert "0 not found, 1 identifiers off by" in result.detail
+
+
+def test_v1_tie_fails_when_a_cat_bond_is_missing_from_bulk(staged, bulk_dir, tmp_path):
+    v1_path = tmp_path / "v1.duckdb"
+    _mini_v1(v1_path, staged)
+    z = tmp_path / "short.zip"
+    _rewrite(
+        bulk_dir / f"{QUARTER}_nport.zip",
+        z,
+        "FUND_REPORTED_HOLDING",
+        lambda lines: [ln for ln in lines if not (ln.startswith(SR_ACC) and f"\t{VERAISON}\t" in ln)],
+    )
+    other = _staged_from(ingest.connect(tmp_path / "short.duckdb"), z)
+    (result,) = checks.check_v1_tie(other, v1_path)
+    other.close()
+    assert not result.passed
+    assert "317 holdings vs v1 318" in result.detail and "1 not found" in result.detail
+
+
+def test_v1_tie_fails_when_the_v1_filing_is_missing_from_bulk(staged, bulk_dir, tmp_path):
+    v1_path = tmp_path / "v1.duckdb"
+    _mini_v1(v1_path, staged)
+    src, z = bulk_dir / f"{QUARTER}_nport.zip", tmp_path / "no_sr.zip"
+    for table in ("SUBMISSION", "REGISTRANT", "FUND_REPORTED_INFO", "FUND_REPORTED_HOLDING"):
+        _rewrite(src, z, table, lambda lines: [ln for ln in lines if not ln.startswith(SR_ACC)])
+        src = tmp_path / "step.zip"
+        shutil.copy(z, src)
+    other = _staged_from(ingest.connect(tmp_path / "no_sr.duckdb"), z)
+    (result,) = checks.check_v1_tie(other, v1_path)
+    other.close()
+    assert not result.passed and result.severity == "critical"
+    assert f"{SR_ACC}: v1 parsed its XML" in result.detail and "not in the bulk data" in result.detail
+
+
+def test_v1_tie_sums_lots_of_one_security(staged, bulk_dir, tmp_path):
+    # The same cat bond in two lots: two bulk rows with one CUSIP, and two v1 rows (bond_id, bond_id~2).
+    # Values are compared per identifier, so the lots are not cross-matched or counted twice.
+    v1_path = tmp_path / "v1.duckdb"
+    _mini_v1(v1_path, staged, lots=VERAISON)
+
+    def split(lines):
+        out = []
+        for ln in lines:
+            f = ln.rstrip("\n").split("\t")
+            if ln.startswith(SR_ACC) and f[5] == VERAISON:
+                value = float(f[10])
+                first = round(value * 0.4, 2)
+                out.append("\t".join([*f[:10], str(first), *f[11:]]) + "\n")
+                f[1], f[10] = str(int(f[1]) + 10**9), str(round(value - first, 2))
+            out.append("\t".join(f) + "\n")
+        return out
+
+    z = tmp_path / "lots.zip"
+    _rewrite(bulk_dir / f"{QUARTER}_nport.zip", z, "FUND_REPORTED_HOLDING", split)
+    other = _staged_from(ingest.connect(tmp_path / "lots.duckdb"), z)
+    (result,) = checks.check_v1_tie(other, v1_path)
+    other.close()
+    assert result.passed, result.detail
+    assert "319 holdings vs v1 319" in result.detail and "274 v1 cat bonds in the XML" in result.detail
 
 
 def test_row_count_check_catches_a_short_load(staged, tmp_path):

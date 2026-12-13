@@ -475,8 +475,23 @@ Results go to `market_dq_results` and `output/market/dq_summary.md`; a critical 
 Critical: rows loaded equal the file's data rows; dates, holding IDs, holding values and net assets
 parse wherever text is present, and every NPORT-P / NPORT-P/A has a filing date; no duplicate
 (quarter, holding ID) in staging; every raw holding has a
-submission; every filing has a fund key and report date; Stone Ridge's staged holdings equal the v1
-warehouse for every shared accession (count, total value within $1, every v1 cat bond found within $1).
+submission; every filing has a fund key and report date; and the Stone Ridge tie to v1, described next.
+
+**Tie to v1 (`v1_stone_ridge_tie`).** The bulk data is the N-PORT XML, so it is compared with v1's
+**XML side only**: v1 holdings that carry an XML value, plus the XML holdings v1 logs as `xml_unmatched`
+(no row in the printed schedule, such as a money fund). For each accession in both warehouses: the
+holding count and total value (within $1) equal v1's XML side, and every v1 cat bond that has an XML
+value is found in the bulk rows (by CUSIP, else ISIN, else a CUSIP-like `bond_id`) with the same value
+within $1. Values are summed per identifier on both sides first, so a security held in two lots (two
+bulk rows, v1 rows `bond_id` and `bond_id~2`) is compared once. Cat bonds v1 knows only from the printed
+schedule have no XML value and cannot be in the bulk data; they are counted in the detail, not failed,
+so this check does **not** say every v1 cat bond is in the bulk data. A v1 XML filing whose filing date
+falls in a loaded quarter but which has no current holdings in the bulk data (absent, or staged as
+superseded, resubmitted or undated) fails the check rather than being skipped. (A filing made after
+5:30 pm on a quarter's last business day is posted in the next quarter's zip, so it can fail here until
+that quarter is loaded.) The test builds the v1 side with v1's own `schema.sql` and `views.sql` from v1's
+committed results for 2026-07-31 (273 cat bonds and the report's XML total), and also checks cases
+that must fail: a value gap, a cat bond missing from the bulk rows, and the filing missing.
 Warnings: missing columns; other fields that fail to parse; an accession in two quarters; same-day
 filings that overlap partially (between 0% and 90% of either filing's holdings); a resubmission
 decided between filings from different filer agents; a holding with two ISINs or two debt rows; fewer
