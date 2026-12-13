@@ -26,6 +26,7 @@ def bulk_dir(tmp_path) -> Path:
     d = tmp_path / "bulk"
     d.mkdir()
     shutil.copy(FIXTURE, d / f"{QUARTER}_nport.zip")
+    ingest.write_sidecar(d / f"{QUARTER}_nport.zip", ingest.zip_url(QUARTER))  # as market-download does
     return d
 
 
@@ -48,7 +49,9 @@ def _expected_rows() -> dict[str, int]:
 
 
 def _rewrite(src: Path, dst: Path, table: str, edit) -> None:
-    """Copy a zip, passing one table's lines through ``edit(list[str]) -> list[str]``."""
+    """Copy a zip, passing one table's lines through ``edit(list[str]) -> list[str]``.
+
+    The copy gets its own sidecar, as if it had been downloaded like that."""
     with zipfile.ZipFile(src) as zin, zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zout:
         for item in zin.infolist():
             data = zin.read(item)
@@ -56,6 +59,7 @@ def _rewrite(src: Path, dst: Path, table: str, edit) -> None:
                 lines = data.decode("utf-8").splitlines(keepends=True)
                 data = "".join(edit(lines)).encode("utf-8")
             zout.writestr(item, data)
+    ingest.write_sidecar(dst)
 
 
 # ---- raw -----------------------------------------------------------------------------------------
@@ -97,10 +101,39 @@ def test_raw_keeps_text_as_filed(con, bulk_dir):
 
 
 def test_sidecar_records_hash(bulk_dir):
-    meta = ingest.zip_meta(bulk_dir / f"{QUARTER}_nport.zip")
+    meta = ingest.check_zip(bulk_dir / f"{QUARTER}_nport.zip")
     assert meta["bytes"] == FIXTURE.stat().st_size
     assert len(meta["sha256"]) == 64
     assert (bulk_dir / f"{QUARTER}_nport.zip.json").is_file()
+
+
+def test_truncated_zip_fails_to_load_and_fails_verify(con, bulk_dir):
+    path = bulk_dir / f"{QUARTER}_nport.zip"
+    sidecar = ingest.sidecar_path(path)
+    recorded = sidecar.read_text(encoding="utf-8")
+    path.write_bytes(path.read_bytes()[:-1000])  # a copy cut short
+    with pytest.raises(ingest.BulkFormatError, match="recorded at download"):
+        ingest.load_quarter(con, QUARTER, bulk_dir=bulk_dir)
+    assert sidecar.read_text(encoding="utf-8") == recorded  # the load did not rewrite the record
+    assert [(n, ok) for n, ok, _ in ingest.verify_cache(bulk_dir)] == [(path.name, False)]
+
+
+def test_same_size_corruption_fails_to_load(con, bulk_dir):
+    path = bulk_dir / f"{QUARTER}_nport.zip"
+    data = bytearray(path.read_bytes())
+    data[100] ^= 0xFF
+    path.write_bytes(bytes(data))
+    with pytest.raises(ingest.BulkFormatError, match="sha256"):
+        ingest.load_quarter(con, QUARTER, bulk_dir=bulk_dir)
+
+
+def test_zip_without_sidecar_is_not_trusted(con, bulk_dir):
+    path = bulk_dir / f"{QUARTER}_nport.zip"
+    ingest.sidecar_path(path).unlink()
+    with pytest.raises(ingest.BulkFormatError, match=r"no \.json sidecar"):
+        ingest.load_quarter(con, QUARTER, bulk_dir=bulk_dir)
+    assert not ingest.sidecar_path(path).exists()
+    assert [(n, ok) for n, ok, _ in ingest.verify_cache(bulk_dir)] == [(path.name, False)]
 
 
 def test_unknown_column_fails_and_rolls_back(con, bulk_dir, tmp_path):
@@ -157,10 +190,16 @@ def test_download_quarter_uses_the_client_and_writes_sidecar(tmp_path):
     assert meta == again and meta["url"] == ingest.zip_url(QUARTER)
     assert ingest.cached_quarters(tmp_path) == [QUARTER]
     assert client.urls == [ingest.zip_url(QUARTER)] * 2
+    # A cached zip damaged after its download is refused, and its record is left alone.
+    path = ingest.zip_path(QUARTER, tmp_path)
+    recorded = ingest.sidecar_path(path).read_text(encoding="utf-8")
+    path.write_bytes(path.read_bytes()[:-10])
+    with pytest.raises(ingest.BulkFormatError):
+        ingest.download_quarter(client, QUARTER, bulk_dir=tmp_path)  # type: ignore[arg-type]
+    assert ingest.sidecar_path(path).read_text(encoding="utf-8") == recorded
 
 
 def test_verify_cache_after_a_copy(bulk_dir, tmp_path):
-    ingest.zip_meta(bulk_dir / f"{QUARTER}_nport.zip")  # recorded at download time
     drive = tmp_path / "drive" / "bulk"
     shutil.copytree(bulk_dir, drive)
     assert [(name, ok) for name, ok, _ in ingest.verify_cache(drive)] == [(f"{QUARTER}_nport.zip", True)]
@@ -170,7 +209,6 @@ def test_verify_cache_after_a_copy(bulk_dir, tmp_path):
 
 def test_verify_cache_catches_a_bad_copy(bulk_dir):
     path = bulk_dir / f"{QUARTER}_nport.zip"
-    ingest.zip_meta(path)
     data = bytearray(path.read_bytes())
     data[100] ^= 0xFF  # same size, one byte changed
     path.write_bytes(bytes(data))

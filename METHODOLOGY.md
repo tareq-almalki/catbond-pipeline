@@ -408,6 +408,13 @@ cannot rely on asset category, issuer type, domicile and an "Re" name alone.
   network. It streams the zip through `edgar/client.py` (same User-Agent and rate limit; a dropped
   connection resumes with an HTTP Range request; the file is moved into place only when its size
   matches the server's) and writes a `.json` sidecar with its size and SHA-256.
+- **The sidecar is the download record and is written only then**, right after a complete download.
+  `market-load`, and `market-download` for a zip already cached, re-hash the zip and stop with an error
+  if its size or SHA-256 differs from the sidecar; they never rewrite it, so a zip truncated or damaged
+  after its download cannot become its own reference and still pass `market-verify`. A cached zip with
+  no sidecar is refused the same way (and `market-verify` fails it): its contents cannot be checked, so
+  the fix is to copy the sidecar from a copy that passed `market-verify`, or move the zip aside and
+  download the quarter again. Re-hashing on every load costs a few seconds per quarter.
 - `market-load` reads only cached zips. Six tables (SUBMISSION, REGISTRANT, FUND_REPORTED_INFO,
   FUND_REPORTED_HOLDING, IDENTIFIERS, DEBT_SECURITY) are streamed out of the zip without unzipping to
   disk into `raw_<table>`: every column as text exactly as filed, empty fields as NULL, plus `quarter`

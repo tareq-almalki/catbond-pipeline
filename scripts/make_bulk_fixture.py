@@ -84,7 +84,7 @@ def main() -> None:
         zf.writestr("nport_metadata.json", metadata)
         for table in ingest.RAW_TABLES:
             zf.writestr(f"{table}.tsv", "".join(out[table]).encode("utf-8"))
-    meta = ingest.zip_meta(src)
+    meta = ingest.check_zip(src)
     FIXTURE.with_suffix(".json").write_text(
         json.dumps(
             {
