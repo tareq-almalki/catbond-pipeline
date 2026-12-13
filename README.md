@@ -169,5 +169,4 @@ tests/        unit, fixture and dashboard smoke tests
   stylised dependency model, not a catastrophe model.
 - One fund. Other interval funds file N-PORT too, but this pipeline handles one filer's format.
 
-See [METHODOLOGY.md](METHODOLOGY.md) for every definition and assumption, and [PROGRESS.md](PROGRESS.md) for
-the build log, data issues found along the way and their fixes.
+See [METHODOLOGY.md](METHODOLOGY.md) for every definition and assumption.

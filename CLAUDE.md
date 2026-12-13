@@ -1,5 +1,6 @@
 # Project rules
-- Read CATBOND_PIPELINE_PLAN.md before any work. Follow its phases in order. In autonomous sessions, log phase reviews to PROGRESS.md instead of stopping.
+- This repo is (or will be) public. Plans and the build log live in the private notes repo, cloned beside this one at `../catbond-notes` (CATBOND_PIPELINE_PLAN.md, V2_PLAN.md, PROGRESS.md). Read the current plan there before any work, follow its phases in order, and log phase reviews to its PROGRESS.md.
+- Never put personal content in this repo: plans, to-do lists, learning or interview notes, or personal email addresses. Commits use the GitHub no-reply address.
 - Real data only. Never fabricate holdings, prices, spreads, ELs or URLs. If a value can't be sourced, leave it null and flag it.
 - All network access to SEC goes through src/catbond/edgar/client.py (User-Agent from env, <=5 req/s, retries, cache). Never re-download a cached accession.
 - Do not scrape Artemis or other deal sites. Deal metadata is curated in data/reference/deal_metadata.csv with a source_url per row; propose rows for human verification.

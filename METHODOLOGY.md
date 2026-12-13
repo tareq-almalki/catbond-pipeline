@@ -179,8 +179,8 @@ else a class-blank deal row (sponsor / trigger only). The numeric-token guard ex
 such as `2025-1` and `2026-1` are one character apart.
 
 **Coverage at 2026-07-31** (by fair value): 28.5% any metadata, 12.6% with EL, 11.6% with trigger type,
-0% verified. Below the plan's 60% target; see PROGRESS.md for why and the worklist
-(`data/reference/metadata_worklist.csv`) for what is left.
+0% verified. Below the 60% target; the worklist
+(`data/reference/metadata_worklist.csv`) lists what is left.
 
 **EL proxy (optimizer only, `enrich/el_proxy.py`).** For bonds without a published EL:
 `EL_proxy = spread / m`, `m` = median spread-to-EL multiple of bonds in the same period that have both a
