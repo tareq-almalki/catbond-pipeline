@@ -424,7 +424,7 @@ cannot rely on asset category, issuer type, domicile and an "Re" name alone.
 
 ### 11.2 Staging layer (`market/stage.sql`)
 
-`market-stage` types each quarter once into `stg_identifier` and `stg_holding_all` (a quarter is redone when its raw rows are reloaded or the staging SQL changes; `--full` redoes all), then rebuilds the small filing tables from every quarter; `stg_holding` is a view of current filings' holdings. 4 quarters: about 2 minutes from scratch, 5 seconds when nothing changed. A DQ check fails while any loaded quarter is unstaged.
+`market-stage` types each quarter once into `stg_identifier` and `stg_holding_all` (a quarter is redone when its raw rows are reloaded or the staging SQL changes; `--full` redoes all), then rebuilds the small filing tables from every quarter; `stg_holding` is a view of current filings' holdings. Each quarter is typed in its own Python process: in one process, staging quarter after quarter on Windows got slower every time (14 s first, 60 s fifth for the same quarter), while separate processes take 10–13 s each. 4 quarters: about 1 minute from scratch, 5 seconds when nothing changed. A DQ check fails while any loaded quarter is unstaged.
 
 - **Types.** Dates `DD-MON-YYYY` → DATE; amounts → DOUBLE; `Y`/`N` → BOOLEAN; `N/A` and blanks → NULL.
   CUSIP: 8 characters plus a check digit, letters, digits and the private-placement characters `*`, `@`,

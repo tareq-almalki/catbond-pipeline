@@ -308,8 +308,8 @@ def market_load(quarters: list[str]) -> int:
 def market_stage(full: bool = False) -> int:
     from catbond.market import ingest, stage
 
+    counts = stage.build_staging_isolated(full=full)  # one process per quarter: keeps quarters fast
     with ingest.connect() as con:
-        counts = stage.build_staging(con, full=full)
         status = stage.filing_status_counts(con)
     for t, n in counts.items():
         print(f"{t:22s} {n:12,d} rows")

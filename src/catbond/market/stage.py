@@ -9,19 +9,26 @@
   ``stg_fund``, and the view ``stg_holding`` (holdings of current filings).
 
 Staging one quarter at a time keeps each join to one quarter's rows; joining every quarter at once took
-8 minutes for 4 quarters against about 20 seconds for one.
+8 minutes for 4 quarters against about 20 seconds for one. ``build_staging_isolated`` (what the CLI uses)
+also gives each quarter its own process, which keeps the time per quarter flat.
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import logging
+import os
+import subprocess
+import sys
 import time
 from datetime import UTC, datetime
 from importlib import resources
+from pathlib import Path
 
 import duckdb
 
+from catbond import config
 from catbond.market import ingest
 
 log = logging.getLogger(__name__)
@@ -132,11 +139,46 @@ def stage_quarter(con: duckdb.DuckDBPyConnection, quarter: str, digest: str) -> 
 
 
 def build_staging(con: duckdb.DuckDBPyConnection, full: bool = False) -> dict[str, int]:
-    """Type any new or reloaded quarter, then rebuild filing versions, funds and the holdings view."""
+    """Type any new or reloaded quarter, then rebuild filing versions, funds and the holdings view.
+
+    Everything runs in this process: fine for a quarter or two (and the tests). For many quarters use
+    ``build_staging_isolated``, which gives each quarter its own process.
+    """
     digest = sql_hash()
     _prepare(con, digest, full)
     for quarter in quarters_to_stage(con):
         stage_quarter(con, quarter, digest)
+    return _finish(con)
+
+
+def build_staging_isolated(db_path: Path | str | None = None, full: bool = False) -> dict[str, int]:
+    """Same result as ``build_staging``, but each quarter is typed in a fresh Python process.
+
+    On Windows, staging quarter after quarter in one process got slower every time (2024q3 took 14 s
+    first and 60 s fifth; a quarter computed into an in-memory table slowed too, so not the disk or the
+    SQL), while the same quarters in separate processes took 11–14 s each. DuckDB lets one process write
+    the file at a time, so this process closes its connection while each child runs.
+    """
+    db_path = Path(db_path or config.MARKET_WAREHOUSE_PATH)
+    digest = sql_hash()
+    with ingest.connect(db_path) as con:
+        _prepare(con, digest, full)
+        todo = quarters_to_stage(con)
+    env = dict(os.environ)
+    src = str(Path(__file__).resolve().parents[2])  # so the child imports this same catbond package
+    env["PYTHONPATH"] = os.pathsep.join(p for p in (src, env.get("PYTHONPATH")) if p)
+    for quarter in todo:
+        cmd = [sys.executable, "-m", "catbond.market.stage", "--db", str(db_path), "--quarter", quarter]
+        result = subprocess.run(cmd, env=env, check=False)
+        if result.returncode:
+            raise RuntimeError(
+                f"Staging {quarter} failed (exit {result.returncode}); it stays marked as not staged"
+            )
+    with ingest.connect(db_path) as con:
+        return _finish(con)
+
+
+def _finish(con: duckdb.DuckDBPyConnection) -> dict[str, int]:
     # Quarters no longer in the raw layer leave the staging layer too.
     gone = [
         q
@@ -166,3 +208,19 @@ def filing_status_counts(con: duckdb.DuckDBPyConnection) -> list[tuple]:
     return con.execute(
         "SELECT quarter, status, COUNT(*) FROM stg_filing GROUP BY ALL ORDER BY 1, 2"
     ).fetchall()
+
+
+def _main(argv: list[str] | None = None) -> int:
+    """Child-process entry for ``build_staging_isolated``: type one quarter, then exit."""
+    parser = argparse.ArgumentParser(prog="catbond.market.stage")
+    parser.add_argument("--db", required=True)
+    parser.add_argument("--quarter", required=True)
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    with ingest.connect(args.db) as con:
+        stage_quarter(con, ingest.check_quarter(args.quarter), sql_hash())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(_main())
