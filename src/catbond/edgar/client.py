@@ -2,7 +2,8 @@
 
 * User-Agent from ``SEC_USER_AGENT`` (fail fast when missing).
 * Token bucket at 5 requests/second (SEC's ceiling is 10).
-* Retries with exponential backoff on 429, 5xx and connection errors.
+* Retries with exponential backoff on 429, 5xx and connection errors; a ``Retry-After`` header on
+  429/503 lengthens the wait (capped at ``RETRY_AFTER_MAX_S``).
 * Accession content is cached forever under ``data/cache/filings/<accession>/``; it never changes once
   filed, so a cached accession is never downloaded again. Company indexes (which grow) are cached with
   a maximum age.
@@ -10,10 +11,13 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import threading
 import time
 from collections.abc import Callable
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Protocol
 
@@ -24,6 +28,27 @@ from catbond import config
 log = logging.getLogger(__name__)
 
 RETRY_STATUS = {429, 500, 502, 503, 504}
+RETRY_AFTER_STATUS = {429, 503}
+RETRY_AFTER_MAX_S = 120.0
+
+
+def retry_after_seconds(headers, now: datetime | None = None) -> float | None:
+    """Seconds asked for by a ``Retry-After`` header (delta-seconds or an HTTP date), capped."""
+    value = (headers or {}).get("Retry-After")
+    if value is None:
+        return None
+    value = str(value).strip()
+    try:
+        seconds = float(value)
+    except ValueError:
+        try:
+            when = parsedate_to_datetime(value)
+        except (TypeError, ValueError):
+            return None
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=UTC)
+        seconds = (when - (now or datetime.now(UTC))).total_seconds()
+    return min(max(seconds, 0.0), RETRY_AFTER_MAX_S)
 
 
 class HttpResponse(Protocol):
@@ -100,6 +125,7 @@ class EdgarClient:
         for attempt in range(self.max_retries + 1):
             self.bucket.acquire()
             self.requests_made += 1
+            wait = None
             try:
                 resp = self.session.get(url, headers=headers, timeout=60)
             except requests.RequestException as exc:  # connection reset, timeout, DNS
@@ -112,8 +138,10 @@ class EdgarClient:
                 last_error = f"HTTP {resp.status_code}"
                 if resp.status_code not in RETRY_STATUS:
                     raise EdgarError(f"{last_error}: {url}")
+                if resp.status_code in RETRY_AFTER_STATUS:
+                    wait = retry_after_seconds(getattr(resp, "headers", None))
             if attempt < self.max_retries:
-                delay = self.backoff_base * (2**attempt)
+                delay = max(self.backoff_base * (2**attempt), wait or 0.0)
                 log.warning("EDGAR %s on %s; retry %d in %.1fs", last_error, url, attempt + 1, delay)
                 self._sleep(delay)
         raise EdgarError(f"Giving up after {self.max_retries + 1} attempts ({last_error}): {url}")
@@ -152,25 +180,36 @@ class EdgarClient:
 
         Returns ``False`` without any request when ``path`` already exists: a downloaded file is kept
         forever. Bytes go to ``<path>.part`` first. After a dropped connection the next attempt resumes
-        that file with an HTTP ``Range`` request (or starts over if the server ignores the range), and
-        the file is renamed into place only once its size matches what the server announced.
+        that file with an HTTP ``Range`` request guarded by ``If-Range`` (the ETag, else Last-Modified,
+        of the response that started it, kept in ``<path>.part.json``): if the file changed on the server
+        meanwhile, the server sends it whole and the download starts over. A partial file with no
+        validator, or a server that ignores the range, also starts over. The file is renamed into place
+        only once its size matches what the server announced.
         """
         if path.is_file():
             return False
         path.parent.mkdir(parents=True, exist_ok=True)
         part = path.with_name(path.name + ".part")
+        validator_file = path.with_name(path.name + ".part.json")
         last_error = ""
         for attempt in range(self.max_retries + 1):
-            have = part.stat().st_size if part.is_file() else 0
+            validator = _read_validator(validator_file) if part.is_file() else None
+            have = part.stat().st_size if part.is_file() and validator else 0
             headers = {"User-Agent": self.user_agent, "Accept-Encoding": "identity"}
             if have:
                 headers["Range"] = f"bytes={have}-"
+                headers["If-Range"] = validator
             self.bucket.acquire()
             self.requests_made += 1
+            wait = None
             try:
                 resp = self.session.get(url, headers=headers, timeout=60, stream=True)
                 try:
+                    if resp.status_code == 200:  # whole file from byte 0: remember what it is
+                        _write_validator(validator_file, resp.headers)
                     last_error = self._write_stream(resp, part, have, chunk_size)
+                    if last_error and resp.status_code in RETRY_AFTER_STATUS:
+                        wait = retry_after_seconds(resp.headers)
                 finally:
                     close = getattr(resp, "close", None)
                     if close:
@@ -179,9 +218,10 @@ class EdgarClient:
                 last_error = f"{type(exc).__name__}: {exc}"
             if not last_error:
                 part.replace(path)
+                validator_file.unlink(missing_ok=True)
                 return True
             if attempt < self.max_retries:
-                delay = self.backoff_base * (2**attempt)
+                delay = max(self.backoff_base * (2**attempt), wait or 0.0)
                 log.warning("Download %s on %s; retry %d in %.1fs", last_error, url, attempt + 1, delay)
                 self._sleep(delay)
         raise EdgarError(f"Giving up after {self.max_retries + 1} attempts ({last_error}): {url}")
@@ -209,6 +249,24 @@ class EdgarClient:
         if expected is not None and size != expected:
             return f"incomplete ({size:,} of {expected:,} bytes)"
         return ""
+
+
+def _read_validator(path: Path) -> str | None:
+    """The ``If-Range`` value saved for a partial download, if any."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8")).get("if_range") or None
+    except (OSError, ValueError):
+        return None
+
+
+def _write_validator(path: Path, headers) -> None:
+    """Save a strong ETag (weak ones are not allowed in ``If-Range``), else Last-Modified."""
+    etag = (headers or {}).get("ETag")
+    value = etag if etag and not etag.startswith("W/") else (headers or {}).get("Last-Modified")
+    if value:
+        path.write_text(json.dumps({"if_range": value}), encoding="utf-8")
+    else:
+        path.unlink(missing_ok=True)
 
 
 def _announced_size(headers: dict, offset: int) -> int | None:

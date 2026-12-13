@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 
 import pytest
 import requests
 
 from catbond import config
+from catbond.edgar import client as client_mod
 from catbond.edgar.client import EdgarClient, EdgarError, TokenBucket
 
 UA = "Test Runner test@example.org"
@@ -149,7 +151,9 @@ def test_download_resumes_after_a_dropped_connection(tmp_path):
     client, session = stream_client(
         tmp_path,
         [
-            FakeStream(200, [b"abcd", requests.ConnectionError("reset")], {"Content-Length": "10"}),
+            FakeStream(
+                200, [b"abcd", requests.ConnectionError("reset")], {"Content-Length": "10", "ETag": '"v1"'}
+            ),
             FakeStream(206, [b"efghij"], {"Content-Range": "bytes 4-9/10", "Content-Length": "6"}),
         ],
     )
@@ -157,22 +161,70 @@ def test_download_resumes_after_a_dropped_connection(tmp_path):
     assert client.download_file("https://www.sec.gov/f.zip", path)
     assert path.read_bytes() == b"abcdefghij"
     assert "Range" not in session.calls[0] and session.calls[1]["Range"] == "bytes=4-"
+    assert session.calls[1]["If-Range"] == '"v1"'
+    assert not path.with_name("f.zip.part.json").exists()  # validator removed once complete
 
 
-def test_download_starts_over_when_range_is_ignored(tmp_path):
+def test_download_restarts_when_the_file_changed(tmp_path):
+    # The server answers If-Range with the whole (new) file: the old partial bytes are discarded.
+    client, session = stream_client(
+        tmp_path,
+        [
+            FakeStream(
+                200, [b"old", requests.ConnectionError("reset")], {"Content-Length": "6", "ETag": '"a"'}
+            ),
+            FakeStream(200, [b"NEWNEW"], {"Content-Length": "6", "ETag": '"b"'}),
+        ],
+    )
+    path = tmp_path / "f.zip"
+    assert client.download_file("https://www.sec.gov/f.zip", path)
+    assert path.read_bytes() == b"NEWNEW"
+    assert session.calls[1]["If-Range"] == '"a"' and session.calls[1]["Range"] == "bytes=3-"
+
+
+def test_download_if_range_uses_last_modified_without_a_strong_etag(tmp_path):
+    lm = "Wed, 09 Dec 2026 10:00:00 GMT"
+    client, session = stream_client(
+        tmp_path,
+        [
+            FakeStream(
+                200,
+                [b"ab", requests.ConnectionError("reset")],
+                {"Content-Length": "4", "ETag": 'W/"weak"', "Last-Modified": lm},
+            ),
+            FakeStream(206, [b"cd"], {"Content-Range": "bytes 2-3/4"}),
+        ],
+    )
+    path = tmp_path / "f.zip"
+    assert client.download_file("https://www.sec.gov/f.zip", path)
+    assert path.read_bytes() == b"abcd" and session.calls[1]["If-Range"] == lm
+
+
+def test_download_without_a_validator_starts_over(tmp_path):
+    # A partial file whose origin cannot be checked is not resumed.
     path = tmp_path / "f.zip"
     path.with_name("f.zip.part").write_bytes(b"xyz")
     client, session = stream_client(tmp_path, [FakeStream(200, [b"abcdef"], {"Content-Length": "6"})])
     assert client.download_file("https://www.sec.gov/f.zip", path)
     assert path.read_bytes() == b"abcdef"
-    assert session.calls[0]["Range"] == "bytes=3-"
+    assert "Range" not in session.calls[0] and "If-Range" not in session.calls[0]
+
+
+def test_download_starts_over_when_range_is_ignored(tmp_path):
+    path = tmp_path / "f.zip"
+    path.with_name("f.zip.part").write_bytes(b"xyz")
+    path.with_name("f.zip.part.json").write_text('{"if_range": "\\"v1\\""}', encoding="utf-8")
+    client, session = stream_client(tmp_path, [FakeStream(200, [b"abcdef"], {"Content-Length": "6"})])
+    assert client.download_file("https://www.sec.gov/f.zip", path)
+    assert path.read_bytes() == b"abcdef"
+    assert session.calls[0]["Range"] == "bytes=3-" and session.calls[0]["If-Range"] == '"v1"'
 
 
 def test_download_retries_a_short_body(tmp_path):
     client, _session = stream_client(
         tmp_path,
         [
-            FakeStream(200, [b"abcde"], {"Content-Length": "10"}),
+            FakeStream(200, [b"abcde"], {"Content-Length": "10", "ETag": '"v1"'}),
             FakeStream(206, [b"fghij"], {"Content-Range": "bytes 5-9/10"}),
         ],
     )
@@ -186,6 +238,40 @@ def test_download_404_does_not_retry(tmp_path):
     with pytest.raises(EdgarError, match="404"):
         client.download_file("https://www.sec.gov/missing.zip", tmp_path / "m.zip")
     assert len(session.calls) == 1
+
+
+def test_fetch_honors_retry_after(tmp_path):
+    client, _session, sleeps = make_client(
+        tmp_path,
+        [
+            FakeResponse(429, headers={"Retry-After": "7"}),
+            FakeResponse(503, headers={"Retry-After": "100000"}),
+            FakeResponse(503, headers={"Retry-After": "soon"}),
+            FakeResponse(200, b"ok"),
+        ],
+    )
+    assert client.fetch("https://www.sec.gov/busy") == b"ok"
+    backoffs = [s for s in sleeps if s >= 1.0]
+    # 7 s as asked (above the 1 s backoff); a huge value is capped; an unreadable one falls back to 4 s.
+    assert backoffs == [7.0, client_mod.RETRY_AFTER_MAX_S, 4.0]
+
+
+def test_retry_after_http_date():
+    now = datetime(2026, 12, 9, 10, 0, 0, tzinfo=UTC)
+    headers = {"Retry-After": "Wed, 09 Dec 2026 10:00:30 GMT"}
+    assert client_mod.retry_after_seconds(headers, now=now) == 30.0
+    assert client_mod.retry_after_seconds({}, now=now) is None
+
+
+def test_download_honors_retry_after(tmp_path):
+    sleeps: list[float] = []
+    session = FakeStreamSession(
+        [FakeStream(503, headers={"Retry-After": "12"}), FakeStream(200, [b"ab"], {"Content-Length": "2"})]
+    )
+    client = EdgarClient(user_agent=UA, cache_dir=tmp_path, session=session, sleep=sleeps.append)
+    assert client.download_file("https://www.sec.gov/f.zip", tmp_path / "f.zip")
+    assert [s for s in sleeps if s >= 1.0] == [12.0]
+    assert len(session.calls) == 2  # each attempt still goes through the rate limiter
 
 
 def test_token_bucket_limits_rate():
