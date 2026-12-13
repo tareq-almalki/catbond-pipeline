@@ -321,3 +321,70 @@ hits both); bond i triggers when U > 1 − qᵢ, qᵢ = −ln(1 − pᵢ)/λ, so
 under the SQL that produced it (views `v_*`, analytics tables `res_*`, `dq_results`), plus the Ian test
 statistics from `output/analytics/headline.json`. Minimum or maximum quarters are found with `ORDER BY …
 LIMIT 1`, not by comparing a recomputed float for equality. Rounding in the README follows that output.
+
+## 11. Market data: SEC Form N-PORT data sets
+
+The all-funds work uses the SEC's quarterly **Form N-PORT data sets**, which flatten every fund's
+N-PORT XML into tab-separated tables. Facts below were checked on 2026-12-13, before any loader code,
+against the SEC's readme and one downloaded quarter; nothing here is assumed.
+
+**Sources.**
+- Listing: `https://www.sec.gov/data-research/sec-markets-data/form-n-port-data-sets`.
+- Readme: `https://www.sec.gov/files/nport_readme.pdf` (456,536 bytes, sha256 `de57ff40…a35120`).
+- Test quarter: `2026q3_nport.zip` (462,371,568 bytes, sha256 `2f5ee059…4b66c38`). It holds Stone Ridge's
+  2026-07-31 report (accession 0001193125-26-407010), which v1 already parsed from the XML.
+- Zips are fetched through `edgar/client.py` and kept in `data/cache/bulk/`; they are never deleted.
+
+**Files and coverage.**
+- 28 quarterly zips, 2019 Q4 → 2026 Q3, 240–724 MB each (2022 Q3 is the largest), 11.94 GB in all
+  (sizes from HTTP `Content-Length`, 2026-12-13).
+- A zip is grouped by **filing date**: 2026 Q3 holds filings made 2026-07-01 → 2026-09-30 (the readme:
+  documents filed after 5:30 pm on the quarter's last business day go into the next posting).
+- Each zip has up to 30 UTF-8 `.tsv` tables, a W3C tabular-metadata file (`nport_metadata.json`) and
+  `nport_readme.htm`. 2026 Q3 is 1.63 GB unpacked; `FUND_REPORTED_HOLDING.tsv` alone is 952 MB and
+  5,627,083 rows.
+- Loading six tables (SUBMISSION, REGISTRANT, FUND_REPORTED_INFO, FUND_REPORTED_HOLDING, IDENTIFIERS,
+  DEBT_SECURITY) as text with quoting off gave zero rejected rows, and every row count equalled the file's
+  line count, so no field contains an embedded newline in this quarter.
+
+**Only fiscal-quarter-end months are public.** All 13,938 original NPORT-P submissions in 2026 Q3 report a
+date in a fiscal-quarter-end month (report month and fiscal-year-end month differ by a multiple of 3).
+Because fiscal years differ, one zip mixes report months (2026 Q3: 7,063 in June, 4,195 in July, 2,713 in
+May, and a few late filings back to 2024). Cross-fund comparisons therefore use matching report dates only.
+
+**Field formats that the staging layer must handle.**
+- **Dates** are `DD-MON-YYYY` (`29-SEP-2026`), not ISO.
+- **`CURRENCY_VALUE` is in US dollars**, despite its name; `EXCHANGE_RATE` is local currency per USD and is
+  empty for USD rows. Check: for 238,965 of 239,258 non-USD holdings (rate ≠ 1 ± 0.05, > 0.1% of NAV),
+  value ÷ net assets equals the reported `PERCENTAGE` within 1% of itself; dividing by the rate first
+  matches none.
+- **CUSIP placeholders:** `N/A` (1,503,029 rows) and `000000000` (609,406) mean "no CUSIP" and are treated
+  as null. Real CUSIPs fill 62.5% of holdings; an ISIN (from IDENTIFIERS) fills 75.8%.
+- **IDENTIFIERS has up to three rows per holding** (ISIN, ticker, other); never more than one ISIN. It is
+  collapsed to one row per holding before any join, or holdings would be counted two or three times.
+- **DEBT_SECURITY** has no key in the readme but has exactly one row per holding in 2026 Q3. It gives
+  maturity, coupon type (Fixed / Floating / Variable / None) and annualised rate; it has **no reference
+  index or spread**, so a floating cat bond's margin cannot be read from this data.
+- **`HOLDING_ID`** is unique across the whole quarter, not just within an accession. Across quarters this
+  is not yet checked, so the raw layer keys rows by quarter as well.
+- **There is no 144A flag**, only `IS_RESTRICTED_SECURITY`.
+- **Fund identity:** `SERIES_ID` is empty on 737 of 14,066 submissions, Stone Ridge's interval fund among
+  them; `SERIES_LEI` is empty on 30. A fund is keyed by series ID, then series LEI, then CIK.
+- **Amendments:** 128 NPORT-P/A in 2026 Q3, of which only 36 have their original in the same zip. Picking
+  the latest filing per fund and report date has to look across quarters, not within one zip.
+
+**Match to v1 (Stone Ridge, 2026-07-31).** The bulk rows for accession 0001193125-26-407010 match v1's
+XML parse exactly: 318 holdings in both, total value $1,586,676,712 in both. All 273 cat bonds in
+`v_catbond_holdings` for that report are found in the bulk rows (245 by CUSIP, 21 by ISIN, and 7 whose
+v1 `bond_id` is a CUSIP that v1 stores no separate CUSIP for); every one agrees with v1 within $1 of value
+and 1 unit of balance. In the bulk data those 273 bonds are all asset category `DBT`, issuer type `CORP`,
+restricted, mostly floating-rate and fair-value Level 2 (3 are Level 3), issued from Bermuda, the Cayman
+Islands, Singapore, Ireland, the UK and the US, plus one row coded `TJ` (Tajikistan) as filed.
+
+The rest of the report lines up with v1's schedule sections. v1's "Quota shares and other
+reinsurance-related securities" (39 rows, $1,097.7M) are 35 Bermuda `EP` Level 3 rows plus 4 Bermuda
+`DBT` Level 3 rows whose names look like cat bonds: Excelsa Re Ltd. Segregated Account 6, Eden Re II
+2023-1 Class B (with a real CUSIP) and two Sussex Re segregated accounts. "Short-term investments" (5
+rows) are two government money funds (`STIV`) and three Treasury bills (`DBT`/`UST`); the one "limited
+liability partnership" is `EP` with a US address. Those 4 `DBT` rows are the reason a cat bond screener
+cannot rely on asset category, issuer type, domicile and an "Re" name alone.
