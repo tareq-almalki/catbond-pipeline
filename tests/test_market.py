@@ -1,0 +1,286 @@
+"""Offline tests for the market raw and staging layers, on real rows from the SEC 2026q3 data set.
+
+The fixture (tests/fixtures/nport_bulk_2026q3_sample.zip, built by scripts/make_bulk_fixture.py) holds ten
+real filings chosen for the cases staging must handle; its .json lists them.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import zipfile
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from catbond.market import checks, ingest, stage
+
+FIXTURE = Path(__file__).parent / "fixtures" / "nport_bulk_2026q3_sample.zip"
+QUARTER = "2026q3"
+SR_ACC = "0001193125-26-407010"
+
+
+@pytest.fixture
+def bulk_dir(tmp_path) -> Path:
+    d = tmp_path / "bulk"
+    d.mkdir()
+    shutil.copy(FIXTURE, d / f"{QUARTER}_nport.zip")
+    return d
+
+
+@pytest.fixture
+def con(tmp_path):
+    c = ingest.connect(tmp_path / "market.duckdb")
+    yield c
+    c.close()
+
+
+@pytest.fixture
+def staged(con, bulk_dir):
+    ingest.load_quarter(con, QUARTER, bulk_dir=bulk_dir)
+    stage.build_staging(con)
+    return con
+
+
+def _expected_rows() -> dict[str, int]:
+    return json.loads(FIXTURE.with_suffix(".json").read_text(encoding="utf-8"))["rows"]
+
+
+def _rewrite(src: Path, dst: Path, table: str, edit) -> None:
+    """Copy a zip, passing one table's lines through ``edit(list[str]) -> list[str]``."""
+    with zipfile.ZipFile(src) as zin, zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zout:
+        for item in zin.infolist():
+            data = zin.read(item)
+            if item.filename == f"{table}.tsv":
+                lines = data.decode("utf-8").splitlines(keepends=True)
+                data = "".join(edit(lines)).encode("utf-8")
+            zout.writestr(item, data)
+
+
+# ---- raw -----------------------------------------------------------------------------------------
+def test_quarter_names():
+    assert ingest.check_quarter("2026Q3") == "2026q3"
+    assert ingest.zip_url("2019q4").endswith("/form-n-port-data-sets/2019q4_nport.zip")
+    with pytest.raises(ValueError):
+        ingest.check_quarter("2026-09")
+
+
+def test_load_matches_file_rows(con, bulk_dir):
+    counts = ingest.load_quarter(con, QUARTER, bulk_dir=bulk_dir)
+    assert counts == _expected_rows()
+    log = con.execute(
+        "SELECT table_name, rows_loaded, file_rows, missing_columns FROM market_load_log"
+    ).fetchall()
+    assert all(loaded == file_rows for _, loaded, file_rows, _ in log)
+    assert all(missing is None for *_, missing in log)
+
+
+def test_load_twice_gives_identical_rows(con, bulk_dir):
+    first = ingest.load_quarter(con, QUARTER, bulk_dir=bulk_dir)
+    second = ingest.load_quarter(con, QUARTER, bulk_dir=bulk_dir)
+    assert first == second
+    assert (
+        con.execute("SELECT COUNT(*) FROM raw_fund_reported_holding").fetchone()[0]
+        == first["FUND_REPORTED_HOLDING"]
+    )
+
+
+def test_raw_keeps_text_as_filed(con, bulk_dir):
+    ingest.load_quarter(con, QUARTER, bulk_dir=bulk_dir)
+    row = con.execute(
+        "SELECT filing_date, report_date, quarter, source_file FROM raw_submission "
+        "WHERE accession_number = ?",
+        [SR_ACC],
+    ).fetchone()
+    assert row == ("29-SEP-2026", "31-JUL-2026", QUARTER, f"{QUARTER}_nport.zip/SUBMISSION.tsv")
+
+
+def test_sidecar_records_hash(bulk_dir):
+    meta = ingest.zip_meta(bulk_dir / f"{QUARTER}_nport.zip")
+    assert meta["bytes"] == FIXTURE.stat().st_size
+    assert len(meta["sha256"]) == 64
+    assert (bulk_dir / f"{QUARTER}_nport.zip.json").is_file()
+
+
+def test_unknown_column_fails_and_rolls_back(con, bulk_dir, tmp_path):
+    bad = tmp_path / "bad.zip"
+    _rewrite(
+        bulk_dir / f"{QUARTER}_nport.zip",
+        bad,
+        "REGISTRANT",
+        lambda lines: [
+            ln.rstrip("\n") + ("\tNEW_FIELD\n" if i == 0 else "\tx\n") for i, ln in enumerate(lines)
+        ],
+    )
+    with pytest.raises(ingest.BulkFormatError, match="NEW_FIELD"):
+        ingest.load_quarter(con, QUARTER, path=bad)
+    assert con.execute("SELECT COUNT(*) FROM raw_submission").fetchone()[0] == 0
+
+
+def test_missing_column_loads_as_null(con, bulk_dir, tmp_path):
+    def drop_file_num(lines):
+        return [
+            "\t".join(f for j, f in enumerate(ln.rstrip("\n").split("\t")) if j != 2) + "\n" for ln in lines
+        ]
+
+    thin = tmp_path / "thin.zip"
+    _rewrite(bulk_dir / f"{QUARTER}_nport.zip", thin, "SUBMISSION", drop_file_num)
+    ingest.load_quarter(con, QUARTER, path=thin)
+    missing = con.execute(
+        "SELECT missing_columns FROM market_load_log WHERE table_name = 'SUBMISSION'"
+    ).fetchone()[0]
+    assert missing == "FILE_NUM"
+    assert con.execute("SELECT COUNT(file_num), COUNT(sub_type) FROM raw_submission").fetchone() == (0, 10)
+
+
+def test_load_needs_a_cached_zip(con, tmp_path):
+    with pytest.raises(FileNotFoundError, match="market-download"):
+        ingest.load_quarter(con, "2019q4", bulk_dir=tmp_path)
+
+
+def test_download_quarter_uses_the_client_and_writes_sidecar(tmp_path):
+    class FakeClient:
+        def __init__(self):
+            self.urls = []
+
+        def download_file(self, url, path):
+            self.urls.append(url)
+            if path.is_file():
+                return False
+            path.write_bytes(FIXTURE.read_bytes())
+            return True
+
+    client = FakeClient()
+    meta = ingest.download_quarter(client, QUARTER, bulk_dir=tmp_path)  # type: ignore[arg-type]
+    again = ingest.download_quarter(client, QUARTER, bulk_dir=tmp_path)  # type: ignore[arg-type]
+    assert meta == again and meta["url"] == ingest.zip_url(QUARTER)
+    assert ingest.cached_quarters(tmp_path) == [QUARTER]
+    assert client.urls == [ingest.zip_url(QUARTER)] * 2
+
+
+# ---- staging -------------------------------------------------------------------------------------
+def _status(con) -> dict[str, tuple]:
+    rows = con.execute("SELECT accession, status, n_parts FROM stg_filing").fetchall()
+    return {a: (s, n) for a, s, n in rows}
+
+
+def test_filing_versions(staged):
+    st = _status(staged)
+    # Amendment filed a month later replaces the original.
+    assert st["0001193125-26-325736"][0] == "superseded"
+    assert st["0001193125-26-379645"] == ("current", 1)
+    # Same-day correction with different values: the later accession wins, not both.
+    assert st["0000894240-26-000032"][0] == "resubmitted"
+    assert st["0000894240-26-000041"] == ("current", 1)
+    # Identical same-day submission.
+    assert st["0000894189-26-024871"][0] == "resubmitted"
+    assert st["0000894189-26-024884"] == ("current", 1)
+    # Two-part report, part 1 submitted twice: one copy of part 1 plus part 2.
+    assert st["0001193125-26-322881"][0] == "resubmitted"
+    assert st["0001193125-26-322938"] == ("current", 2)
+    assert st["0001193125-26-322988"] == ("current", 2)
+    assert st[SR_ACC] == ("current", 1)
+
+
+def test_stone_ridge_staged(staged):
+    f = staged.execute(
+        "SELECT fund_key, series_id, cik, filing_date, report_date, net_assets_usd FROM stg_filing "
+        "WHERE accession = ?",
+        [SR_ACC],
+    ).fetchone()
+    assert f == ("CIK1581005", None, "1581005", date(2026, 9, 29), date(2026, 7, 31), 1581182444.5)
+    n, total, n_cusip, n_isin = staged.execute(
+        "SELECT COUNT(*), SUM(value_usd), COUNT(cusip), COUNT(isin) FROM stg_holding WHERE accession = ?",
+        [SR_ACC],
+    ).fetchone()
+    assert n == 318  # identifiers collapsed: one row per holding
+    assert round(total) == 1_586_676_712  # equals v1's XML parse of the same filing
+    assert (n_cusip, n_isin) == (258, 279)
+
+
+def test_holding_fields_typed(staged):
+    row = staged.execute(
+        "SELECT issuer_name, cusip, isin, balance, unit, value_usd, maturity_date, coupon_type, "
+        "annualized_rate_pct, is_restricted, fair_value_level, round(price_pct, 2) "
+        "FROM stg_holding WHERE accession = ? AND issuer_title = 'Veraison Re 2025-1 Class B'",
+        [SR_ACC],
+    ).fetchone()
+    assert row == (
+        "Veraison Re Ltd.",
+        "92335TAE9",
+        "US92335TAE91",
+        852000.0,
+        "PA",
+        860605.2,
+        date(2028, 3, 8),
+        "Floating",
+        9.97,
+        True,
+        "2",
+        101.01,
+    )
+
+
+def test_placeholder_cusip_is_null(staged):
+    raw = staged.execute(
+        "SELECT COUNT(*) FROM raw_fund_reported_holding "
+        "WHERE accession_number = ? AND issuer_cusip = '000000000'",
+        [SR_ACC],
+    ).fetchone()[0]
+    assert raw > 0
+    assert (
+        staged.execute(
+            "SELECT cusip FROM stg_holding WHERE accession = ? "
+            "AND issuer_name = 'Yorkville (Artex Segregated Account Company)'",
+            [SR_ACC],
+        ).fetchone()[0]
+        is None
+    )
+
+
+def test_only_current_holdings_are_staged(staged):
+    accs = {a for (a,) in staged.execute("SELECT DISTINCT accession FROM stg_holding").fetchall()}
+    current = {
+        a for (a,) in staged.execute("SELECT accession FROM stg_filing WHERE status = 'current'").fetchall()
+    }
+    assert accs <= current
+    assert "0000894240-26-000032" not in accs
+
+
+def test_staging_is_idempotent(staged):
+    again = stage.build_staging(staged)
+    assert again == stage.build_staging(staged)
+    assert again["stg_holding"] == staged.execute("SELECT COUNT(*) FROM stg_holding").fetchone()[0]
+
+
+def test_stone_ridge_fund_row(staged):
+    row = staged.execute(
+        "SELECT series_name, series_lei, first_report_date, n_reports FROM stg_fund "
+        "WHERE fund_key = 'CIK1581005'"
+    ).fetchone()
+    assert row == (
+        "Stone Ridge Reinsurance Risk Premium Interval Fund",
+        "549300LQ130PDFGL9N50",
+        date(2026, 7, 31),
+        1,
+    )
+
+
+# ---- data quality --------------------------------------------------------------------------------
+def test_checks_pass_on_fixture(staged, tmp_path):
+    results = checks.run_checks(staged, v1_path=tmp_path / "no_v1.duckdb")
+    assert checks.critical_failures(results) == []
+    by_name = {r.check_name: r for r in results}
+    assert "skipped" in by_name["v1_stone_ridge_tie"].detail
+    versions = by_name["filing_versions"].detail
+    assert "multi-part reports: 1" in versions
+    assert staged.execute("SELECT COUNT(*) FROM market_dq_results").fetchone()[0] == len(results)
+
+
+def test_row_count_check_catches_a_short_load(staged, tmp_path):
+    staged.execute(
+        "UPDATE market_load_log SET rows_loaded = rows_loaded - 1 WHERE table_name = 'IDENTIFIERS'"
+    )
+    failed = checks.critical_failures(checks.run_checks(staged, v1_path=tmp_path / "no_v1.duckdb"))
+    assert [r.check_name for r in failed] == ["raw_rows_match_file:IDENTIFIERS"]

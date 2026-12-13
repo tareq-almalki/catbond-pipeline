@@ -1,0 +1,32 @@
+{
+  "source": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2026q3_nport.zip",
+  "source_sha256": "2f5ee059234d2e28f16d0451d9fcb405aab3dad5d92cded74c8ea9ffc4b66c38",
+  "filings": {
+    "0001193125-26-407010": "Stone Ridge Reinsurance Risk Premium Interval Fund, 2026-07-31: the v1 answer key (318 holdings, no series ID, so keyed by CIK)",
+    "0001193125-26-325736": "Solana ETF 2026-05-31 original, superseded by the amendment below",
+    "0001193125-26-379645": "Solana ETF 2026-05-31 NPORT-P/A, filed a month later",
+    "0000894240-26-000032": "Monetta Fund 2026-06-30 original, corrected the same day (values differ)",
+    "0000894240-26-000041": "Monetta Fund 2026-06-30 same-day NPORT-P/A",
+    "0000894189-26-024871": "Founder-Led 2x Daily ETF 2026-06-30, submitted twice the same day",
+    "0000894189-26-024884": "Founder-Led 2x Daily ETF 2026-06-30, the identical second submission",
+    "0001193125-26-322881": "Stone Ridge Alternative Lending Risk Premium Fund 2026-05-31 part 1 (truncated)",
+    "0001193125-26-322938": "same part 1 submitted again (truncated)",
+    "0001193125-26-322988": "part 2 of the same report, disjoint holdings (truncated)"
+  },
+  "truncated_to_largest_holdings": {
+    "accessions": [
+      "0001193125-26-322881",
+      "0001193125-26-322938",
+      "0001193125-26-322988"
+    ],
+    "keep": 3
+  },
+  "rows": {
+    "SUBMISSION": 10,
+    "REGISTRANT": 10,
+    "FUND_REPORTED_INFO": 10,
+    "FUND_REPORTED_HOLDING": 456,
+    "IDENTIFIERS": 578,
+    "DEBT_SECURITY": 288
+  }
+}

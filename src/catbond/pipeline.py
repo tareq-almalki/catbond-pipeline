@@ -2,6 +2,10 @@
 
 Stages run in order: ingest → load (parse + reconcile + warehouse) → enrich → dq → analytics → export →
 report → sync. ``all`` runs every stage; ``sync`` is a no-op unless DATABASE_URL is set.
+
+Market (all funds, SEC N-PORT data sets; not part of ``all``): ``market-download --quarter 2026q3`` is the
+only step that uses the network. ``market`` rebuilds the market warehouse from cached zips:
+market-load → market-stage → market-dq.
 """
 
 from __future__ import annotations
@@ -253,6 +257,99 @@ def sync() -> int:
     return 0
 
 
+# ---- market (all funds, SEC N-PORT data sets) -----------------------------------------------------
+def market_download(quarters: list[str], all_quarters: bool) -> int:
+    """The only market step that uses the network: fetch quarterly zips into data/cache/bulk/."""
+    from catbond.edgar.client import EdgarClient
+    from catbond.market import ingest
+
+    client = EdgarClient()
+    if all_quarters:
+        quarters = ingest.available_quarters(client)
+    if not quarters:
+        raise SystemExit(
+            "Name the quarters to download (--quarter 2026q3, repeatable) or pass --all-quarters."
+        )
+    for q in quarters:
+        meta = ingest.download_quarter(client, q)
+        print(f"{q}: {meta['bytes']:,} bytes, sha256 {meta['sha256']}")
+    log.info("EDGAR requests this run: %d", client.requests_made)
+    return 0
+
+
+def market_load(quarters: list[str]) -> int:
+    """Raw layer from cached zips only (no network). Default: every cached quarter."""
+    from catbond.market import ingest
+
+    quarters = quarters or ingest.cached_quarters()
+    if not quarters:
+        raise SystemExit(f"No quarterly zips in {config.BULK_DIR}; run market-download first.")
+    with ingest.connect() as con:
+        for q in quarters:
+            counts = ingest.load_quarter(con, q)
+            print(q, ", ".join(f"{t} {n:,}" for t, n in counts.items()))
+    print(f"Market warehouse: {config.MARKET_WAREHOUSE_PATH}")
+    return 0
+
+
+def market_stage() -> int:
+    from catbond.market import ingest, stage
+
+    with ingest.connect() as con:
+        counts = stage.build_staging(con)
+        status = stage.filing_status_counts(con)
+    for t, n in counts.items():
+        print(f"{t:22s} {n:12,d} rows")
+    for q, s, n in status:
+        print(f"{q} {s:12s} {n:8,d} filings")
+    return 0
+
+
+def market_dq() -> int:
+    from catbond.market import checks, ingest
+
+    with ingest.connect() as con:
+        results = checks.run_checks(con)
+    summary = checks.summarize(results)
+    print(summary.to_string(index=False))
+    out = config.MARKET_OUTPUT_DIR
+    out.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame([r.__dict__ for r in results]).to_csv(out / "dq_results.csv", index=False)
+    detail = pd.DataFrame([r.__dict__ for r in results])[
+        ["check_name", "severity", "quarter", "passed", "detail"]
+    ]
+    (out / "dq_summary.md").write_text(
+        "# Market data-quality summary\n\n"
+        + md_table(summary)
+        + "\n\n## Detail\n\n"
+        + md_table(detail)
+        + "\n",
+        encoding="utf-8",
+    )
+    for r in results:
+        if r.severity in ("info", "warning") or not r.passed:
+            flag = "ok " if r.passed else "FAIL"
+            print(f"{flag} {r.severity:8s} {r.check_name} {r.quarter or ''}: {r.detail}")
+    failed = checks.critical_failures(results)
+    print(f"\n{len(results)} checks, {len(failed)} critical failures. Detail: {out / 'dq_summary.md'}")
+    return 1 if failed else 0
+
+
+def _market_stage_runner(name: str, args: argparse.Namespace):
+    quarters = list(args.quarter or [])
+    return {
+        "market-download": lambda: market_download(quarters, args.all_quarters),
+        "market-load": lambda: market_load(quarters),
+        "market-stage": market_stage,
+        "market-dq": market_dq,
+    }[name]
+
+
+MARKET_STAGES = ("market-download", "market-load", "market-stage", "market-dq")
+# Offline: rebuild the market warehouse from cached zips. market-download is always a separate step.
+MARKET_PIPELINE = ("market-load", "market-stage", "market-dq")
+
+
 # ---- CLI ------------------------------------------------------------------------------------------
 STAGES = {
     "ingest": ingest,
@@ -269,17 +366,32 @@ EXTRA = {"parse": parse}
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="catbond.pipeline", description=__doc__)
-    parser.add_argument("stage", choices=[*STAGES, *EXTRA, "all"])
+    parser.add_argument("stage", choices=[*STAGES, *EXTRA, "all", *MARKET_STAGES, "market"])
     parser.add_argument("-v", "--verbose", action="store_true")
+    parser.add_argument(
+        "--quarter",
+        action="append",
+        metavar="YYYYqN",
+        help="market stages: a quarter such as 2026q3 (repeatable)",
+    )
+    parser.add_argument(
+        "--all-quarters", action="store_true", help="market-download: every quarter on the SEC data sets page"
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
-    stages = list(STAGES) if args.stage == "all" else [args.stage]
+    if args.stage == "all":
+        stages = list(STAGES)
+    elif args.stage == "market":
+        stages = list(MARKET_PIPELINE)
+    else:
+        stages = [args.stage]
     for name in stages:
         log.info("== stage: %s", name)
-        code = {**STAGES, **EXTRA}[name]()
+        run = _market_stage_runner(name, args) if name in MARKET_STAGES else {**STAGES, **EXTRA}[name]
+        code = run()
         if code:
             return code
     return 0

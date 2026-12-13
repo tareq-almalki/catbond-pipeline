@@ -10,6 +10,13 @@
 - Pin dependencies. Keep functions small and typed. ruff + pytest must pass before a phase is called done.
 - Surface uncertainty: when a filing's format breaks the parser, show the raw snippet and the fix, don't silently skip.
 
+## Market data (all funds, `src/catbond/market/`)
+- Bulk N-PORT zips are downloaded only through src/catbond/edgar/client.py and kept in data/cache/bulk/. Never delete them. Check for a cached zip before any download.
+- The market warehouse (data/warehouse/market.duckdb) is rebuilt only from cached zips; network access is the separate `market-download` step.
+- Screener rules are versioned. Changing a rule re-scores the answer key (Stone Ridge, from the v1 warehouse), and the new precision/recall goes in METHODOLOGY.md in the same commit.
+- Don't scrape deal sites for classification. The screener uses filing fields plus public reference series (such as T-bill rates), each stored in data/reference/ with its source URL.
+- v1 code paths and outputs (Stone Ridge) must not change unless a v1 test is updated on purpose. Market stages stay out of `all` and the weekly refresh.
+
 ## Local environment
 - Virtualenv: `%USERPROFILE%\.venvs\catbond` (short path outside the repo, same convention as cat-in-a-box).
 - `SEC_USER_AGENT` comes from the environment, `.env`, or the Windows user environment. Never commit it.

@@ -24,6 +24,11 @@ COVERAGE_DIR = DATA_DIR / "coverage"
 WAREHOUSE_PATH = DATA_DIR / "warehouse" / "catbond.duckdb"
 OUTPUT_DIR = Path(os.environ.get("CATBOND_OUTPUT_DIR", ROOT / "output"))
 
+# Market (all funds): SEC quarterly N-PORT data set zips, kept forever, and their own warehouse.
+BULK_DIR = CACHE_DIR / "bulk"
+MARKET_WAREHOUSE_PATH = DATA_DIR / "warehouse" / "market.duckdb"
+MARKET_OUTPUT_DIR = OUTPUT_DIR / "market"
+
 # Source fund: Stone Ridge Trust II -> Stone Ridge Reinsurance Risk Premium Interval Fund.
 CIK = "1581005"
 FUND_NAME = "Stone Ridge Reinsurance Risk Premium Interval Fund"

@@ -145,3 +145,76 @@ class EdgarClient:
 
     def has_cached(self, accession: str, filename: str) -> bool:
         return (self.accession_dir(accession) / filename).is_file()
+
+    # ---- large files ---------------------------------------------------------------------------
+    def download_file(self, url: str, path: Path, chunk_size: int = 1 << 20) -> bool:
+        """Stream ``url`` into ``path`` (large files such as the quarterly N-PORT data set zips).
+
+        Returns ``False`` without any request when ``path`` already exists: a downloaded file is kept
+        forever. Bytes go to ``<path>.part`` first. After a dropped connection the next attempt resumes
+        that file with an HTTP ``Range`` request (or starts over if the server ignores the range), and
+        the file is renamed into place only once its size matches what the server announced.
+        """
+        if path.is_file():
+            return False
+        path.parent.mkdir(parents=True, exist_ok=True)
+        part = path.with_name(path.name + ".part")
+        last_error = ""
+        for attempt in range(self.max_retries + 1):
+            have = part.stat().st_size if part.is_file() else 0
+            headers = {"User-Agent": self.user_agent, "Accept-Encoding": "identity"}
+            if have:
+                headers["Range"] = f"bytes={have}-"
+            self.bucket.acquire()
+            self.requests_made += 1
+            try:
+                resp = self.session.get(url, headers=headers, timeout=60, stream=True)
+                try:
+                    last_error = self._write_stream(resp, part, have, chunk_size)
+                finally:
+                    close = getattr(resp, "close", None)
+                    if close:
+                        close()
+            except requests.RequestException as exc:  # includes a connection dropped mid-stream
+                last_error = f"{type(exc).__name__}: {exc}"
+            if not last_error:
+                part.replace(path)
+                return True
+            if attempt < self.max_retries:
+                delay = self.backoff_base * (2**attempt)
+                log.warning("Download %s on %s; retry %d in %.1fs", last_error, url, attempt + 1, delay)
+                self._sleep(delay)
+        raise EdgarError(f"Giving up after {self.max_retries + 1} attempts ({last_error}): {url}")
+
+    @staticmethod
+    def _write_stream(resp, part: Path, have: int, chunk_size: int) -> str:
+        """Append one response to ``part``; return "" when the file is complete, else the problem."""
+        status = resp.status_code
+        if status == 404:
+            raise EdgarError(f"404 Not Found: {getattr(resp, 'url', '')}")
+        if status == 416:  # range not satisfiable: the partial file is unusable, start over
+            part.unlink(missing_ok=True)
+            return "HTTP 416"
+        if status not in (200, 206):
+            if status not in RETRY_STATUS:
+                raise EdgarError(f"HTTP {status}")
+            return f"HTTP {status}"
+        if status == 200:
+            have = 0  # the server sent the whole file
+        expected = _announced_size(resp.headers, have)
+        with part.open("ab" if have else "wb") as fh:
+            for chunk in resp.iter_content(chunk_size):
+                fh.write(chunk)
+        size = part.stat().st_size
+        if expected is not None and size != expected:
+            return f"incomplete ({size:,} of {expected:,} bytes)"
+        return ""
+
+
+def _announced_size(headers: dict, offset: int) -> int | None:
+    """Total file size from ``Content-Range`` (``bytes a-b/total``) or ``offset + Content-Length``."""
+    content_range = headers.get("Content-Range", "")
+    if "/" in content_range and not content_range.endswith("/*"):
+        return int(content_range.rsplit("/", 1)[1])
+    length = headers.get("Content-Length")
+    return offset + int(length) if length is not None else None

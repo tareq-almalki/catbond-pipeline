@@ -1,0 +1,327 @@
+"""Raw layer for the SEC Form N-PORT data sets (every registered fund, one zip per quarter).
+
+* ``download_quarter`` is the only step that touches the network. It fetches ``<yyyyqN>_nport.zip``
+  through the EDGAR client into ``data/cache/bulk/`` and keeps it forever, with a ``.json`` sidecar
+  holding its size and SHA-256.
+* ``load_quarter`` is offline. It streams the tables in ``RAW_TABLES`` straight out of the cached zip
+  (nothing is unzipped to disk) into ``raw_<table>``: every column as text exactly as filed, empty
+  fields as NULL, plus ``quarter`` and ``source_file``. A quarter is replaced in one transaction, so
+  loading it again gives the same rows.
+
+Each load also counts the newlines in the file it read, so the data-quality step can compare the rows
+loaded with the rows in the file (``market_load_log``).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import logging
+import re
+import zipfile
+from datetime import UTC, datetime
+from pathlib import Path
+
+import duckdb
+import pyarrow as pa
+import pyarrow.csv as pacsv
+
+from catbond import config
+from catbond.edgar.client import EdgarClient
+
+log = logging.getLogger(__name__)
+
+DATA_SETS_PAGE = "https://www.sec.gov/data-research/sec-markets-data/form-n-port-data-sets"
+ZIP_URL = "https://www.sec.gov/files/dera/data/form-n-port-data-sets/{quarter}_nport.zip"
+QUARTER_RE = re.compile(r"^(20\d\d)q([1-4])$")
+PAGE_MAX_AGE_S = 24 * 3600
+
+# Tables taken into the raw layer, with the columns the SEC readme lists (checked against 2026q3).
+# The other 24 tables (derivatives, repo, securities lending, ...) stay in the cached zip and can be
+# added here later without downloading anything again.
+RAW_TABLES: dict[str, tuple[str, ...]] = {
+    "SUBMISSION": (
+        "ACCESSION_NUMBER", "FILING_DATE", "FILE_NUM", "SUB_TYPE", "REPORT_ENDING_PERIOD",
+        "REPORT_DATE", "IS_LAST_FILING",
+    ),
+    "REGISTRANT": (
+        "ACCESSION_NUMBER", "CIK", "REGISTRANT_NAME", "FILE_NUM", "LEI", "ADDRESS1", "ADDRESS2", "CITY",
+        "STATE", "COUNTRY", "ZIP", "PHONE",
+    ),
+    "FUND_REPORTED_INFO": (
+        "ACCESSION_NUMBER", "SERIES_NAME", "SERIES_ID", "SERIES_LEI", "TOTAL_ASSETS", "TOTAL_LIABILITIES",
+        "NET_ASSETS", "ASSETS_ATTRBT_TO_MISC_SECURITY", "ASSETS_INVESTED", "BORROWING_PAY_WITHIN_1YR",
+        "CTRLD_COMPANIES_PAY_WITHIN_1YR", "OTHER_AFFILIA_PAY_WITHIN_1YR", "OTHER_PAY_WITHIN_1YR",
+        "BORROWING_PAY_AFTER_1YR", "CTRLD_COMPANIES_PAY_AFTER_1YR", "OTHER_AFFILIA_PAY_AFTER_1YR",
+        "OTHER_PAY_AFTER_1YR", "DELAYED_DELIVERY", "STANDBY_COMMITMENT", "LIQUIDATION_PREFERENCE",
+        "CASH_NOT_RPTD_IN_C_OR_D", "CREDIT_SPREAD_3MON_INVEST", "CREDIT_SPREAD_1YR_INVEST",
+        "CREDIT_SPREAD_5YR_INVEST", "CREDIT_SPREAD_10YR_INVEST", "CREDIT_SPREAD_30YR_INVEST",
+        "CREDIT_SPREAD_3MON_NONINVEST", "CREDIT_SPREAD_1YR_NONINVEST", "CREDIT_SPREAD_5YR_NONINVEST",
+        "CREDIT_SPREAD_10YR_NONINVEST", "CREDIT_SPREAD_30YR_NONINVEST", "IS_NON_CASH_COLLATERAL",
+        "NET_REALIZE_GAIN_NONDERIV_MON1", "NET_UNREALIZE_AP_NONDERIV_MON1", "NET_REALIZE_GAIN_NONDERIV_MON2",
+        "NET_UNREALIZE_AP_NONDERIV_MON2", "NET_REALIZE_GAIN_NONDERIV_MON3", "NET_UNREALIZE_AP_NONDERIV_MON3",
+        "SALES_FLOW_MON1", "REINVESTMENT_FLOW_MON1", "REDEMPTION_FLOW_MON1", "SALES_FLOW_MON2",
+        "REINVESTMENT_FLOW_MON2", "REDEMPTION_FLOW_MON2", "SALES_FLOW_MON3", "REINVESTMENT_FLOW_MON3",
+        "REDEMPTION_FLOW_MON3",
+    ),
+    "FUND_REPORTED_HOLDING": (
+        "ACCESSION_NUMBER", "HOLDING_ID", "ISSUER_NAME", "ISSUER_LEI", "ISSUER_TITLE", "ISSUER_CUSIP",
+        "BALANCE", "UNIT", "OTHER_UNIT_DESC", "CURRENCY_CODE", "CURRENCY_VALUE", "EXCHANGE_RATE",
+        "PERCENTAGE", "PAYOFF_PROFILE", "ASSET_CAT", "OTHER_ASSET", "ISSUER_TYPE", "OTHER_ISSUER",
+        "INVESTMENT_COUNTRY", "IS_RESTRICTED_SECURITY", "FAIR_VALUE_LEVEL", "DERIVATIVE_CAT",
+    ),
+    "IDENTIFIERS": (
+        "HOLDING_ID", "IDENTIFIERS_ID", "IDENTIFIER_ISIN", "IDENTIFIER_TICKER", "OTHER_IDENTIFIER",
+        "OTHER_IDENTIFIER_DESC",
+    ),
+    "DEBT_SECURITY": (
+        "HOLDING_ID", "MATURITY_DATE", "COUPON_TYPE", "ANNUALIZED_RATE", "IS_DEFAULT",
+        "ARE_ANY_INTEREST_PAYMENT", "IS_ANY_PORTION_INTEREST_PAID", "IS_CONVTIBLE_MANDATORY",
+        "IS_CONVTIBLE_CONTINGENT",
+    ),
+}  # fmt: skip
+
+LOG_DDL = """
+CREATE TABLE IF NOT EXISTS market_load_log (
+    quarter VARCHAR NOT NULL,
+    table_name VARCHAR NOT NULL,
+    source_file VARCHAR NOT NULL,
+    zip_sha256 VARCHAR,
+    zip_bytes BIGINT,
+    rows_loaded BIGINT,
+    file_rows BIGINT,
+    missing_columns VARCHAR,
+    loaded_at TIMESTAMP,
+    PRIMARY KEY (quarter, table_name)
+)
+"""
+
+
+class BulkFormatError(RuntimeError):
+    """A data set file does not look like the documented format (an unknown column, say)."""
+
+
+# ---- files ---------------------------------------------------------------------------------------
+def check_quarter(quarter: str) -> str:
+    q = quarter.strip().lower()
+    if not QUARTER_RE.match(q):
+        raise ValueError(f"Quarter must look like 2026q3, got {quarter!r}")
+    return q
+
+
+def zip_url(quarter: str) -> str:
+    return ZIP_URL.format(quarter=check_quarter(quarter))
+
+
+def zip_path(quarter: str, bulk_dir: Path | None = None) -> Path:
+    return Path(bulk_dir or config.BULK_DIR) / f"{check_quarter(quarter)}_nport.zip"
+
+
+def cached_quarters(bulk_dir: Path | None = None) -> list[str]:
+    """Quarters whose zip is already in the cache, oldest first."""
+    found = []
+    for p in Path(bulk_dir or config.BULK_DIR).glob("*_nport.zip"):
+        q = p.name.removesuffix("_nport.zip")
+        if QUARTER_RE.match(q):
+            found.append(q)
+    return sorted(found)
+
+
+def available_quarters(client: EdgarClient, bulk_dir: Path | None = None) -> list[str]:
+    """Quarters listed on the SEC data sets page (the page is cached for a day)."""
+    page = Path(bulk_dir or config.BULK_DIR) / "data_sets_page.html"
+    html = client.get_cached(DATA_SETS_PAGE, page, max_age_s=PAGE_MAX_AGE_S).decode("utf-8", "replace")
+    return sorted(set(re.findall(r"(20\d\dq[1-4])_nport\.zip", html)))
+
+
+def sha256_file(path: Path, chunk: int = 1 << 22) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        while block := fh.read(chunk):
+            h.update(block)
+    return h.hexdigest()
+
+
+def zip_meta(path: Path, url: str | None = None) -> dict:
+    """Size and SHA-256 of a cached zip, from its ``.json`` sidecar (written on first use)."""
+    sidecar = path.with_name(path.name + ".json")
+    if sidecar.is_file():
+        meta = json.loads(sidecar.read_text(encoding="utf-8"))
+        if meta.get("bytes") == path.stat().st_size:
+            return meta
+        log.warning("%s: size changed since its sidecar was written; recomputing the hash", path.name)
+    meta = {
+        "file": path.name,
+        "url": url,
+        "bytes": path.stat().st_size,
+        "sha256": sha256_file(path),
+        "hashed_at": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
+    sidecar.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    return meta
+
+
+def download_quarter(client: EdgarClient, quarter: str, bulk_dir: Path | None = None) -> dict:
+    """Fetch one quarter's zip into the cache unless it is already there. Returns its sidecar."""
+    path = zip_path(quarter, bulk_dir)
+    url = zip_url(quarter)
+    fetched = client.download_file(url, path)
+    meta = zip_meta(path, url)
+    log.info(
+        "%s %s (%s bytes, sha256 %s)",
+        "Downloaded" if fetched else "Cached",
+        path.name,
+        f"{meta['bytes']:,}",
+        meta["sha256"][:12],
+    )
+    return meta
+
+
+# ---- raw load ------------------------------------------------------------------------------------
+class _CountingReader(io.RawIOBase):
+    """Pass bytes through while counting newlines, so rows can be checked against the file."""
+
+    def __init__(self, raw) -> None:
+        self._raw = raw
+        self.newlines = 0
+        self.bytes = 0
+        self.last = b""
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer) -> int:
+        data = self._raw.read(len(buffer))
+        n = len(data)
+        buffer[:n] = data
+        if n:
+            self.newlines += data.count(b"\n")
+            self.bytes += n
+            self.last = data[-1:]
+        return n
+
+    def data_rows(self) -> int:
+        """Lines after the header (a last line without a trailing newline still counts)."""
+        lines = self.newlines + (1 if self.bytes and self.last != b"\n" else 0)
+        return max(lines - 1, 0)
+
+
+def raw_table(table: str) -> str:
+    return f"raw_{table.lower()}"
+
+
+def ensure_raw_schema(con: duckdb.DuckDBPyConnection) -> None:
+    for table, cols in RAW_TABLES.items():
+        col_sql = ", ".join(f"{c.lower()} VARCHAR" for c in cols)
+        con.execute(
+            f"CREATE TABLE IF NOT EXISTS {raw_table(table)} "
+            f"(quarter VARCHAR NOT NULL, source_file VARCHAR NOT NULL, {col_sql})"
+        )
+    con.execute(LOG_DDL)
+
+
+def _open_tsv(stream, columns_hint: tuple[str, ...]) -> pa.RecordBatchReader:
+    # Tab-separated, UTF-8, no quoting: a quote character is data. Every column is read as text.
+    return pacsv.open_csv(
+        stream,
+        read_options=pacsv.ReadOptions(block_size=16 << 20, use_threads=True),
+        parse_options=pacsv.ParseOptions(
+            delimiter="\t", quote_char=False, double_quote=False, escape_char=False
+        ),
+        convert_options=pacsv.ConvertOptions(
+            column_types=dict.fromkeys(columns_hint, pa.string()),
+            strings_can_be_null=True,
+            null_values=[""],
+        ),
+    )
+
+
+def _load_table(
+    con: duckdb.DuckDBPyConnection, zf: zipfile.ZipFile, quarter: str, zip_name: str, table: str
+) -> tuple[int, int, list[str]]:
+    expected = RAW_TABLES[table]
+    member = f"{table}.tsv"
+    if member not in zf.namelist():
+        raise BulkFormatError(f"{zip_name}: {member} is missing")
+    with zf.open(member) as raw:
+        counter = _CountingReader(raw)
+        reader = _open_tsv(io.BufferedReader(counter, buffer_size=1 << 20), expected)
+        names = reader.schema.names
+        unknown = [c for c in names if c not in expected]
+        if unknown:
+            raise BulkFormatError(
+                f"{zip_name}/{member}: columns not in the documented layout: {unknown}. "
+                f"Header: {names}. Add them to RAW_TABLES (and the raw table) once checked."
+            )
+        missing = [c for c in expected if c not in names]
+        cols = ", ".join(c.lower() for c in names)
+        con.register("_nport_src", reader)
+        try:
+            con.execute(
+                f"INSERT INTO {raw_table(table)} (quarter, source_file, {cols}) "
+                f"SELECT ?, ?, {', '.join(names)} FROM _nport_src",
+                [quarter, f"{zip_name}/{member}"],
+            )
+        finally:
+            con.unregister("_nport_src")
+    loaded = con.execute(f"SELECT COUNT(*) FROM {raw_table(table)} WHERE quarter = ?", [quarter]).fetchone()[
+        0
+    ]
+    return loaded, counter.data_rows(), missing
+
+
+def load_quarter(
+    con: duckdb.DuckDBPyConnection, quarter: str, bulk_dir: Path | None = None, path: Path | None = None
+) -> dict[str, int]:
+    """Replace one quarter's rows in every raw table from its cached zip. Never downloads."""
+    quarter = check_quarter(quarter)
+    path = Path(path or zip_path(quarter, bulk_dir))
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"{path} is not cached. Download it first: python -m catbond.pipeline market-download "
+            f"--quarter {quarter}"
+        )
+    meta = zip_meta(path, zip_url(quarter))
+    ensure_raw_schema(con)
+    counts: dict[str, int] = {}
+    with zipfile.ZipFile(path) as zf:
+        con.begin()
+        try:
+            for table in RAW_TABLES:
+                con.execute(f"DELETE FROM {raw_table(table)} WHERE quarter = ?", [quarter])
+                loaded, file_rows, missing = _load_table(con, zf, quarter, path.name, table)
+                if missing:
+                    log.warning(
+                        "%s %s: columns absent from the file (loaded as NULL): %s", quarter, table, missing
+                    )
+                con.execute(
+                    "INSERT OR REPLACE INTO market_load_log VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [
+                        quarter,
+                        table,
+                        f"{path.name}/{table}.tsv",
+                        meta["sha256"],
+                        meta["bytes"],
+                        loaded,
+                        file_rows,
+                        ",".join(missing) or None,
+                        datetime.now(UTC).replace(tzinfo=None),
+                    ],
+                )
+                counts[table] = loaded
+                log.info("%s %-22s %12s rows (file %s)", quarter, table, f"{loaded:,}", f"{file_rows:,}")
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+    return counts
+
+
+def connect(path: Path | str | None = None, read_only: bool = False) -> duckdb.DuckDBPyConnection:
+    path = Path(path or config.MARKET_WAREHOUSE_PATH)
+    if not read_only:
+        path.parent.mkdir(parents=True, exist_ok=True)
+    con = duckdb.connect(str(path), read_only=read_only)
+    con.execute("SET enable_progress_bar = false")
+    return con

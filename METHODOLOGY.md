@@ -369,9 +369,22 @@ May, and a few late filings back to 2024). Cross-fund comparisons therefore use 
   is not yet checked, so the raw layer keys rows by quarter as well.
 - **There is no 144A flag**, only `IS_RESTRICTED_SECURITY`.
 - **Fund identity:** `SERIES_ID` is empty on 737 of 14,066 submissions, Stone Ridge's interval fund among
-  them; `SERIES_LEI` is empty on 30. A fund is keyed by series ID, then series LEI, then CIK.
-- **Amendments:** 128 NPORT-P/A in 2026 Q3, of which only 36 have their original in the same zip. Picking
-  the latest filing per fund and report date has to look across quarters, not within one zip.
+  them. Those 737 come from 708 CIKs, and no CIK among them has more than one series name or LEI, so a
+  fund is keyed by **series ID, else CIK** (`CIK1581005` for Stone Ridge). The series LEI is not a usable
+  key: 11 submissions carry the placeholder `00000000000000000000` (which would merge, for example, SEI
+  Structured Credit Fund and StepStone Private Credit), and some LEIs are shared by different funds
+  (Variant Alternative Lending Fund and Variant Alternative Income Fund report the same one).
+- **Amendments:** 128 NPORT-P/A in 2026 Q3, of which only 36 have their original in the same zip, so
+  versions are resolved across all quarters loaded, not within one zip. In all 36 pairs the amendment
+  restates the whole report (97–100% of the original's holding count), so the latest filing replaces
+  the earlier one.
+- **Several filings on one day.** Six funds made two or more filings for the same report date on the
+  same day. Two cases occur: (1) the same report submitted again, identical or with corrected values
+  (Monetta Fund 2026-06-30: an NPORT-P and an NPORT-P/A the same day, 48 of 58 holdings the same,
+  values changed); (2) one report split into parts because it has too many holdings for one filing
+  (Stone Ridge Alternative Lending Risk Premium Fund 2026-05-31: 169,937 + 169,111 loans in two
+  filings that share no holding, both reporting the same net assets). Comparing holdings by identity
+  separates them cleanly: every same-day pair in 2026 Q3 shares either 0% or 83–100% of its holdings.
 
 **Match to v1 (Stone Ridge, 2026-07-31).** The bulk rows for accession 0001193125-26-407010 match v1's
 XML parse exactly: 318 holdings in both, total value $1,586,676,712 in both. All 273 cat bonds in
@@ -388,3 +401,62 @@ reinsurance-related securities" (39 rows, $1,097.7M) are 35 Bermuda `EP` Level 3
 rows) are two government money funds (`STIV`) and three Treasury bills (`DBT`/`UST`); the one "limited
 liability partnership" is `EP` with a US address. Those 4 `DBT` rows are the reason a cat bond screener
 cannot rely on asset category, issuer type, domicile and an "Re" name alone.
+
+### 11.1 Raw layer (`market/ingest.py`, `data/warehouse/market.duckdb`)
+
+- `python -m catbond.pipeline market-download --quarter 2026q3` is the only market step that uses the
+  network. It streams the zip through `edgar/client.py` (same User-Agent and rate limit; a dropped
+  connection resumes with an HTTP Range request; the file is moved into place only when its size
+  matches the server's) and writes a `.json` sidecar with its size and SHA-256.
+- `market-load` reads only cached zips. Six tables (SUBMISSION, REGISTRANT, FUND_REPORTED_INFO,
+  FUND_REPORTED_HOLDING, IDENTIFIERS, DEBT_SECURITY) are streamed out of the zip without unzipping to
+  disk into `raw_<table>`: every column as text exactly as filed, empty fields as NULL, plus `quarter`
+  and `source_file`. A column not in the documented layout stops the load; a documented column missing
+  from a file is loaded as NULL and logged. Each quarter is replaced in one transaction, so a reload
+  gives the same rows. The other 24 tables stay in the cached zips.
+- `market_load_log` records, per quarter and table, the rows loaded, the data rows counted in the file
+  as it streamed past (newlines), missing columns and the zip's SHA-256.
+- 2026 Q3 loads in about 30 seconds; loading it twice gave identical counts in every table.
+
+### 11.2 Staging layer (`market/stage.sql`)
+
+Rebuilt in full from every raw quarter on each run (`market-stage`).
+
+- **Types.** Dates `DD-MON-YYYY` → DATE; amounts → DOUBLE; `Y`/`N` → BOOLEAN; `N/A` and blanks → NULL.
+  CUSIP: 8 characters plus a check digit, letters, digits and the private-placement characters `*`, `@`,
+  `#` (`74751*AK2` occurs); `000000000` → NULL. ISIN: two letters, nine characters, a digit. LEI: 20
+  characters, all-zero → NULL. Check digits are not validated.
+- **`stg_filing`**: one row per NPORT-P and NPORT-P/A (late-filing notices, NT NPORT-P, have no report and
+  are left out), with `fund_key` and a `status`:
+  1. Only filings made on the **latest filing date** for a (fund, report date) count; earlier ones are
+     `superseded`.
+  2. Among filings on that date, one whose distinct holdings (issuer name, title, CUSIP; not values)
+     reappear at ≥ 50% in a later-numbered filing on the same date is `resubmitted` and dropped.
+  3. The rest are `current`; `n_parts` > 1 marks a report filed in several parts, whose holdings are
+     all kept.
+  `stg_same_day_overlap` keeps the pairwise overlaps for review. In 2026 Q3: 14,025 current, 34
+  superseded, 7 resubmitted filings; 2 multi-part reports.
+- **`stg_identifier`**: IDENTIFIERS collapsed to one row per (quarter, holding): the ISIN (the lowest if
+  a holding ever had two; none did in 2026 Q3), ticker and other identifier.
+- **`stg_holding`**: holdings of current filings only, typed, with the ISIN and the DEBT_SECURITY fields
+  (maturity, coupon type, annualised rate, default and PIK flags) joined by (quarter, holding ID).
+  `price_pct` = value in USD × exchange rate ÷ balance × 100, only for principal amounts (unit `PA`) in
+  USD or with a positive exchange rate. 2026 Q3: 5,270,145 holdings.
+- **`stg_fund`**: one row per fund key with its latest names, first and last report dates and report
+  count (13,908 in 2026 Q3).
+
+### 11.3 Market data-quality checks (`market/checks.py`, `market-dq`)
+
+Results go to `market_dq_results` and `output/market/dq_summary.md`; a critical failure exits nonzero.
+Critical: rows loaded equal the file's data rows; dates, holding IDs, holding values and net assets
+parse wherever text is present; no duplicate (quarter, holding ID) in staging; every raw holding has a
+submission; every filing has a fund key and report date; Stone Ridge's staged holdings equal the v1
+warehouse for every shared accession (count, total value within $1, every v1 cat bond found within $1).
+Warnings: missing columns; other fields that fail to parse; an accession in two quarters; same-day
+filings that overlap partially (between 0% and 90%); a holding with two ISINs or two debt rows; fewer
+than 95% of current reports with holdings between 0.5× and 2× net assets (2026 Q3: 96.5%, median
+1.000×). Info: amendments, dropped filings and holding rows, multi-part reports, filings without
+holdings.
+
+2026 Q3 result: 25 checks, 0 critical failures. The one warning is Monetta Fund's same-day correction
+(83% overlap), which staging treats as a resubmission, as intended.

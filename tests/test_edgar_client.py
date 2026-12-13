@@ -98,6 +98,96 @@ def test_max_age_refreshes_index_files(tmp_path):
     assert len(session.calls) == 2
 
 
+# ---- large-file downloads ----------------------------------------------------------------------
+class FakeStream:
+    """A streamed response: yields ``chunks``; an Exception in the list is raised mid-stream."""
+
+    def __init__(self, status_code, chunks=(), headers=None):
+        self.status_code = status_code
+        self.chunks = list(chunks)
+        self.headers = headers or {}
+        self.closed = False
+
+    def iter_content(self, chunk_size):
+        for c in self.chunks:
+            if isinstance(c, Exception):
+                raise c
+            yield c
+
+    def close(self):
+        self.closed = True
+
+
+class FakeStreamSession:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.calls: list[dict] = []
+
+    def get(self, url, headers, timeout, stream=False):
+        self.calls.append(dict(headers))
+        return self.responses.pop(0)
+
+
+def stream_client(tmp_path, responses):
+    session = FakeStreamSession(responses)
+    client = EdgarClient(user_agent=UA, cache_dir=tmp_path, session=session, sleep=lambda s: None)
+    return client, session
+
+
+def test_download_streams_to_file_once(tmp_path):
+    client, session = stream_client(tmp_path, [FakeStream(200, [b"abc", b"def"], {"Content-Length": "6"})])
+    path = tmp_path / "bulk" / "2026q3_nport.zip"
+    assert client.download_file("https://www.sec.gov/z.zip", path) is True
+    assert path.read_bytes() == b"abcdef"
+    assert not path.with_name(path.name + ".part").exists()
+    assert client.download_file("https://www.sec.gov/z.zip", path) is False  # cached: no request
+    assert len(session.calls) == 1
+    assert session.calls[0]["User-Agent"] == UA and session.calls[0]["Accept-Encoding"] == "identity"
+
+
+def test_download_resumes_after_a_dropped_connection(tmp_path):
+    client, session = stream_client(
+        tmp_path,
+        [
+            FakeStream(200, [b"abcd", requests.ConnectionError("reset")], {"Content-Length": "10"}),
+            FakeStream(206, [b"efghij"], {"Content-Range": "bytes 4-9/10", "Content-Length": "6"}),
+        ],
+    )
+    path = tmp_path / "f.zip"
+    assert client.download_file("https://www.sec.gov/f.zip", path)
+    assert path.read_bytes() == b"abcdefghij"
+    assert "Range" not in session.calls[0] and session.calls[1]["Range"] == "bytes=4-"
+
+
+def test_download_starts_over_when_range_is_ignored(tmp_path):
+    path = tmp_path / "f.zip"
+    path.with_name("f.zip.part").write_bytes(b"xyz")
+    client, session = stream_client(tmp_path, [FakeStream(200, [b"abcdef"], {"Content-Length": "6"})])
+    assert client.download_file("https://www.sec.gov/f.zip", path)
+    assert path.read_bytes() == b"abcdef"
+    assert session.calls[0]["Range"] == "bytes=3-"
+
+
+def test_download_retries_a_short_body(tmp_path):
+    client, _session = stream_client(
+        tmp_path,
+        [
+            FakeStream(200, [b"abcde"], {"Content-Length": "10"}),
+            FakeStream(206, [b"fghij"], {"Content-Range": "bytes 5-9/10"}),
+        ],
+    )
+    path = tmp_path / "f.zip"
+    assert client.download_file("https://www.sec.gov/f.zip", path)
+    assert path.read_bytes() == b"abcdefghij"
+
+
+def test_download_404_does_not_retry(tmp_path):
+    client, session = stream_client(tmp_path, [FakeStream(404)])
+    with pytest.raises(EdgarError, match="404"):
+        client.download_file("https://www.sec.gov/missing.zip", tmp_path / "m.zip")
+    assert len(session.calls) == 1
+
+
 def test_token_bucket_limits_rate():
     now = [0.0]
     slept: list[float] = []
