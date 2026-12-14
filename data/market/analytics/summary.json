@@ -1,0 +1,125 @@
+{
+  "par_price_max": 150.0,
+  "latest_complete_period": "2026Q2",
+  "dispersion_all": {
+    "n_bond_months": 7915,
+    "n_bonds": 806,
+    "median_range_pts": 0.0,
+    "mean_range_pts": 0.235988,
+    "p90_range_pts": 0.50786,
+    "p95_range_pts": 0.966771,
+    "max_range_pts": 54.01,
+    "share_wide": 0.047378,
+    "n_cross_manager": 4610,
+    "median_manager_range_pts": 0.115,
+    "mean_manager_range_pts": 0.405171,
+    "p95_manager_range_pts": 1.452143,
+    "share_manager_wide": 0.081345
+  },
+  "dispersion_ian": {
+    "pre_window": [
+      "2022-06-01",
+      "2022-08-01"
+    ],
+    "post_window": [
+      "2022-09-01",
+      "2022-11-01"
+    ],
+    "all": {
+      "n_bonds": 72,
+      "mean_range_pre": 0.564583,
+      "mean_range_post": 2.082014,
+      "median_range_pre": 0.2425,
+      "median_range_post": 0.735,
+      "n_wider": 47,
+      "n_narrower": 17,
+      "wilcoxon_p": 2e-06
+    },
+    "control": {
+      "n_bonds": 13,
+      "mean_range_pre": 1.185769,
+      "mean_range_post": 1.281538,
+      "median_range_pre": 0.24,
+      "median_range_post": 0.44,
+      "n_wider": 6,
+      "n_narrower": 5,
+      "wilcoxon_p": 0.577148
+    },
+    "treated": {
+      "n_bonds": 26,
+      "mean_range_pre": 0.396538,
+      "mean_range_post": 2.237884,
+      "median_range_pre": 0.2375,
+      "median_range_post": 0.7975,
+      "n_wider": 18,
+      "n_narrower": 5,
+      "wilcoxon_p": 0.000408
+    },
+    "unclassified": {
+      "n_bonds": 30,
+      "mean_range_pre": 0.345333,
+      "mean_range_post": 1.835333,
+      "median_range_pre": 0.2925,
+      "median_range_post": 0.78,
+      "n_wider": 20,
+      "n_narrower": 7,
+      "wilcoxon_p": 0.001339
+    },
+    "us_other": {
+      "n_bonds": 3,
+      "mean_range_pre": 1.521667,
+      "mean_range_post": 6.666667,
+      "median_range_pre": 1.965,
+      "median_range_post": 7.5,
+      "n_wider": 3,
+      "n_narrower": 0
+    },
+    "all_bond_months": {
+      "pre": {
+        "n_bond_months": 166,
+        "n_bonds": 126,
+        "median_range_pts": 0.0,
+        "mean_range_pts": 0.259977,
+        "p90_range_pts": 0.635,
+        "p95_range_pts": 1.09,
+        "max_range_pts": 10.03,
+        "share_wide": 0.054217,
+        "n_cross_manager": 86,
+        "median_manager_range_pts": 0.2375,
+        "mean_manager_range_pts": 0.501816,
+        "p95_manager_range_pts": 1.845,
+        "share_manager_wide": 0.104651
+      },
+      "post": {
+        "n_bond_months": 172,
+        "n_bonds": 131,
+        "median_range_pts": 0.0,
+        "mean_range_pts": 0.915494,
+        "p90_range_pts": 2.475,
+        "p95_range_pts": 5.4905,
+        "max_range_pts": 19.99999,
+        "share_wide": 0.19186,
+        "n_cross_manager": 85,
+        "median_manager_range_pts": 0.575,
+        "mean_manager_range_pts": 1.852529,
+        "p95_manager_range_pts": 7.948,
+        "share_manager_wide": 0.388235
+      }
+    }
+  },
+  "ian_market": {
+    "n_treated_bonds": 52,
+    "n_control_bonds": 41,
+    "treated_mean": -8.229304,
+    "control_mean": -1.990543,
+    "treated_minus_control_mean": -6.238761,
+    "treated_minus_control_median": 0.161458,
+    "welch_p": 0.007049,
+    "mann_whitney_p_one_sided": 0.209364,
+    "landfall": "2022-09-28",
+    "n_funds": 42,
+    "n_pairs": 659,
+    "d_value_usd": -218755489.951295
+  },
+  "markdown_alert_pts": 10.0
+}

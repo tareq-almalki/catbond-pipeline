@@ -867,3 +867,80 @@ v1's snapshot; for it the command also writes `compare_v1.csv`.
 Reinsurance Risk Premium Fund (S000039565; 28 reports; Ian −7.45% of net assets over 201 bonds), Victory
 Pioneer CAT Bond Fund (S000089751; 6 reports from 2025-04-30) and PIMCO Income Fund (S000016548; 11
 reports from 2023-12-31, cat bonds 0.5% of net assets); the last two have no Ian window.
+
+### 11.7 Market analytics (`market/analytics.py`, `analytics.sql`, `market-analytics`)
+
+`python -m catbond.pipeline market-analytics` reads the committed marts in `data/market/` (no warehouse) and
+writes its tables to `data/market/analytics/*.parquet` (committed, 0.5 MB; the directory site reads them)
+and CSVs, `summary.json` and the alerts digest to `output/market/analytics/`. It runs last in `market`,
+never in `all` or the weekly refresh. Prices are per 100 of par; a price above 150 is not one (§11.6) and is
+left out; a price of 0 (a total loss) is kept. Results below: screener v3 marts, 2026-12-14.
+
+**Manager.** Funds of one adviser usually mark a bond identically, so dispersion is also measured between
+managers. The manager key is a heuristic: the first word of the fund's name, or of its registrant's name when
+the fund's starts with a generic word (Capital, Multi-Asset, Multi-Strategy, Global, The), then aliases for
+one adviser under several names: Victory Pioneer and Amundi → Pioneer (Victory Capital bought Amundi US,
+Pioneer's adviser, in 2025), CREF, TIAA-CREF and NuShares → Nuveen, NVIT → Nationwide, NB → Neuberger, MML →
+MassMutual, AIM → Invesco. 120 funds map to 22 keys (PIMCO 50, Pioneer 26, Nuveen 12, Stone Ridge 3).
+`fund_manager.parquet` lists them.
+
+**Mark dispersion** (`dispersion_bond_month`). A bond marked by two or more funds in the same **report
+month**. N-PORT report dates are month-ends, some calendar and some the last business day (Pioneer
+2022-07-29, Stone Ridge 2022-07-31: the same valuation), so the month is the key; Phase 10's DQ check
+(§11.5) used the exact date and saw fewer pairs. Per bond × month: funds, managers, min, max, median and
+standard deviation of price, the range (max − min), and the **range between managers' average marks**
+(NULL with one manager); whether the funds use different fair-value levels. Over 28 quarters: 7,915 bond ×
+months; median range 0, 95th percentile 0.97 points; 4,610 with two or more managers, median 0.12, 95th
+percentile 1.45, 8.1% more than a point apart. The widest: Matterhorn Re SR2020-2 Class A in July 2024
+(Stone Ridge 29, Pioneer 83), FloodSmart Re 2023-1 Class B in July 2025 (50 against 71), Residential Re
+2016-I Class 10 in October 2022 (20 against 40). Tables by period and by period × Ian group.
+
+**Did disagreement widen after Ian?** Yes, for a quarter, and across the market. Mean range between
+managers by period: 0.25 points (2022Q2), 0.77 (2022Q3, which holds September 30 reports two days after
+landfall), 1.84 (2022Q4), 1.12 (2023Q1), 0.69 (2023Q2); share more than a point apart 3% → 14% → 39% →
+23% → 15%. Paired test: bonds marked by two or more managers in a report month of June–August 2022 and of
+September–November 2022, the last range before against the first after (Wilcoxon signed-rank, two-sided,
+on non-zero changes): all 72 bonds, median 0.24 → 0.74 points, 47 wider, 17 narrower, p = 0.000002; US wind
+and multiperil ("treated", 26) 0.24 → 0.80, 18 wider, 5 narrower, p = 0.0004; earthquake and non-US
+("control", 13) 0.24 → 0.44, 6 wider, 5 narrower, p = 0.58; unclassified (30) 0.29 → 0.78, p = 0.001.
+So the widening is clearest in the bonds Ian could hit, but control bonds' ranges also rose in 2022Q4 (median
+0.54), so it is not only an Ian-exposure effect; samples are small and the groups use v1's labels only.
+
+**Market-wide Ian study** (`ian_market_*`). v1's constant-holdings design (§8) in every fund with reports
+either side of landfall, on each fund's own dates (`event_study.fund_windows`, §11.6): bonds held at both,
+priced at both; dollar impact = price change × principal held before (later trades ignored); mark changes
+leave out bonds priced under 80 before (v1's rule), dollar totals keep them. Groups by v1's region and peril
+(§8), `unclassified` for bonds v1 does not know. Pooled two ways: fund × bond pairs, and **bond-level** (a
+bond's mean change across the funds that held it), which the treated-vs-control tests use, since one bond in
+five funds is not five observations. Windows differ: funds on calendar quarters compare June 30 with
+September 30, two days after landfall, so their post marks may not yet show the storm.
+Results: 42 funds, 659 pairs, $218.8 million lost on the pre-event positions. Stone Ridge's interval fund
+matches v1 exactly (74 bonds, −$18.41 million, −1.53% of net assets); its High Yield fund −7.45%, Pioneer
+ILS Interval Fund −2.17%. Bond-level mean change: treated −8.23 points (52 bonds), US flood and other −32.1
+(9), control −1.99 (41), unclassified −9.90 (103); medians −1.81, −33.2, −1.97, −2.25. Treated minus
+control: mean −6.24 points (Welch p = 0.007), median +0.16 (Mann–Whitney one-sided p = 0.21): as in v1,
+the mean is driven by a few large markdowns, not a broad shift.
+
+**Fund flows** (`fund_flows`, `market_flows`, `fund_exits`). Each fund's reports in period order with net
+assets and cat bond holdings, the change since its previous report, and a status: **entry** (cat bonds, none
+or no report before), **exit** (none, after holding), holding, none. A fund that held cat bonds and filed no
+report in the next complete period is an exit there (`stopped_reporting`). Per period: funds holding,
+entries and their holdings, exits and what they held, and the change in funds holding at both consecutive
+reports; these add up to the market's change when no fund skips a period. N-PORT gives positions, not
+trades, so a change mixes purchases, sales and price moves; "flows" here means holdings changes, not cash.
+Largest "exits" are relabellings: Pioneer CAT Bond Fund ($612 million) and four other Pioneer funds stopped
+reporting in 2025Q1–Q2 when Victory Capital took them over; Victory Pioneer CAT Bond Fund appears as an
+entry in 2025Q2 ($1.04 billion entered that period). The series IDs differ, so the marts treat them as
+different funds; not merged.
+
+**Alerts** (`alerts.parquet`, `alerts_<period>.md`). For each complete period whose previous period is
+loaded: **new bonds** (first held by any fund in the period, with funds and value), **marks down 10 points
+or more** at the same fund between its reports in consecutive periods, and **funds entering and leaving**.
+The digest is written for the latest complete period (2026Q2 against 2026Q1: 64 new bonds, 17 fund × bond
+markdowns: FloodSmart Re 2023-1 Class B at Pioneer's funds 40 → 5 and Stone Ridge's 42.5 → 12.5, Sanders
+Re III at 13 PIMCO funds 65 → 32.8; 7 funds entering, none leaving). Over all periods: 724 new bonds, 552
+markdowns, 123 entries, 56 exits.
+
+**Tests** (`tests/test_market_analytics.py`) run on rows of the real marts for four funds around Ian and in
+2026Q1–Q2 (`tests/fixtures/analytics_marts/`, built by `scripts/make_analytics_fixture.py`), and check
+Stone Ridge's Ian impact against v1's.

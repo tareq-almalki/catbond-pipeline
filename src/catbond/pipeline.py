@@ -12,6 +12,9 @@ scores the rules against Stone Ridge (v1 warehouse); ``--sample`` also draws a p
 ``market-marts`` builds the cat bond, bond, fund and period marts, exports them to data/market/ and
 writes the coverage and who-holds tables to output/market/.
 
+``market-analytics`` (Phase 13) reads data/market/ and writes mark dispersion, the market-wide Ian study, fund
+flows and an alerts digest to data/market/analytics/ and output/market/analytics/.
+
 ``fund <series ID | CIK | ticker> [--xml-dir DIR]`` writes one fund's v1 result tables from data/market/
 (no warehouse needed) to output/funds/<fund_key>/ and app/snapshot/funds/<fund_key>/; ticker lookup is
 SEC's mutual fund list, through the EDGAR client.
@@ -440,6 +443,36 @@ def fund(target: str | None, xml_dir: str | None) -> int:
     return 0
 
 
+def market_analytics() -> int:
+    """Mark dispersion, the market-wide Ian study, fund flows and the alerts digest, from data/market/."""
+    from catbond.market import analytics
+
+    results = analytics.run()
+    paths = analytics.write(results)
+    s = results.summary
+    d, di, ian = s["dispersion_all"], s["dispersion_ian"], s["ian_market"]
+    print(
+        f"dispersion: {d['n_bond_months']} bond x months marked by 2+ funds; median range "
+        f"{d['median_range_pts']:.2f} pts, p95 {d['p95_range_pts']:.2f}; between managers median "
+        f"{d['median_manager_range_pts']:.2f}, p95 {d['p95_manager_range_pts']:.2f} ({d['n_cross_manager']})"
+    )
+    t = di.get("treated", {})
+    if t:
+        print(
+            f"Ian, US wind bonds marked by 2+ managers either side ({t['n_bonds']}): median range "
+            f"{t['median_range_pre']:.2f} -> {t['median_range_post']:.2f} pts"
+        )
+    print(
+        f"market-wide Ian: {ian['n_funds']} funds, {ian['n_pairs']} fund x bond pairs, "
+        f"${ian['d_value_usd'] / 1e6:,.1f}m; treated {ian.get('treated_mean', float('nan')):+.2f} pts vs "
+        f"control {ian.get('control_mean', float('nan')):+.2f} (bond-level means)"
+    )
+    print(f"alerts digest: {s['latest_complete_period']}")
+    for where, path in paths.items():
+        print(f"{where}: {path}")
+    return 0
+
+
 def _market_stage_runner(name: str, args: argparse.Namespace):
     quarters = list(args.quarter or [])
     return {
@@ -450,6 +483,7 @@ def _market_stage_runner(name: str, args: argparse.Namespace):
         "market-dq": market_dq,
         "market-screen": lambda: market_screen((args.quarter or [None])[-1], args.sample),
         "market-marts": market_marts,
+        "market-analytics": market_analytics,
     }[name]
 
 
@@ -461,9 +495,17 @@ MARKET_STAGES = (
     "market-dq",
     "market-screen",
     "market-marts",
+    "market-analytics",
 )
 # Offline: rebuild the market warehouse from cached zips. market-download is always a separate step.
-MARKET_PIPELINE = ("market-load", "market-stage", "market-screen", "market-marts", "market-dq")
+MARKET_PIPELINE = (
+    "market-load",
+    "market-stage",
+    "market-screen",
+    "market-marts",
+    "market-dq",
+    "market-analytics",
+)
 
 
 # ---- CLI ------------------------------------------------------------------------------------------
