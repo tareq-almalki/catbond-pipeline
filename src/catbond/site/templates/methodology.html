@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Methodology{% endblock %}
+{% block main %}
+<div class="doc">
+<nav class="toc" aria-label="Contents">
+  <p class="toc-h">Contents</p>
+  <ul>{% for level, anchor, title in toc %}<li class="l{{ level }}"><a href="#{{ anchor }}">{{ title }}</a></li>{% endfor %}</ul>
+</nav>
+<article class="prose">
+<p class="note">This page is the project's METHODOLOGY.md, rendered when the site is built. Sections 1 to 10 cover one
+fund (Stone Ridge) from its own filings; section 11 covers the market data behind this site.</p>
+{{ body | safe }}
+</article>
+</div>
+{% endblock %}

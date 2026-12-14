@@ -831,7 +831,9 @@ at most 123 days apart, and the next two reports as the recovery path. A bond wh
 unknown goes to an `unclassified` group, never to the control group, and the treated-vs-control tests run
 only with at least two bonds in each. The seasonal comparison repeats the fund's own window months each
 year; its event labels are Stone Ridge's and are shown only for Stone Ridge's Jul 31 → Oct 31 window. A
-fund with no reports either side of landfall, or none held at both, gets no Ian tables.
+fund with no reports either side of landfall, or no bond held at both that was priced 80 or more before
+(three small funds, whose only such bonds were already written down), gets no Ian tables; the market-wide
+study (§11.7) still counts their dollar impact.
 
 **The fund's own XML files** (`--xml-dir`, `fund_xml.py`). Each `*.xml` / `*.xml.gz` is parsed with v1's
 `parse/nport_xml.py`. A filing of the fund (same series ID; same CIK for a fund with no series) for a
@@ -944,3 +946,34 @@ markdowns, 123 entries, 56 exits.
 **Tests** (`tests/test_market_analytics.py`) run on rows of the real marts for four funds around Ian and in
 2026Q1–Q2 (`tests/fixtures/analytics_marts/`, built by `scripts/make_analytics_fixture.py`), and check
 Stone Ridge's Ian impact against v1's.
+
+### 11.8 Directory site (`site/`, `python -m catbond.pipeline site`)
+
+A static site built from committed files only: the marts and Phase 13's tables in `data/market/`, Phase 11's
+fund pipeline run per fund on the same marts, `data/reference/` and this file. No server, database or
+network; links are relative, so it works from a GitHub Pages project path or a local folder. `site/` is
+not committed: `.github/workflows/pages.yml` builds and publishes it on pushes that change its inputs.
+The build checks every local link (`site/linkcheck.py`: href and src targets, #anchors, and the pages
+the JavaScript links to from its JSON) and fails on a broken one; external links (sec.gov, FRED) are
+listed, not fetched. Build on this laptop: 139 s for 1,041 pages, 22 MB (about 70 s of it the fund
+pipeline for 120 funds).
+
+**Pages.** Home (market size, funds holding, the dispersion and Ian findings, latest alerts); Bonds (all
+914 in one table with filters for region, peril, issuer or name, maturity year, funds holding and "held in
+the latest period", and sorting, all kept in URL parameters); one page per bond (identifiers, every fund
+that held it with its last value, price and fair-value level, its marks by fund over time, and the price
+spread between funds by month from `dispersion_bond_month`); Funds; one page per fund (holdings and % of
+net assets over time, peril and region mix with the classified share, largest holdings, the Ian result
+from §11.7, every report with its change and a link to the filing); Compare (two to four funds: latest
+figures, peril mix, bonds they all hold, holdings and % of net assets over time); Alerts (the §11.7 digest
+for the latest complete period and counts for every period); Methodology (this file, converted by
+`site/markdown.py`); Sources (every N-PORT data set used, the T-bill series, and every fund report with
+cat bonds linked to its filing on EDGAR, `https://www.sec.gov/Archives/edgar/data/<CIK>/<accession
+without dashes>/`).
+
+**Rules carried over.** Region and peril only from v1 (else Unclassified, and the classified share shown);
+prices above 150 are not prices per 100 of par (§11.6) and are blank; deal terms (sponsor, trigger,
+expected loss) only from `deal_metadata.csv` rows with `verified=true`, with their source URL. On
+2026-12-14 none of its 31 rows is verified, so no bond page shows deal terms. Charts are inline SVG drawn
+at build time; search loads a JSON index (`search.json`) and needs the site served over http; the browse and
+compare pages carry their data and script inline, so they also work opened from a folder.

@@ -15,6 +15,8 @@ writes the coverage and who-holds tables to output/market/.
 ``market-analytics`` (Phase 13) reads data/market/ and writes mark dispersion, the market-wide Ian study, fund
 flows and an alerts digest to data/market/analytics/ and output/market/analytics/.
 
+``site`` (Phase 12) builds the static cat bond directory into site/ from data/market/ and checks its links.
+
 ``fund <series ID | CIK | ticker> [--xml-dir DIR]`` writes one fund's v1 result tables from data/market/
 (no warehouse needed) to output/funds/<fund_key>/ and app/snapshot/funds/<fund_key>/; ticker lookup is
 SEC's mutual fund list, through the EDGAR client.
@@ -473,6 +475,21 @@ def market_analytics() -> int:
     return 0
 
 
+def site() -> int:
+    """Build the static cat bond directory into site/ from data/market/ and METHODOLOGY.md; check links."""
+    from catbond.site import build, linkcheck
+
+    counts = build.build()
+    rep = linkcheck.check(build.SITE_DIR)
+    print(
+        f"site: {counts['pages']} pages, {counts['files']} files "
+        f"({counts['bonds']} bonds, {counts['funds']} funds)"
+    )
+    print(linkcheck.summary(rep))
+    print(f"open {build.SITE_DIR / 'index.html'}")
+    return 1 if rep.broken else 0
+
+
 def _market_stage_runner(name: str, args: argparse.Namespace):
     quarters = list(args.quarter or [])
     return {
@@ -524,7 +541,7 @@ EXTRA = {"parse": parse}
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="catbond.pipeline", description=__doc__)
-    parser.add_argument("stage", choices=[*STAGES, *EXTRA, "all", *MARKET_STAGES, "market", "fund"])
+    parser.add_argument("stage", choices=[*STAGES, *EXTRA, "all", *MARKET_STAGES, "market", "fund", "site"])
     parser.add_argument("target", nargs="?", help="fund: a series ID, CIK or share-class ticker")
     parser.add_argument("-v", "--verbose", action="store_true")
     parser.add_argument(
@@ -552,6 +569,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     if args.stage == "fund":  # reads data/market/, not a warehouse; never part of all or market
         return fund(args.target, args.xml_dir)
+    if args.stage == "site":  # reads data/market/; never part of all or market
+        return site()
     if args.stage == "all":
         stages = list(STAGES)
     elif args.stage == "market":

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Compare funds{% endblock %}
+{% block main %}
+<h1>Compare funds</h1>
+<p class="lede">Pick two to four funds. The choice is kept in the address, so a comparison can be shared.</p>
+<form id="cmp" class="filters" aria-label="Funds to compare">
+{% for i in range(4) %}
+  <label>Fund {{ i + 1 }} <select name="f">
+    <option value="">—</option>
+    {% for k, n in funds %}<option value="{{ k }}">{{ n }}</option>{% endfor %}
+  </select></label>
+{% endfor %}
+</form>
+<div id="cmp-out"><p class="note">Choose at least two funds.</p></div>
+<noscript><p>This page needs JavaScript; each fund also has its own page under <a href="funds.html">Funds</a>.</p></noscript>
+{% endblock %}
+{% block scripts %}<script type="application/json" id="data">{{ data | safe }}</script>
+<script>CB.compare();</script>{% endblock %}

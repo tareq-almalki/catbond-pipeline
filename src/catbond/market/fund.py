@@ -29,7 +29,7 @@ import pandas as pd
 
 from catbond import config
 from catbond.analytics import exposure
-from catbond.analytics.event_study import UNCLASSIFIED, fund_windows, run_event_study
+from catbond.analytics.event_study import MIN_PRE_PRICE, UNCLASSIFIED, fund_windows, run_event_study
 from catbond.db import load as v1_load
 from catbond.enrich import metadata
 from catbond.market.marts import PAR_PRICE_MAX
@@ -267,11 +267,13 @@ def run_fund(
     n_constant = 0
     if windows:
         pre, post, _ = windows
+        # bonds priced at both dates and at 80 or more before (v1's rule); with none, v1's group table is
+        # empty
         n_constant = con.execute(
             "SELECT COUNT(*) FROM (SELECT bond_id FROM holdings WHERE period_date = ? "
-            "AND price_pct IS NOT NULL INTERSECT SELECT bond_id FROM holdings WHERE period_date = ? "
+            "AND price_pct >= ? INTERSECT SELECT bond_id FROM holdings WHERE period_date = ? "
             "AND price_pct IS NOT NULL)",
-            [pre, post],
+            [pre, MIN_PRE_PRICE, post],
         ).fetchone()[0]
     if windows and n_constant:
         es = run_event_study(con, *windows)
@@ -289,7 +291,7 @@ def run_fund(
             "recovery": list(map(str, windows[2])),
         }
     else:
-        meta["ian"] = None  # no reports either side of landfall, or no bond held at both
+        meta["ian"] = None  # no reports either side of landfall, or no bond held at both priced 80+ before
     con.close()
     return FundResult(fund, tables, meta)
 

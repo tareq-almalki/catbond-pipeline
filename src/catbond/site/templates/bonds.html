@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Bonds{% endblock %}
+{% block main %}
+<h1>Bonds</h1>
+<p class="lede">{{ n }} cat bonds held by US registered funds since 2019. Filters are kept in the address, so a view can be shared.
+Region and peril come from one fund's printed schedules (Stone Ridge); a bond it never held is Unclassified.</p>
+<form id="filters" class="filters" aria-label="Filter bonds">
+  <label>Region <select name="region"><option value="">All</option>{% for r in regions %}<option>{{ r }}</option>{% endfor %}</select></label>
+  <label>Peril <select name="peril"><option value="">All</option>{% for p in perils %}<option>{{ p }}</option>{% endfor %}</select></label>
+  <label>Issuer or name <input name="q" type="search" placeholder="e.g. Everglades"></label>
+  <label>Maturity year <select name="maturity"><option value="">All</option>{% for y in years %}<option>{{ y }}</option>{% endfor %}</select></label>
+  <label>Held by at least <input name="minfunds" type="number" min="1" step="1" inputmode="numeric" placeholder="1"> funds</label>
+  <label class="check"><input name="current" type="checkbox" value="1"> Held in {{ latest }}</label>
+  <button type="reset">Clear</button>
+</form>
+<p id="count" class="note" aria-live="polite"></p>
+<div class="scroll">
+<table class="tbl sortable" id="bonds">
+  <thead><tr>
+    <th><button data-sort="n">Bond</button></th>
+    <th><button data-sort="r">Region</button></th>
+    <th><button data-sort="p">Peril</button></th>
+    <th><button data-sort="m">Maturity</button></th>
+    <th class="r"><button data-sort="f">Funds, ever</button></th>
+    <th class="r"><button data-sort="fn">Funds, {{ latest }}</button></th>
+    <th class="r"><button data-sort="v">Held, {{ latest }}</button></th>
+    <th><button data-sort="a">First seen</button></th>
+  </tr></thead>
+  <tbody></tbody>
+</table>
+</div>
+<noscript><p>The table needs JavaScript. Every bond also has its own page; search engines and the <a href="sources.html">sources page</a> list them.</p></noscript>
+{% endblock %}
+{% block scripts %}<script type="application/json" id="data">{{ data | safe }}</script>
+<script>CB.browse();</script>{% endblock %}
