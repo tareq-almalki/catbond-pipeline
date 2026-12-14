@@ -191,3 +191,58 @@ def test_market_view_uses_each_funds_latest_report_in_the_zip(screened):
     assert screen.market_totals(con, QUARTER) == before_totals
     issuers = screen.top_issuers(con, QUARTER, top=1000)
     assert issuers.holdings.sum() == before_totals[0]
+
+
+# ---- R7 on a cat bond fund's collateral and non-USD notes ------------------------------------------
+PIONEER_CAT = "S000078993"  # Pioneer CAT Bond Fund (tests/fixtures/screen_rule_cases_funds.parquet)
+
+
+@pytest.fixture
+def cat_bond_fund_copy(staged, tmp_path):
+    """A constructed case on real rows: Stone Ridge's Treasury bills, government money funds and non-USD
+    notes from its 2026-07-31 report, copied as holdings of Pioneer CAT Bond Fund (a fund whose name
+    makes its holdings R7 evidence), beside the originals. The screener then runs without v1 (no R4)."""
+    staged.execute("CREATE TABLE _h AS SELECT * FROM stg_holding")
+    staged.execute("DROP VIEW stg_holding")
+    staged.execute(
+        "CREATE TABLE stg_holding AS SELECT * FROM _h UNION ALL "
+        "SELECT * REPLACE (? AS fund_key, holding_id + 1000000000 AS holding_id) FROM _h "
+        "WHERE accession = ? AND (issuer_type = 'UST' OR asset_cat = 'STIV' OR currency_code <> 'USD')",
+        [PIONEER_CAT, SR_ACC],
+    )
+    staged.execute(
+        f"INSERT INTO stg_fund SELECT * FROM '{(FIXTURES / 'screen_rule_cases_funds.parquet').as_posix()}' "
+        "WHERE fund_key = ?",
+        [PIONEER_CAT],
+    )
+    screen.build_screen(staged, v1_path=tmp_path / "no_v1.duckdb")
+    return staged
+
+
+def test_cat_bond_funds_collateral_is_r7_but_not_flagged(cat_bond_fund_copy):
+    con = cat_bond_fund_copy
+    assert con.execute("SELECT fund_key FROM ref_dedicated_fund").fetchall() == [(PIONEER_CAT,)]
+    rows = con.execute(
+        "SELECT fund_key, asset_cat, issuer_type, r7_held, r2_debt, flag FROM mart_screen "
+        "WHERE issuer_type = 'UST' OR asset_cat = 'STIV' ORDER BY ALL"
+    ).fetchall()
+    # three Treasury bills and two money funds, in both funds: R7 holds (a cat bond fund holds them), but
+    # R2 (corporate, other or non-US sovereign debt) fails, so none is flagged
+    assert len(rows) == 10 and {r[0] for r in rows} == {PIONEER_CAT, "CIK1581005"}
+    assert all(r7 and not r2 and not flag for _, _, _, r7, r2, flag in rows)
+
+
+def test_r7_does_not_test_the_margin_of_non_usd_floating_notes(cat_bond_fund_copy):
+    con = cat_bond_fund_copy
+    rows = con.execute(
+        "SELECT currency_code, coupon_type, margin_pct, r7_held, r3_rate, confidence FROM mart_screen "
+        "WHERE fund_key = ? AND currency_code <> 'USD' ORDER BY ALL",
+        [PIONEER_CAT],
+    ).fetchall()
+    assert {r[0] for r in rows} == {"CAD", "EUR", "GBP", "NZD"} and all(r[3] for r in rows)
+    floating = [r for r in rows if r[1] in ("Floating", "Variable")]
+    # no T-bill for other currencies: no margin, and the rate test passes on the coupon type alone
+    assert len(floating) == 13 and all(m is None and rate and c == "high" for _, _, m, _, rate, c in floating)
+    # a fixed coupon still fails the rate test, R7 or not (Totara Re, NZD 13.385%: medium on its name)
+    (fixed,) = [r for r in rows if r[1] == "Fixed"]
+    assert (fixed[4], fixed[5]) == (False, "medium")

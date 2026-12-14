@@ -602,7 +602,14 @@ spread equals this yield within 0.09 points on the median in all five reports (w
   funds' collateral (Treasuries, money-market funds) fails R2 and their zero-coupon notes fail R5. It
   catches cat bonds with plain names: Hypatia Ltd., Sierra Ltd., Spectrum Capital Ltd, Marlon Ltd.,
   Meadows Ltd., Atlas Capital DAC (2023 on), and World Bank cat bonds whose titles lack "CAR". Up to
-  v2 the funds' names were evidence for judging samples only.
+  v2 the funds' names were evidence for judging samples only. **Gap:** R3rate has no T-bill for other
+  currencies, so a non-USD note passes on a floating or variable coupon alone; with R7 standing in for the
+  name, any non-USD floating debt a cat bond fund holds within 96 months (a bank's EUR floating note held
+  as collateral, say) would be flagged high. Of the 1,018 R7-only rows in the marts, one is non-USD
+  (Hexagon II, EUR variable), so it has mattered little so far, but no rule prevents it. Tests
+  (`tests/test_screen.py`, Stone Ridge's real T-bill, money fund and non-USD rows copied as holdings of a
+  cat bond fund) check that such a fund's Treasury bills and money funds carry R7 but are not flagged
+  (R2), and record that its non-USD floating notes get no margin test.
 - **Confidence.** High: R1 or R7, R2, R3term, R3rate, not R5. Medium: R1vehicle, R2, R3term, not R5 (the
   rate test failed: fixed coupon, or margin under 1 point, as for bonds near maturity or priced at a
   discount); or R1vehicle, R2, R3term, R6, with no coupon and not an R5 issuer. Otherwise no flag.
