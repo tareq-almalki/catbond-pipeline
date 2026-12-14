@@ -762,8 +762,16 @@ script's `HAND_REVIEWED`; as before, they settle sample rows only.
   the same rows would find.
 - **R7-only rows are not independently checked.** Only 3 of the sample's rows were flagged through R7
   without an R1 name, against 1,018 such rows ($1.40 billion summed over reports) in the marts, among
-  them 348 World Bank (IBRD) notes and 2 Asian Development Bank notes. Their precision is
-  not yet known.
+  them 348 World Bank (IBRD) notes and 2 Asian Development Bank notes. 657 of the 1,018 (323 of the IBRD rows, 1 ADB, and all 49 of Stone
+  Ridge's interval fund's own rows) carry an identifier that Stone Ridge's printed schedule lists as
+  event-linked (R4), evidence that does not come from R7. The other 361 rows (outside the answer key fund, not
+  known to v1: 25 IBRD rows of 6 bonds, 1 ADB row, 335 other rows of 10 bonds, $468 million summed) are
+  the pool of `scripts/sample_r7_only.py`, which draws a stratified random sample from the committed
+  `mart_catbond_holding.parquet` with a fixed seed (2026121401; 15 IBRD rows, the ADB row, 30 others)
+  into `data/reference/screener_r7_sample_v3.csv`. The file names no funds and no other holders, since
+  a cat bond fund holding the security is R7's own evidence; `verdict`, `evidence` and `judged_by` are
+  empty, **pending a person's review** against a public source per issuer. The pool has only 17
+  distinct bonds, so judging every bond would settle all 361 rows.
 - **What the committed files reproduce.** Without the warehouse: the rule tests on 14 real staged rows
   (`tests/test_screen_rules.py`); recall on the three reports in the bulk fixtures, 106 of 112
   (2019-10-31), 80 of 85 (2022-10-31) and 272 of 273 (2026-07-31) (`tests/test_market_history.py`); every
