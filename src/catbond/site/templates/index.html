@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block main %}
+<h1>Who holds cat bonds, and how they mark them</h1>
+<p class="lede">Every catastrophe bond that US registered funds report to the SEC, from {{ first_period }} to {{ latest }}:
+which funds hold it, at what price, and where their marks disagree. Built from the SEC's quarterly Form N-PORT data sets.</p>
+
+<div class="kpis">
+  <div class="kpi"><div class="v">{{ last.catbond_usd | usd('bn') }}</div><div class="l">held by funds, {{ last.period }}</div></div>
+  <div class="kpi"><div class="v">{{ last.n_funds_holding }}</div><div class="l">funds holding cat bonds, {{ last.period }}</div></div>
+  <div class="kpi"><div class="v">{{ last.n_bonds }}</div><div class="l">bonds held, {{ last.period }}</div></div>
+  <div class="kpi"><div class="v">{{ n_bonds_all }} · {{ n_funds_all }}</div><div class="l">bonds and funds since {{ first_period }}</div></div>
+</div>
+
+<section>
+  <h2>Market size</h2>
+  <figure>{{ chart_size | safe }}<figcaption>Fair value of cat bonds held by US registered funds at each quarter's reports
+  ({{ n_periods }} complete periods). A period mixes report dates: each fund reports the last month of its fiscal quarter.</figcaption></figure>
+  <figure>{{ chart_funds | safe }}</figure>
+</section>
+
+<section>
+  <h2>Findings</h2>
+  <div class="cards">
+    <article class="card">
+      <h3>Funds disagree more after a storm</h3>
+      <p>When two or more managers mark the same bond in the same month, their prices are usually within
+      {{ disp.median_manager_range_pts | num('{:.2f}') }} points of each other (median). For US wind bonds marked by two or more
+      managers on both sides of Hurricane Ian, the gap went from {{ ian_t.median_range_pre | num('{:.2f}') }} to
+      {{ ian_t.median_range_post | num('{:.2f}') }} points ({{ ian_t.n_wider }} bonds wider, {{ ian_t.n_narrower }} narrower).
+      Control bonds widened too, less: it was market-wide uncertainty, sharpest where Ian hit.</p>
+    </article>
+    <article class="card">
+      <h3>Hurricane Ian across the market</h3>
+      <p>{{ ian.n_funds }} funds held cat bonds on both sides of landfall (2022-09-28). Their marks cut
+      {{ (-ian.d_value_usd) | usd }} off the positions held before the storm. US wind bonds fell
+      {{ (-ian.treated_mean) | num('{:.1f}') }} points on average, earthquake and non-US bonds {{ (-ian.control_mean) | num('{:.1f}') }};
+      medians were close ({{ ian_groups.treated.bond_median_d_price | num('{:.1f}') }} and {{ ian_groups.control.bond_median_d_price | num('{:.1f}') }}):
+      a few large markdowns, not a broad repricing.</p>
+    </article>
+    <article class="card">
+      <h3>Latest quarter, {{ latest }}</h3>
+      <p>{{ latest_alerts.get('new_bond', 0) }} new bonds, {{ latest_alerts.get('markdown', 0) }} marks down 10 points or more at a fund,
+      {{ latest_alerts.get('fund_entry', 0) }} funds started holding cat bonds and {{ latest_alerts.get('fund_exit', 0) }} stopped.
+      <a href="alerts.html">See the alerts</a>.</p>
+    </article>
+  </div>
+  <figure>{{ chart_disp | safe }}<figcaption>Mean gap between managers' marks for the same bond in the same month, by period:
+  it jumped after Hurricane Ian (landfall 2022-09-28) and fell back within a year.</figcaption></figure>
+</section>
+
+<section>
+  <h2>Start here</h2>
+  <ul class="links">
+    <li><a href="bonds.html">Browse every bond</a>, filter by region, peril, issuer, maturity and how many funds hold it.</li>
+    <li><a href="funds.html">Every fund</a> that held a cat bond, with its book over time.</li>
+    <li><a href="compare.html">Compare two to four funds</a>.</li>
+  </ul>
+</section>
+{% endblock %}

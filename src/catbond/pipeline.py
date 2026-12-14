@@ -11,6 +11,15 @@ set CATBOND_BULK_DIR to their new folder). ``market-screen`` flags cat bonds in 
 scores the rules against Stone Ridge (v1 warehouse); ``--sample`` also draws a precision sample to judge.
 ``market-marts`` builds the cat bond, bond, fund and period marts, exports them to data/market/ and
 writes the coverage and who-holds tables to output/market/.
+
+``market-analytics`` (Phase 13) reads data/market/ and writes mark dispersion, the market-wide Ian study, fund
+flows and an alerts digest to data/market/analytics/ and output/market/analytics/.
+
+``site`` (Phase 12) builds the static cat bond directory into site/ from data/market/ and checks its links.
+
+``fund <series ID | CIK | ticker> [--xml-dir DIR]`` writes one fund's v1 result tables from data/market/
+(no warehouse needed) to output/funds/<fund_key>/ and app/snapshot/funds/<fund_key>/; ticker lookup is
+SEC's mutual fund list, through the EDGAR client.
 """
 
 from __future__ import annotations
@@ -20,6 +29,7 @@ import json
 import logging
 import sys
 from datetime import date
+from pathlib import Path
 
 import pandas as pd
 
@@ -392,6 +402,94 @@ def market_marts() -> int:
     return 0
 
 
+def fund(target: str | None, xml_dir: str | None) -> int:
+    """One fund's v1 result tables from the market marts (data/market/), optionally with its own XML files."""
+    from catbond.market import fund as fund_mod
+
+    if not target:
+        print("fund: name a fund: a series ID (S000039565), a CIK (1616037) or a ticker")
+        return 2
+    try:
+        found = fund_mod.resolve(target)
+    except LookupError as e:
+        print(f"fund: {e}")
+        return 2
+    result = fund_mod.run_fund(found, xml_dir=Path(xml_dir) if xml_dir else None)
+    paths = fund_mod.write_fund(result)
+    book = result.tables["book_summary"]
+    last = book.iloc[-1]
+    print(
+        f"{found.name} ({found.fund_key}): {len(book)} reports with cat bonds, {result.meta['first_period']} "
+        f"to {result.meta['latest_period']}"
+    )
+    print(
+        f"latest: {int(last.n_bonds)} bonds, ${last.catbond_value_usd / 1e6:,.1f}m, "
+        f"{last.catbond_pct_nav:.1f}% of net assets"
+    )
+    ian = result.meta.get("ian")
+    if ian:
+        print(
+            f"Ian ({ian['pre_date']} -> {ian['post_date']}): {ian['constant_set_n']} bonds held at both, "
+            f"{ian['constant_set_d_value_pct_nav']:+.2f}% of net assets"
+        )
+    else:
+        print("Ian: no reports either side of landfall with a bond held at both")
+    for rec in result.meta["xml_reports"]:
+        print(f"XML {rec['file']}: {rec['report_date']} " + ("used" if rec["used"] else rec["reason"]))
+    if found.fund_key == fund_mod.V1_FUND_KEY and config.WAREHOUSE_PATH.is_file():
+        cmp = fund_mod.compare_with_v1(result)["book"]
+        cmp.to_csv(paths["output"] / "compare_v1.csv", index=False)
+        print(f"Compared with v1: {paths['output'] / 'compare_v1.csv'}")
+    for where, path in paths.items():
+        print(f"{where}: {path}")
+    return 0
+
+
+def market_analytics() -> int:
+    """Mark dispersion, the market-wide Ian study, fund flows and the alerts digest, from data/market/."""
+    from catbond.market import analytics
+
+    results = analytics.run()
+    paths = analytics.write(results)
+    s = results.summary
+    d, di, ian = s["dispersion_all"], s["dispersion_ian"], s["ian_market"]
+    print(
+        f"dispersion: {d['n_bond_months']} bond x months marked by 2+ funds; median range "
+        f"{d['median_range_pts']:.2f} pts, p95 {d['p95_range_pts']:.2f}; between managers median "
+        f"{d['median_manager_range_pts']:.2f}, p95 {d['p95_manager_range_pts']:.2f} ({d['n_cross_manager']})"
+    )
+    t = di.get("treated", {})
+    if t:
+        print(
+            f"Ian, US wind bonds marked by 2+ managers either side ({t['n_bonds']}): median range "
+            f"{t['median_range_pre']:.2f} -> {t['median_range_post']:.2f} pts"
+        )
+    print(
+        f"market-wide Ian: {ian['n_funds']} funds, {ian['n_pairs']} fund x bond pairs, "
+        f"${ian['d_value_usd'] / 1e6:,.1f}m; treated {ian.get('treated_mean', float('nan')):+.2f} pts vs "
+        f"control {ian.get('control_mean', float('nan')):+.2f} (bond-level means)"
+    )
+    print(f"alerts digest: {s['latest_complete_period']}")
+    for where, path in paths.items():
+        print(f"{where}: {path}")
+    return 0
+
+
+def site() -> int:
+    """Build the static cat bond directory into site/ from data/market/ and METHODOLOGY.md; check links."""
+    from catbond.site import build, linkcheck
+
+    counts = build.build()
+    rep = linkcheck.check(build.SITE_DIR)
+    print(
+        f"site: {counts['pages']} pages, {counts['files']} files "
+        f"({counts['bonds']} bonds, {counts['funds']} funds)"
+    )
+    print(linkcheck.summary(rep))
+    print(f"open {build.SITE_DIR / 'index.html'}")
+    return 1 if rep.broken else 0
+
+
 def _market_stage_runner(name: str, args: argparse.Namespace):
     quarters = list(args.quarter or [])
     return {
@@ -402,6 +500,7 @@ def _market_stage_runner(name: str, args: argparse.Namespace):
         "market-dq": market_dq,
         "market-screen": lambda: market_screen((args.quarter or [None])[-1], args.sample),
         "market-marts": market_marts,
+        "market-analytics": market_analytics,
     }[name]
 
 
@@ -413,9 +512,17 @@ MARKET_STAGES = (
     "market-dq",
     "market-screen",
     "market-marts",
+    "market-analytics",
 )
 # Offline: rebuild the market warehouse from cached zips. market-download is always a separate step.
-MARKET_PIPELINE = ("market-load", "market-stage", "market-screen", "market-marts", "market-dq")
+MARKET_PIPELINE = (
+    "market-load",
+    "market-stage",
+    "market-screen",
+    "market-marts",
+    "market-dq",
+    "market-analytics",
+)
 
 
 # ---- CLI ------------------------------------------------------------------------------------------
@@ -434,7 +541,8 @@ EXTRA = {"parse": parse}
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="catbond.pipeline", description=__doc__)
-    parser.add_argument("stage", choices=[*STAGES, *EXTRA, "all", *MARKET_STAGES, "market"])
+    parser.add_argument("stage", choices=[*STAGES, *EXTRA, "all", *MARKET_STAGES, "market", "fund", "site"])
+    parser.add_argument("target", nargs="?", help="fund: a series ID, CIK or share-class ticker")
     parser.add_argument("-v", "--verbose", action="store_true")
     parser.add_argument(
         "--quarter",
@@ -453,11 +561,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--sample", action="store_true", help="market-screen: also draw a precision sample to judge"
     )
+    parser.add_argument("--xml-dir", help="fund: a folder of the fund's own N-PORT XML files (optional)")
     args = parser.parse_args(argv)
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+    if args.stage == "fund":  # reads data/market/, not a warehouse; never part of all or market
+        return fund(args.target, args.xml_dir)
+    if args.stage == "site":  # reads data/market/; never part of all or market
+        return site()
     if args.stage == "all":
         stages = list(STAGES)
     elif args.stage == "market":

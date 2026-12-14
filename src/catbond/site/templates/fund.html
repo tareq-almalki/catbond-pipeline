@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ f.name }}{% endblock %}
+{% block main %}
+<p class="crumb"><a href="{{ root }}funds.html">Funds</a> /</p>
+<h1>{{ f.name }}</h1>
+<p class="lede">{{ f.registrant_name }} · {% if f.series_id %}series <code>{{ f.series_id }}</code> · {% endif %}CIK <code>{{ f.cik }}</code>
+· reports {{ f.first_period }} to {{ f.last_period }}</p>
+
+{% if last_report %}
+<div class="kpis">
+  <div class="kpi"><div class="v">{{ last_report.catbond_usd | usd }}</div><div class="l">cat bonds, {{ last_period }}</div></div>
+  <div class="kpi"><div class="v">{{ last_report.catbond_pct_nav | num('{:.2f}%') }}</div><div class="l">of net assets</div></div>
+  <div class="kpi"><div class="v">{{ last_report.n_bonds }}</div><div class="l">bonds</div></div>
+  <div class="kpi"><div class="v">{{ f.peak_catbond_usd | usd }}</div><div class="l">peak, {{ f.peak_period }}</div></div>
+</div>
+{% endif %}
+
+<section>
+<h2>Cat bond holdings over time</h2>
+<figure>{{ chart_usd | safe }}</figure>
+<figure>{{ chart_nav | safe }}<figcaption>Zero where the fund reported and held none.</figcaption></figure>
+</section>
+
+{% if last_period %}
+<section class="cols">
+<div><h2>Peril mix, {{ last_period }}</h2>{{ peril | safe }}</div>
+<div><h2>Region mix, {{ last_period }}</h2>{{ region | safe }}</div>
+</section>
+<p class="note">Share of the fund's cat bond value. Region and peril come from Stone Ridge's printed schedules where it held the bond;
+{{ classified | num('{:.0f}%') }} of this fund's value is classified, the rest Unclassified.</p>
+
+<section>
+<h2>Largest holdings, {{ last_period }}</h2>
+<div class="scroll"><table class="tbl">
+<thead><tr><th>Bond</th><th>Region · peril</th><th class="r">Value</th><th class="r">% net assets</th><th class="r">Price</th><th>Maturity</th></tr></thead>
+<tbody>
+{% for h in top %}
+<tr><td><a href="{{ root }}bonds/{{ h.bond_key }}.html">{{ h.label }}</a></td><td>{{ h.region }} · {{ h.peril }}</td>
+<td class="r">{{ h.value_usd | usd }}</td><td class="r">{{ h.pct_nav | num('{:.2f}%') }}</td><td class="r">{{ h.par_price | num }}</td><td>{{ h.maturity_date | day }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+<p class="note">{{ top | length }} of {{ n_holdings }} holdings.</p>
+</section>
+{% endif %}
+
+{% if ian %}
+<section>
+<h2>Hurricane Ian</h2>
+<p>Bonds held at both of this fund's reports around landfall ({{ ian.pre_date | day }} and {{ ian.post_date | day }}): {{ ian.n_bonds }}.
+Their marks changed the value of the positions held before the storm by {{ ian.d_value_usd | usd }}, {{ ian.d_value_pct_nav | num('{:+.2f}%') }} of net assets.
+{% if (ian.post_date | day) < '2022-10-01' %}<span class="note">The later report is two days after landfall, so its marks may not yet show the storm.</span>{% endif %}</p>
+</section>
+{% endif %}
+
+<section>
+<h2>Reports</h2>
+<div class="scroll"><table class="tbl">
+<thead><tr><th>Period</th><th>Report date</th><th class="r">Net assets</th><th class="r">Cat bonds</th><th class="r">% NAV</th><th class="r">Bonds</th><th>Change</th><th>Filing</th></tr></thead>
+<tbody>
+{% for r in reports %}
+<tr><td>{{ r.period }}</td><td>{{ r.report_date | day }}</td><td class="r">{{ r.net_assets_usd | usd }}</td><td class="r">{{ r.catbond_usd | usd }}</td>
+<td class="r">{{ r.catbond_pct_nav | num('{:.2f}%') }}</td><td class="r">{{ r.n_bonds }}</td>
+<td>{% if r.status == 'entry' %}<span class="tag">started holding</span>{% elif r.status == 'exit' %}<span class="tag">stopped holding</span>{% else %}{{ r.d_catbond_usd | usd }}{% endif %}</td>
+<td>{% for a, url in r.filings %}<a href="{{ url }}" rel="noopener">{{ a }}</a> {% endfor %}</td></tr>
+{% endfor %}
+</tbody></table></div>
+<p class="note">Changes mix purchases, sales and price moves: N-PORT reports positions, not trades.</p>
+</section>
+{% if fund_meta and fund_meta.n_price_not_par %}<p class="note">{{ fund_meta.n_price_not_par }} holdings report a balance that is not their par (sidecar notes) and have no price here.</p>{% endif %}
+{% endblock %}

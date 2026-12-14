@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}{{ b.label }}{% endblock %}
+{% block main %}
+<p class="crumb"><a href="{{ root }}bonds.html">Bonds</a> /</p>
+<h1>{{ b.label }}</h1>
+<p class="lede">{{ b.issuer_name or '' }}{% if b.issuer_title and b.issuer_title != b.issuer_name %} · {{ b.issuer_title }}{% endif %}</p>
+
+<div class="cols">
+<section>
+<h2>Identifiers</h2>
+<dl class="facts">
+  <dt>Bond key</dt><dd><code>{{ b.bond_key }}</code></dd>
+  <dt>CUSIP</dt><dd>{% for c in b.cusips if b.cusips is not none %}<code>{{ c }}</code> {% else %}—{% endfor %}</dd>
+  <dt>ISIN</dt><dd>{% for c in b.isins if b.isins is not none %}<code>{{ c }}</code> {% else %}—{% endfor %}</dd>
+  <dt>Maturity</dt><dd>{{ b.maturity_date | day }}{% if b.n_maturities and b.n_maturities > 1 %} <span class="note">({{ b.n_maturities }} dates reported; the most common)</span>{% endif %}</dd>
+  <dt>Currency · coupon</dt><dd>{{ b.currency_code or '—' }} · {{ b.coupon_type or '—' }}</dd>
+  <dt>Region · peril</dt><dd>{{ b.region }} · {{ b.peril }}{% if b.region == 'Unclassified' %} <span class="note">(not in Stone Ridge's schedules)</span>{% endif %}</dd>
+  <dt>Held</dt><dd>{{ b.first_period }} to {{ b.last_period }} · {{ b.n_funds }} funds · {{ b.n_fund_reports }} fund reports</dd>
+</dl>
+</section>
+<section>
+<h2>Deal terms</h2>
+{% if metadata %}
+<dl class="facts">
+{% for m in metadata %}
+  <dt>Sponsor</dt><dd>{{ m.sponsor or '—' }}</dd>
+  <dt>Trigger</dt><dd>{{ m.trigger_type or '—' }}</dd>
+  <dt>Expected loss</dt><dd>{{ m.expected_loss_pct ~ '%' if m.expected_loss_pct else '—' }}</dd>
+  <dt>Covered area</dt><dd>{{ m.covered_area or '—' }}</dd>
+  <dt>Source</dt><dd><a href="{{ m.source_url }}" rel="noopener">{{ m.source_url }}</a></dd>
+{% endfor %}
+</dl>
+{% else %}
+<p class="note">No verified deal terms yet. Terms are added only after a person checks them against a public source;
+N-PORT filings do not carry sponsor, trigger or expected loss.</p>
+{% endif %}
+</section>
+</div>
+
+<section>
+<h2>Who holds it</h2>
+<div class="scroll"><table class="tbl">
+<thead><tr><th>Fund</th><th class="r">Reports</th><th>First</th><th>Last</th><th class="r">Value at last report</th><th class="r">Price</th><th>Level</th></tr></thead>
+<tbody>
+{% for h in holders %}
+<tr><td><a href="{{ root }}funds/{{ h.fund_key }}.html">{{ h.name }}</a></td><td class="r">{{ h.reports }}</td>
+<td>{{ h.first | day }}</td><td>{{ h.last | day }}</td><td class="r">{{ h.value_usd | usd }}</td>
+<td class="r">{{ h.par_price | num }}</td><td>{{ h.fair_value_level or '—' }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+</section>
+
+<section>
+<h2>Marks by fund</h2>
+<figure>{{ marks | safe }}<figcaption>Each fund's price per 100 of par at its report dates (by month); at most eight funds, those with the most reports.</figcaption></figure>
+</section>
+
+<section>
+<h2>Price spread between funds</h2>
+{% if spread %}
+{% if spread_chart %}<figure>{{ spread_chart | safe }}</figure>{% endif %}
+<div class="scroll"><table class="tbl">
+<thead><tr><th>Month</th><th class="r">Funds</th><th class="r">Managers</th><th class="r">Low</th><th class="r">High</th><th class="r">Range</th><th class="r">Between managers</th></tr></thead>
+<tbody>
+{% for s in spread %}
+<tr><td>{{ s.mark_month | month }}</td><td class="r">{{ s.n_funds }}</td><td class="r">{{ s.n_managers }}</td>
+<td class="r">{{ s.min_price | num }}</td><td class="r">{{ s.max_price | num }}</td><td class="r">{{ s.range_pts | num }}</td>
+<td class="r">{{ s.manager_range_pts | num }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+<p class="note">Months when two or more funds marked the bond. "Between managers" compares each manager's average mark; funds of one manager usually mark alike.</p>
+{% else %}
+<p class="note">No month with two or more funds marking this bond.</p>
+{% endif %}
+</section>
+{% endblock %}

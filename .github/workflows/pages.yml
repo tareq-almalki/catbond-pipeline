@@ -1,0 +1,54 @@
+name: Directory site
+
+# Builds the static cat bond directory (python -m catbond.pipeline site) from the committed market marts and
+# METHODOLOGY.md, and publishes it to GitHub Pages. Needs Settings -> Pages -> Source: "GitHub Actions".
+on:
+  push:
+    branches: [master]
+    paths:
+      - "data/market/**"
+      - "data/reference/deal_metadata.csv"
+      - "src/catbond/site/**"
+      - "src/catbond/market/**"
+      - "METHODOLOGY.md"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+      - name: Build the site and check its links
+        # Reads only committed files (data/market/, data/reference/, METHODOLOGY.md); no network.
+        run: python -m catbond.pipeline site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -35,7 +35,7 @@ dev = ["pytest==9.2.0", "ruff==0.17.7"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-catbond = ["db/*.sql", "market/*.sql"]
+catbond = ["db/*.sql", "market/*.sql", "site/templates/*.html", "site/static/*"]
 
 [tool.ruff]
 line-length = 110

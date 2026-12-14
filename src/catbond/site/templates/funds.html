@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Funds{% endblock %}
+{% block main %}
+<h1>Funds</h1>
+<p class="lede">{{ funds | length }} US registered funds have reported a cat bond since 2019, largest current holders first.</p>
+<div class="scroll"><table class="tbl">
+<thead><tr><th>Fund</th><th>Identifier</th><th class="r">Cat bonds, latest</th><th class="r">% net assets</th><th>Latest period</th><th class="r">Peak</th><th class="r">Periods holding</th></tr></thead>
+<tbody>
+{% for f in funds %}
+<tr><td><a href="funds/{{ f.fund_key }}.html">{{ f.name }}</a></td><td><code>{{ f.series_id or ('CIK ' ~ f.cik) }}</code></td>
+<td class="r">{{ f.latest_catbond_usd | usd }}</td><td class="r">{{ f.latest_catbond_pct_nav | num('{:.2f}%') }}</td>
+<td>{{ f.latest_period }}</td><td class="r">{{ f.peak_catbond_usd | usd }} <span class="note">{{ f.peak_period }}</span></td>
+<td class="r">{{ f.n_periods_holding }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+{% endblock %}

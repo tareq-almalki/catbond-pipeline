@@ -893,3 +893,187 @@ report dates held by two or more funds, the median gap between the highest and l
 and the 95th percentile 0.9; the only gap over 25 points is Matterhorn Re SR2020-2 Class A on 2024-07-31,
 which Stone Ridge's three funds mark at 29 (fair-value Level 3) and Pioneer ILS Interval Fund at 83
 (Level 2).
+
+### 11.6 Generic fund pipeline (`market/fund.py`, `fund_xml.py`, `fund`)
+
+`python -m catbond.pipeline fund <series ID | CIK | ticker> [--xml-dir DIR]` writes v1's result tables for
+one fund. It reads only the committed marts in `data/market/`, so it needs no warehouse, and it stays out
+of `all`, `market` and the weekly refresh.
+
+**Which fund.** A series ID (`S000039565`), a CIK (`1616037`, for a trust with one series that held cat
+bonds, or a fund with no series), a mart key (`CIK1581005`) or a share-class ticker. Tickers come from the
+SEC's mutual fund list (`company_tickers_mf.json`), fetched through `edgar/client.py` and cached for a
+week. A CIK whose trust has several series that held cat bonds is refused with the list to choose from.
+
+**v1's tables from the marts.** The fund's `mart_catbond_holding` rows (`latest_in_period`) and
+`mart_fund_period` rows fill v1's `periods`, `holdings` and `bonds` tables in an in-memory database, and
+v1's own views and analytics (`db/views.sql`, `analytics/exposure.py`, `analytics/event_study.py`) run
+on them unchanged. Mapping:
+- **Description**: v1's "deal Class x" for a bond v1 knows, else the fund's own title.
+- **Region and peril**: v1's, for a bond Stone Ridge has held; otherwise `Unclassified`. Never guessed
+  from the name (V2_PLAN D4). Every exposure view shows the classified share.
+- **Principal in USD**: the balance for a USD principal amount (written-down bonds stay at par, as in v1),
+  else value ÷ price.
+- **Coupon margin** (`spread_bps`): the screener's margin, the annualized rate minus the 3-month T-bill
+  (§11.4), for USD floating coupons only. v1 reads the printed spread; see the differences below.
+- **Not in N-PORT** (left NULL): cost, acquisition date, coupon index; so v1's "new purchases" split and
+  anything built on cost is empty for other funds.
+- **Not a par price.** `mart_catbond_holding.price_pct` is value ÷ balance × 100 as filed. Readers treat
+  a price above **150** (`marts.PAR_PRICE_MAX`) as not a price per 100 of par and leave it NULL: Sector
+  Re V sidecar notes (Swiss Re) report a balance that is not their par, giving "prices" of 347 to 19,157
+  (81 holding rows over 28 quarters in 10 funds, 17 of them at Pioneer ILS Interval Fund and 14 at Stone
+  Ridge's High Yield fund; every row above 150 is Sector Re V). `meta.json` counts them per fund (`n_price_not_par`). Whether the screener
+  should keep Sector Re V at all is open (it fires R1, R2, R3).
+
+**Hurricane Ian for other funds.** v1's constant-holdings design on the fund's own calendar
+(`event_study.fund_windows`): its last report before landfall (2022-09-28) and its first on or after it,
+at most 123 days apart, and the next two reports as the recovery path. A bond whose region or peril is
+unknown goes to an `unclassified` group, never to the control group, and the treated-vs-control tests run
+only with at least two bonds in each. The seasonal comparison repeats the fund's own window months each
+year; its event labels are Stone Ridge's and are shown only for Stone Ridge's Jul 31 → Oct 31 window. A
+fund with no reports either side of landfall, or no bond held at both that was priced 80 or more before
+(three small funds, whose only such bonds were already written down), gets no Ian tables; the market-wide
+study (§11.7) still counts their dollar impact.
+
+**The fund's own XML files** (`--xml-dir`, `fund_xml.py`). Each `*.xml` / `*.xml.gz` is parsed with v1's
+`parse/nport_xml.py`. A filing of the fund (same series ID; same CIK for a fund with no series) for a
+period the marts lack becomes one more report: its holdings run through the screener's SQL (same rules
+and version) in a scratch database, and a debt holding whose CUSIP or ISIN the marts already hold counts
+too. The marts win for any period they cover, because the data sets apply amendments across filings. A
+lone file cannot see other funds' filings, so R6 and R7 (§11.4) cannot fire from it; only the marts'
+identifiers stand in for them. In the test fixture this drops one bond (Hypatia Ltd. 2023-1 Class A,
+caught on real data by R4 and by the marts), 230 of v1's 231 in 2025-04-30.
+
+**Outputs.** `output/funds/<fund_key>/`: one CSV per table and `meta.json` (source, periods, fields not in
+N-PORT, XML files read, Ian windows and results). For funds other than Stone Ridge, the same tables as
+parquet in `app/snapshot/funds/<fund_key>/`, which the dashboard's fund picker reads. Stone Ridge keeps
+v1's snapshot; for it the command also writes `compare_v1.csv`.
+
+**Stone Ridge against v1** (2026-12-14, all 28 reports from 2019-10-31 to 2026-07-31):
+- Cat bond value equals v1's XML value (to the cent) in 27 of 28 reports and net assets equal v1's XML
+  net assets in all 28. The exception, 2024-10-31 (+5.25%): Kilimanjaro III Re, which v1 could not place
+  in that report's printed schedule.
+- Bond counts: equal in 22 reports, within 4 in the rest. v1 counts bonds in the printed schedule,
+  including some with no XML value; the marts count filed holdings.
+- v1 values from the printed schedule (`d_value_vs_v1_schedule_pct`) differ by up to 1.8% (2023-04-30) apart from 2024-10-31
+  because schedules round and sometimes list bonds the XML lacks.
+- Region and peril shares within 1.3 and 3.7 points: four bonds sit under different schedule headings in
+  different v1 reports, and the marts give a bond one label.
+- Ian: identical groups and bond counts (treated 39, US other 4, control 22); mean changes agree to 0.0001
+  points and the dollar impact to $1.
+- Coupon margin: the median report is 1.5 bps below v1's printed spreads (range −129 to +27). The large
+  gaps are reports with many new issues whose first coupon is not set yet (2024-04-30: 685 against 814).
+
+**Other funds run** (2026-12-14): Pioneer ILS Interval Fund (CIK 1616037; 28 reports; Ian window
+2022-07-29 → 2022-10-31, 48 bonds held at both, −2.17% of net assets), Stone Ridge High Yield
+Reinsurance Risk Premium Fund (S000039565; 28 reports; Ian −7.45% of net assets over 201 bonds), Victory
+Pioneer CAT Bond Fund (S000089751; 6 reports from 2025-04-30) and PIMCO Income Fund (S000016548; 11
+reports from 2023-12-31, cat bonds 0.5% of net assets); the last two have no Ian window.
+
+### 11.7 Market analytics (`market/analytics.py`, `analytics.sql`, `market-analytics`)
+
+`python -m catbond.pipeline market-analytics` reads the committed marts in `data/market/` (no warehouse) and
+writes its tables to `data/market/analytics/*.parquet` (committed, 0.5 MB; the directory site reads them)
+and CSVs, `summary.json` and the alerts digest to `output/market/analytics/`. It runs last in `market`,
+never in `all` or the weekly refresh. Prices are per 100 of par; a price above 150 is not one (§11.6) and is
+left out; a price of 0 (a total loss) is kept. Results below: screener v3 marts, 2026-12-14.
+
+**Manager.** Funds of one adviser usually mark a bond identically, so dispersion is also measured between
+managers. The manager key is a heuristic: the first word of the fund's name, or of its registrant's name when
+the fund's starts with a generic word (Capital, Multi-Asset, Multi-Strategy, Global, The), then aliases for
+one adviser under several names: Victory Pioneer and Amundi → Pioneer (Victory Capital bought Amundi US,
+Pioneer's adviser, in 2025), CREF, TIAA-CREF and NuShares → Nuveen, NVIT → Nationwide, NB → Neuberger, MML →
+MassMutual, AIM → Invesco. 120 funds map to 22 keys (PIMCO 50, Pioneer 26, Nuveen 12, Stone Ridge 3).
+`fund_manager.parquet` lists them.
+
+**Mark dispersion** (`dispersion_bond_month`). A bond marked by two or more funds in the same **report
+month**. N-PORT report dates are month-ends, some calendar and some the last business day (Pioneer
+2022-07-29, Stone Ridge 2022-07-31: the same valuation), so the month is the key; Phase 10's DQ check
+(§11.5) used the exact date and saw fewer pairs. Per bond × month: funds, managers, min, max, median and
+standard deviation of price, the range (max − min), and the **range between managers' average marks**
+(NULL with one manager); whether the funds use different fair-value levels. Over 28 quarters: 7,915 bond ×
+months; median range 0, 95th percentile 0.97 points; 4,610 with two or more managers, median 0.12, 95th
+percentile 1.45, 8.1% more than a point apart. The widest: Matterhorn Re SR2020-2 Class A in July 2024
+(Stone Ridge 29, Pioneer 83), FloodSmart Re 2023-1 Class B in July 2025 (50 against 71), Residential Re
+2016-I Class 10 in October 2022 (20 against 40). Tables by period and by period × Ian group.
+
+**Did disagreement widen after Ian?** Yes, for a quarter, and across the market. Mean range between
+managers by period: 0.25 points (2022Q2), 0.77 (2022Q3, which holds September 30 reports two days after
+landfall), 1.84 (2022Q4), 1.12 (2023Q1), 0.69 (2023Q2); share more than a point apart 3% → 14% → 39% →
+23% → 15%. Paired test: bonds marked by two or more managers in a report month of June–August 2022 and of
+September–November 2022, the last range before against the first after (Wilcoxon signed-rank, two-sided,
+on non-zero changes): all 72 bonds, median 0.24 → 0.74 points, 47 wider, 17 narrower, p = 0.000002; US wind
+and multiperil ("treated", 26) 0.24 → 0.80, 18 wider, 5 narrower, p = 0.0004; earthquake and non-US
+("control", 13) 0.24 → 0.44, 6 wider, 5 narrower, p = 0.58; unclassified (30) 0.29 → 0.78, p = 0.001.
+So the widening is clearest in the bonds Ian could hit, but control bonds' ranges also rose in 2022Q4 (median
+0.54), so it is not only an Ian-exposure effect; samples are small and the groups use v1's labels only.
+
+**Market-wide Ian study** (`ian_market_*`). v1's constant-holdings design (§8) in every fund with reports
+either side of landfall, on each fund's own dates (`event_study.fund_windows`, §11.6): bonds held at both,
+priced at both; dollar impact = price change × principal held before (later trades ignored); mark changes
+leave out bonds priced under 80 before (v1's rule), dollar totals keep them. Groups by v1's region and peril
+(§8), `unclassified` for bonds v1 does not know. Pooled two ways: fund × bond pairs, and **bond-level** (a
+bond's mean change across the funds that held it), which the treated-vs-control tests use, since one bond in
+five funds is not five observations. Windows differ: funds on calendar quarters compare June 30 with
+September 30, two days after landfall, so their post marks may not yet show the storm.
+Results: 42 funds, 659 pairs, $218.8 million lost on the pre-event positions. Stone Ridge's interval fund
+matches v1 exactly (74 bonds, −$18.41 million, −1.53% of net assets); its High Yield fund −7.45%, Pioneer
+ILS Interval Fund −2.17%. Bond-level mean change: treated −8.23 points (52 bonds), US flood and other −32.1
+(9), control −1.99 (41), unclassified −9.90 (103); medians −1.81, −33.2, −1.97, −2.25. Treated minus
+control: mean −6.24 points (Welch p = 0.007), median +0.16 (Mann–Whitney one-sided p = 0.21): as in v1,
+the mean is driven by a few large markdowns, not a broad shift.
+
+**Fund flows** (`fund_flows`, `market_flows`, `fund_exits`). Each fund's reports in period order with net
+assets and cat bond holdings, the change since its previous report, and a status: **entry** (cat bonds, none
+or no report before), **exit** (none, after holding), holding, none. A fund that held cat bonds and filed no
+report in the next complete period is an exit there (`stopped_reporting`). Per period: funds holding,
+entries and their holdings, exits and what they held, and the change in funds holding at both consecutive
+reports; these add up to the market's change when no fund skips a period. N-PORT gives positions, not
+trades, so a change mixes purchases, sales and price moves; "flows" here means holdings changes, not cash.
+Largest "exits" are relabellings: Pioneer CAT Bond Fund ($612 million) and four other Pioneer funds stopped
+reporting in 2025Q1–Q2 when Victory Capital took them over; Victory Pioneer CAT Bond Fund appears as an
+entry in 2025Q2 ($1.04 billion entered that period). The series IDs differ, so the marts treat them as
+different funds; not merged.
+
+**Alerts** (`alerts.parquet`, `alerts_<period>.md`). For each complete period whose previous period is
+loaded: **new bonds** (first held by any fund in the period, with funds and value), **marks down 10 points
+or more** at the same fund between its reports in consecutive periods, and **funds entering and leaving**.
+The digest is written for the latest complete period (2026Q2 against 2026Q1: 64 new bonds, 17 fund × bond
+markdowns: FloodSmart Re 2023-1 Class B at Pioneer's funds 40 → 5 and Stone Ridge's 42.5 → 12.5, Sanders
+Re III at 13 PIMCO funds 65 → 32.8; 7 funds entering, none leaving). Over all periods: 724 new bonds, 552
+markdowns, 123 entries, 56 exits.
+
+**Tests** (`tests/test_market_analytics.py`) run on rows of the real marts for four funds around Ian and in
+2026Q1–Q2 (`tests/fixtures/analytics_marts/`, built by `scripts/make_analytics_fixture.py`), and check
+Stone Ridge's Ian impact against v1's.
+
+### 11.8 Directory site (`site/`, `python -m catbond.pipeline site`)
+
+A static site built from committed files only: the marts and Phase 13's tables in `data/market/`, Phase 11's
+fund pipeline run per fund on the same marts, `data/reference/` and this file. No server, database or
+network; links are relative, so it works from a GitHub Pages project path or a local folder. `site/` is
+not committed: `.github/workflows/pages.yml` builds and publishes it on pushes that change its inputs.
+The build checks every local link (`site/linkcheck.py`: href and src targets, #anchors, and the pages
+the JavaScript links to from its JSON) and fails on a broken one; external links (sec.gov, FRED) are
+listed, not fetched. Build on this laptop: 139 s for 1,041 pages, 22 MB (about 70 s of it the fund
+pipeline for 120 funds).
+
+**Pages.** Home (market size, funds holding, the dispersion and Ian findings, latest alerts); Bonds (all
+914 in one table with filters for region, peril, issuer or name, maturity year, funds holding and "held in
+the latest period", and sorting, all kept in URL parameters); one page per bond (identifiers, every fund
+that held it with its last value, price and fair-value level, its marks by fund over time, and the price
+spread between funds by month from `dispersion_bond_month`); Funds; one page per fund (holdings and % of
+net assets over time, peril and region mix with the classified share, largest holdings, the Ian result
+from §11.7, every report with its change and a link to the filing); Compare (two to four funds: latest
+figures, peril mix, bonds they all hold, holdings and % of net assets over time); Alerts (the §11.7 digest
+for the latest complete period and counts for every period); Methodology (this file, converted by
+`site/markdown.py`); Sources (every N-PORT data set used, the T-bill series, and every fund report with
+cat bonds linked to its filing on EDGAR, `https://www.sec.gov/Archives/edgar/data/<CIK>/<accession
+without dashes>/`).
+
+**Rules carried over.** Region and peril only from v1 (else Unclassified, and the classified share shown);
+prices above 150 are not prices per 100 of par (§11.6) and are blank; deal terms (sponsor, trigger,
+expected loss) only from `deal_metadata.csv` rows with `verified=true`, with their source URL. On
+2026-12-14 none of its 31 rows is verified, so no bond page shows deal terms. Charts are inline SVG drawn
+at build time; search loads a JSON index (`search.json`) and needs the site served over http; the browse and
+compare pages carry their data and script inline, so they also work opened from a folder.

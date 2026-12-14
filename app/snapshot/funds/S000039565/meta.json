@@ -1,0 +1,89 @@
+{
+  "fund_key": "S000039565",
+  "name": "Stone Ridge High Yield Reinsurance Risk Premium Fund",
+  "cik": "1559992",
+  "series_id": "S000039565",
+  "source": "SEC Form N-PORT data sets (screener v3), data/market/",
+  "first_period": "2019-10-31",
+  "latest_period": "2026-07-31",
+  "n_periods": 28,
+  "not_in_nport": {
+    "cost_usd": "cost is in the schedule of investments only",
+    "acquisition_date": "acquisition dates are in the schedule only, so new purchases are not dated",
+    "coupon_index": "the coupon's index and printed spread are in the schedule only; spread_bps here is the annualized rate minus the 3-month T-bill (USD floating coupons only)",
+    "region / peril": "from v1 where v1 knows the bond, else Unclassified"
+  },
+  "xml_reports": [],
+  "n_price_not_par": 14,
+  "ian": {
+    "pre_date": "2022-07-31",
+    "post_date": "2022-10-31",
+    "landfall": "2022-09-28",
+    "net_assets_pre_usd": 1671010909.32,
+    "book_pre_usd": 1429990464.68,
+    "constant_set_n": 201,
+    "constant_set_n_impaired_pre": 9,
+    "constant_set_pre_usd": 1428856728.81,
+    "constant_set_d_value_usd": -124543214.2924068,
+    "constant_set_d_value_pct_nav": -7.45316584097517,
+    "treated_d_value_usd": -31548577.969749995,
+    "treated_d_value_pct_nav": -1.887993536953529,
+    "book_par_price_pre": 96.57280519591427,
+    "book_par_price_post": 88.48964098346895,
+    "tests": {
+      "n_treated": 50,
+      "n_control": 41,
+      "treated_mean": -7.5386,
+      "control_mean": -2.1101219024390243,
+      "treated_minus_control_mean": -5.428478097560975,
+      "treated_minus_control_median": 0.46750000000000114,
+      "welch_t": -2.645779748880158,
+      "welch_p": 0.01081938849757089,
+      "mann_whitney_p_one_sided": 0.34500740028968296,
+      "all_bonds_n_treated": 57,
+      "all_bonds_n_control": 41,
+      "all_bonds_treated_mean": -6.0028070175438595,
+      "all_bonds_control_mean": -2.1101219024390243,
+      "all_bonds_treated_minus_control_mean": -3.892685115104835,
+      "all_bonds_treated_minus_control_median": 0.5900000000000034,
+      "all_bonds_welch_t": -2.007978937032282,
+      "all_bonds_welch_p": 0.04928354523577886,
+      "all_bonds_mann_whitney_p_one_sided": 0.6174850411897138
+    },
+    "turnover": {
+      "pre_only_n": 2,
+      "post_only_n": 1,
+      "pre_only_matured_by_post": 0
+    }
+  },
+  "ian_windows": {
+    "pre": "2022-07-31",
+    "post": "2022-10-31",
+    "recovery": [
+      "2023-01-31",
+      "2023-04-30"
+    ]
+  },
+  "generated_at": "2026-12-14T08:17:08+00:00",
+  "tables": [
+    "book_summary",
+    "concentration",
+    "deal_metadata",
+    "holdings",
+    "ian_by_group",
+    "ian_largest_markdowns",
+    "ian_panel",
+    "ian_recovery",
+    "ian_seasons",
+    "mark_history",
+    "maturity_ladder",
+    "peril_mix",
+    "peril_shift",
+    "periods",
+    "region_mix",
+    "region_peril",
+    "spread_history",
+    "top_holdings_latest",
+    "trigger_mix"
+  ]
+}
