@@ -42,3 +42,18 @@ def test_scenario_presets_match_pipeline():
         shown = next(m.value for m in at.metric if m.label == "Loss")
         expected = f"${saved.loc[name, 'loss_usd'] / 1e6:,.1f}m"
         assert shown == expected, (label, shown, expected)
+
+
+FUNDS = sorted(p.parent.name for p in (config.ROOT / "app" / "snapshot" / "funds").glob("*/meta.json"))
+
+
+@pytest.mark.skipif(not FUNDS, reason="no fund snapshots (python -m catbond.pipeline fund <id>)")
+@pytest.mark.parametrize("fund", FUNDS)
+def test_fund_picker_shows_other_funds(fund):
+    at = AppTest.from_file(str(APP), default_timeout=120)
+    at.run()
+    assert at.sidebar.selectbox(key="fund").value == "CIK1581005"  # Stone Ridge stays the default
+    at.sidebar.selectbox(key="fund").set_value(fund).run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert at.title and at.title[0].value != "Cat bond holdings monitor"
+    assert any(m.label == "Cat bond book" for m in at.metric)

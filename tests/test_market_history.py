@@ -12,40 +12,17 @@ and Hypatia and Sierra in 2022, which cat bond funds hold.
 from __future__ import annotations
 
 import json
-import shutil
 
 import pytest
 
-from catbond.market import checks, ingest, marts, screen, stage
-from tests.test_screen import FIXTURES, _mini_v1
+from catbond.market import checks
+from tests.test_screen import FIXTURES
 
-QUARTERS = ("2019q4", "2022q4", "2026q3")
 REPORTS = {  # report date: (accession, found by rules here, v1 event-linked bonds); full warehouse in comment
     "2019-10-31": ("0001145549-19-054218", 106, 112),  # 107 (v2: 100)
     "2022-10-31": ("0001145549-22-080383", 80, 85),  # 83 (v2: 79)
     "2026-07-31": ("0001193125-26-407010", 272, 273),  # 272 (v2: 272)
 }
-
-
-@pytest.fixture(scope="module")
-def history(tmp_path_factory):
-    tmp = tmp_path_factory.mktemp("history")
-    bulk = tmp / "bulk"
-    bulk.mkdir()
-    for q in QUARTERS:
-        shutil.copy(FIXTURES / f"nport_bulk_{q}_sample.zip", bulk / f"{q}_nport.zip")
-        ingest.write_sidecar(bulk / f"{q}_nport.zip", ingest.zip_url(q))
-    con = ingest.connect(tmp / "market.duckdb")
-    for q in QUARTERS:
-        ingest.load_quarter(con, q, bulk_dir=bulk)
-    stage.build_staging(con)
-    keys = tuple(FIXTURES / f"v1_stone_ridge_catbonds_{d}.csv" for d in REPORTS)
-    v1 = _mini_v1(tmp / "v1.duckdb", answer_keys=keys)
-    screen.build_screen(con, v1_path=v1)
-    scores = {str(s.report_date): s for s in screen.evaluate(con, v1_path=v1)}
-    marts.build_marts(con, v1_path=v1)
-    yield con, scores
-    con.close()
 
 
 @pytest.mark.parametrize("quarter", ["2019q4", "2022q4"])

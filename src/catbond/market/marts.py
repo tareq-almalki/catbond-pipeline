@@ -39,6 +39,10 @@ log = logging.getLogger(__name__)
 SQL_PATH = Path(__file__).with_name("marts.sql")
 MART_TABLES = ("mart_catbond_holding", "mart_bond", "mart_fund", "mart_fund_period", "mart_period")
 EXPORT_DIR = config.DATA_DIR / "market"
+# The marts keep price_pct as filed (value / balance x 100). Readers that compare marks (fund pipeline, market
+# analytics) treat a price above this as not a price per 100 of par: Sector Re V sidecar notes report a
+# balance that is not their par, giving "prices" of 350 to 19,000 (METHODOLOGY §11.6).
+PAR_PRICE_MAX = 150.0
 
 
 # ---- bond identity -------------------------------------------------------------------------------

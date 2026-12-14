@@ -793,3 +793,77 @@ report dates held by two or more funds, the median gap between the highest and l
 and the 95th percentile 0.9; the only gap over 25 points is Matterhorn Re SR2020-2 Class A on 2024-07-31,
 which Stone Ridge's three funds mark at 29 (fair-value Level 3) and Pioneer ILS Interval Fund at 83
 (Level 2).
+
+### 11.6 Generic fund pipeline (`market/fund.py`, `fund_xml.py`, `fund`)
+
+`python -m catbond.pipeline fund <series ID | CIK | ticker> [--xml-dir DIR]` writes v1's result tables for
+one fund. It reads only the committed marts in `data/market/`, so it needs no warehouse, and it stays out
+of `all`, `market` and the weekly refresh.
+
+**Which fund.** A series ID (`S000039565`), a CIK (`1616037`, for a trust with one series that held cat
+bonds, or a fund with no series), a mart key (`CIK1581005`) or a share-class ticker. Tickers come from the
+SEC's mutual fund list (`company_tickers_mf.json`), fetched through `edgar/client.py` and cached for a
+week. A CIK whose trust has several series that held cat bonds is refused with the list to choose from.
+
+**v1's tables from the marts.** The fund's `mart_catbond_holding` rows (`latest_in_period`) and
+`mart_fund_period` rows fill v1's `periods`, `holdings` and `bonds` tables in an in-memory database, and
+v1's own views and analytics (`db/views.sql`, `analytics/exposure.py`, `analytics/event_study.py`) run
+on them unchanged. Mapping:
+- **Description**: v1's "deal Class x" for a bond v1 knows, else the fund's own title.
+- **Region and peril**: v1's, for a bond Stone Ridge has held; otherwise `Unclassified`. Never guessed
+  from the name (V2_PLAN D4). Every exposure view shows the classified share.
+- **Principal in USD**: the balance for a USD principal amount (written-down bonds stay at par, as in v1),
+  else value ÷ price.
+- **Coupon margin** (`spread_bps`): the screener's margin, the annualized rate minus the 3-month T-bill
+  (§11.4), for USD floating coupons only. v1 reads the printed spread; see the differences below.
+- **Not in N-PORT** (left NULL): cost, acquisition date, coupon index; so v1's "new purchases" split and
+  anything built on cost is empty for other funds.
+- **Not a par price.** `mart_catbond_holding.price_pct` is value ÷ balance × 100 as filed. Readers treat
+  a price above **150** (`marts.PAR_PRICE_MAX`) as not a price per 100 of par and leave it NULL: Sector
+  Re V sidecar notes (Swiss Re) report a balance that is not their par, giving "prices" of 347 to 19,157
+  (81 holding rows over 28 quarters in 10 funds, 17 of them at Pioneer ILS Interval Fund and 14 at Stone
+  Ridge's High Yield fund; every row above 150 is Sector Re V). `meta.json` counts them per fund (`n_price_not_par`). Whether the screener
+  should keep Sector Re V at all is open (it fires R1, R2, R3).
+
+**Hurricane Ian for other funds.** v1's constant-holdings design on the fund's own calendar
+(`event_study.fund_windows`): its last report before landfall (2022-09-28) and its first on or after it,
+at most 123 days apart, and the next two reports as the recovery path. A bond whose region or peril is
+unknown goes to an `unclassified` group, never to the control group, and the treated-vs-control tests run
+only with at least two bonds in each. The seasonal comparison repeats the fund's own window months each
+year; its event labels are Stone Ridge's and are shown only for Stone Ridge's Jul 31 → Oct 31 window. A
+fund with no reports either side of landfall, or none held at both, gets no Ian tables.
+
+**The fund's own XML files** (`--xml-dir`, `fund_xml.py`). Each `*.xml` / `*.xml.gz` is parsed with v1's
+`parse/nport_xml.py`. A filing of the fund (same series ID; same CIK for a fund with no series) for a
+period the marts lack becomes one more report: its holdings run through the screener's SQL (same rules
+and version) in a scratch database, and a debt holding whose CUSIP or ISIN the marts already hold counts
+too. The marts win for any period they cover, because the data sets apply amendments across filings. A
+lone file cannot see other funds' filings, so R6 and R7 (§11.4) cannot fire from it; only the marts'
+identifiers stand in for them. In the test fixture this drops one bond (Hypatia Ltd. 2023-1 Class A,
+caught on real data by R4 and by the marts), 230 of v1's 231 in 2025-04-30.
+
+**Outputs.** `output/funds/<fund_key>/`: one CSV per table and `meta.json` (source, periods, fields not in
+N-PORT, XML files read, Ian windows and results). For funds other than Stone Ridge, the same tables as
+parquet in `app/snapshot/funds/<fund_key>/`, which the dashboard's fund picker reads. Stone Ridge keeps
+v1's snapshot; for it the command also writes `compare_v1.csv`.
+
+**Stone Ridge against v1** (2026-12-14, all 28 reports from 2019-10-31 to 2026-07-31):
+- Cat bond value equals v1's XML value (to the cent) in 27 of 28 reports and net assets equal v1's XML
+  net assets in all 28. The exception, 2024-10-31 (+5.25%): Kilimanjaro III Re, which v1 could not place
+  in that report's printed schedule.
+- Bond counts: equal in 22 reports, within 4 in the rest. v1 counts bonds in the printed schedule,
+  including some with no XML value; the marts count filed holdings.
+- v1 values from the printed schedule (`d_value_vs_v1_schedule_pct`) differ by up to 1.8% (2023-04-30) apart from 2024-10-31
+  because schedules round and sometimes list bonds the XML lacks.
+- Region and peril shares within 1.3 and 3.7 points: four bonds sit under different schedule headings in
+  different v1 reports, and the marts give a bond one label.
+- Ian: identical groups and bond counts (treated 39, US other 4, control 22); mean changes agree to 0.0001
+  points and the dollar impact to $1.
+- Coupon margin: the median report is 1.5 bps below v1's printed spreads (range −129 to +27). The large
+  gaps are reports with many new issues whose first coupon is not set yet (2024-04-30: 685 against 814).
+
+**Other funds run** (2026-12-14): Pioneer ILS Interval Fund (CIK 1616037; 28 reports; Ian window
+2022-07-29 → 2022-10-31, 48 bonds held at both, −2.17% of net assets), Stone Ridge High Yield
+Reinsurance Risk Premium Fund (S000039565; 28 reports; Ian −7.45% of net assets over 201 bonds), Victory
+Pioneer CAT Bond Fund (S000089751; 6 reports from 2025-04-30) and PIMCO Income Fund (S000016548; 11
+reports from 2023-12-31, cat bonds 0.5% of net assets); the last two have no Ian window.

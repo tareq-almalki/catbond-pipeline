@@ -19,7 +19,10 @@ GROUP_LABELS = {
     "treated": "US windstorm / multiperil",
     "us_other": "US flood & other",
     "control": "Earthquake & non-US",
+    "unclassified": "Unclassified (v1 does not know the bond)",
 }
+FUNDS = SNAPSHOT / "funds"  # other funds, from the market marts (python -m catbond.pipeline fund <id>)
+STONE_RIDGE = "CIK1581005"
 
 
 @st.cache_data
@@ -95,3 +98,22 @@ def stacked_share_spec(long: pd.DataFrame, cat: str, value: str, top_n: int, y_n
             for c in cols
         ],
     }
+
+
+@st.cache_data
+def fund_names() -> dict[str, str]:
+    """Fund key -> name: Stone Ridge (v1's snapshot) first, then every fund in app/snapshot/funds/."""
+    names = {STONE_RIDGE: "Stone Ridge Reinsurance Risk Premium Interval Fund"}
+    for path in sorted(FUNDS.glob("*/meta.json")) if FUNDS.is_dir() else []:
+        names[path.parent.name] = json.loads(path.read_text(encoding="utf-8"))["name"]
+    return names
+
+
+@st.cache_data
+def fund_table(key: str, name: str) -> pd.DataFrame:
+    return pd.read_parquet(FUNDS / key / f"{name}.parquet")
+
+
+@st.cache_data
+def fund_meta(key: str) -> dict:
+    return json.loads((FUNDS / key / "meta.json").read_text(encoding="utf-8"))

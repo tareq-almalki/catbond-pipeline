@@ -1,0 +1,89 @@
+{
+  "fund_key": "CIK1616037",
+  "name": "Pioneer ILS Interval Fund",
+  "cik": "1616037",
+  "series_id": null,
+  "source": "SEC Form N-PORT data sets (screener v3), data/market/",
+  "first_period": "2019-10-31",
+  "latest_period": "2026-07-31",
+  "n_periods": 28,
+  "not_in_nport": {
+    "cost_usd": "cost is in the schedule of investments only",
+    "acquisition_date": "acquisition dates are in the schedule only, so new purchases are not dated",
+    "coupon_index": "the coupon's index and printed spread are in the schedule only; spread_bps here is the annualized rate minus the 3-month T-bill (USD floating coupons only)",
+    "region / peril": "from v1 where v1 knows the bond, else Unclassified"
+  },
+  "xml_reports": [],
+  "n_price_not_par": 17,
+  "ian": {
+    "pre_date": "2022-07-29",
+    "post_date": "2022-10-31",
+    "landfall": "2022-09-28",
+    "net_assets_pre_usd": 861339034.73,
+    "book_pre_usd": 163061050.62,
+    "constant_set_n": 48,
+    "constant_set_n_impaired_pre": 1,
+    "constant_set_pre_usd": 161318885.23000002,
+    "constant_set_d_value_usd": -18654539.234653518,
+    "constant_set_d_value_pct_nav": -2.1657603431964594,
+    "treated_d_value_usd": -1516557.8000000007,
+    "treated_d_value_pct_nav": -0.17606978655917863,
+    "book_par_price_pre": 96.94671863245246,
+    "book_par_price_post": 86.17053164604455,
+    "tests": {
+      "n_treated": 12,
+      "n_control": 8,
+      "treated_mean": -7.750833333333335,
+      "control_mean": -1.2424999999999997,
+      "treated_minus_control_mean": -6.5083333333333355,
+      "treated_minus_control_median": 0.7149999999999963,
+      "welch_t": -1.2989059386982906,
+      "welch_p": 0.21927762775134496,
+      "mann_whitney_p_one_sided": 0.5307601007981634,
+      "all_bonds_n_treated": 13,
+      "all_bonds_n_control": 8,
+      "all_bonds_treated_mean": -4.462307692307694,
+      "all_bonds_control_mean": -1.2424999999999997,
+      "all_bonds_treated_minus_control_mean": -3.219807692307694,
+      "all_bonds_treated_minus_control_median": 0.7649999999999935,
+      "all_bonds_welch_t": -0.5678073045717544,
+      "all_bonds_welch_p": 0.580239121841482,
+      "all_bonds_mann_whitney_p_one_sided": 0.6414065693494746
+    },
+    "turnover": {
+      "pre_only_n": 0,
+      "post_only_n": 0,
+      "pre_only_matured_by_post": 0
+    }
+  },
+  "ian_windows": {
+    "pre": "2022-07-29",
+    "post": "2022-10-31",
+    "recovery": [
+      "2023-01-31",
+      "2023-04-28"
+    ]
+  },
+  "generated_at": "2026-12-14T08:17:00+00:00",
+  "tables": [
+    "book_summary",
+    "concentration",
+    "deal_metadata",
+    "holdings",
+    "ian_by_group",
+    "ian_largest_markdowns",
+    "ian_panel",
+    "ian_recovery",
+    "ian_seasons",
+    "mark_history",
+    "maturity_ladder",
+    "peril_mix",
+    "peril_shift",
+    "periods",
+    "region_mix",
+    "region_peril",
+    "spread_history",
+    "top_holdings_latest",
+    "trigger_mix"
+  ]
+}

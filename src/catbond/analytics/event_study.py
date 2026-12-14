@@ -12,7 +12,11 @@ bond, because those dollars really moved; the all-bonds test is kept as a sensit
 Groups (by the schedule's region / peril at the pre date):
 * ``treated``  United States Windstorm or Multiperil (Ian's exposure);
 * ``us_other`` other US perils excluding earthquake (e.g. FloodSmart Re: NFIP flood, also hit by Ian);
-* ``control``  earthquake anywhere and every non-US bond.
+* ``control``  earthquake anywhere and every non-US bond;
+* ``unclassified`` (other funds, Phase 11) a bond whose region and peril are unknown: never control.
+
+Other funds report on other calendars: ``fund_windows`` picks a fund's own reports around landfall, and
+``run_event_study`` takes them as arguments (the defaults are Stone Ridge's).
 
 A seasonal comparison repeats the measurement for the Jul → Oct quarter of every year with marks on both
 ends, because cat bond marks normally drift up through the wind season as risk elapses. Several of those
@@ -43,11 +47,15 @@ SEASON_EVENTS = {
     2024: "Helene (2024-09-26), Milton (2024-10-09), Florida",
     2025: "no major US landfall",
 }
-GROUPS = ("treated", "us_other", "control")
+GROUPS = ("treated", "us_other", "control", "unclassified")
 MIN_PRE_PRICE = 80.0
+UNCLASSIFIED = "Unclassified"  # region and peril of a bond v1 does not know (other funds)
+MAX_WINDOW_DAYS = 123  # pre and post reports at most about four months apart
 
 
 def assign_group(region: str, peril: str) -> str:
+    if region in (None, UNCLASSIFIED) or peril in (None, UNCLASSIFIED):
+        return "unclassified"
     if region == "United States" and peril in ("Windstorm", "Multiperil"):
         return "treated"
     if region == "United States" and peril != "Earthquake":
@@ -82,6 +90,8 @@ def constant_holdings(con: duckdb.DuckDBPyConnection, pre: date, post: date) -> 
 def _tests(panel: pd.DataFrame) -> dict:
     t = panel[panel.group == "treated"].d_price
     c = panel[panel.group == "control"].d_price
+    if len(t) < 2 or len(c) < 2:  # another fund may hold too few classified bonds to compare
+        return {"n_treated": len(t), "n_control": len(c)}
     welch = stats.ttest_ind(t, c, equal_var=False)
     mw = stats.mannwhitneyu(t, c, alternative="less")
     return {
@@ -131,17 +141,33 @@ def _group_table(panel: pd.DataFrame) -> pd.DataFrame:
     return out.reindex([gr for gr in GROUPS if gr in out.index])
 
 
-def run_event_study(con: duckdb.DuckDBPyConnection) -> EventStudy:
-    panel = constant_holdings(con, PRE, POST)
+def fund_windows(report_dates: list[date]) -> tuple[date, date, tuple[date, ...]] | None:
+    """A fund's own Ian windows: its last report before landfall, its first on or after it (at most
+    ``MAX_WINDOW_DAYS`` apart), and the next two as the recovery path. None when it has no such pair."""
+    dates = sorted(set(report_dates))
+    before = [d for d in dates if d < IAN_LANDFALL]
+    after = [d for d in dates if d >= IAN_LANDFALL]
+    if not before or not after or (after[0] - before[-1]).days > MAX_WINDOW_DAYS:
+        return None
+    return before[-1], after[0], tuple(after[1:3])
+
+
+def run_event_study(
+    con: duckdb.DuckDBPyConnection,
+    pre: date = PRE,
+    post: date = POST,
+    recovery: tuple[date, ...] = RECOVERY,
+) -> EventStudy:
+    panel = constant_holdings(con, pre, post)
     clean = panel[~panel.impaired_pre]
     by_group = _group_table(clean)
 
     nav_pre = float(panel.net_assets_usd_pre.iloc[0])
-    pre_all = _snapshot(con, PRE)
-    post_all = _snapshot(con, POST)
+    pre_all = _snapshot(con, pre)
+    post_all = _snapshot(con, post)
     impact = {
-        "pre_date": PRE,
-        "post_date": POST,
+        "pre_date": pre,
+        "post_date": post,
         "landfall": IAN_LANDFALL,
         "net_assets_pre_usd": nav_pre,
         "book_pre_usd": float(pre_all.fair_value_usd.sum()),
@@ -162,7 +188,7 @@ def run_event_study(con: duckdb.DuckDBPyConnection) -> EventStudy:
         "pre_only_n": len(set(pre_all.bond_id) - set(post_all.bond_id)),
         "post_only_n": len(set(post_all.bond_id) - set(pre_all.bond_id)),
         "pre_only_matured_by_post": int(
-            (pre_all[~pre_all.bond_id.isin(post_all.bond_id)].maturity_date <= pd.Timestamp(POST)).sum()
+            (pre_all[~pre_all.bond_id.isin(post_all.bond_id)].maturity_date <= pd.Timestamp(post)).sum()
         ),
     }
 
@@ -185,7 +211,7 @@ def run_event_study(con: duckdb.DuckDBPyConnection) -> EventStudy:
     # Recovery path for constant-set bonds still held later.
     frames = [clean[["bond_id", "description_pre", "group", "price_pct_pre", "price_pct_post"]]]
     path = frames[0].rename(columns={"description_pre": "description"})
-    for d in RECOVERY:
+    for d in recovery:
         snap = _snapshot(con, d)[["bond_id", "price_pct"]].rename(columns={"price_pct": f"price_{d:%Y_%m}"})
         path = path.merge(snap, on="bond_id", how="left")
     recovery_cols = [c for c in path.columns if c.startswith("price_")]
@@ -196,26 +222,33 @@ def run_event_study(con: duckdb.DuckDBPyConnection) -> EventStudy:
     for c in recovery_cols:  # medians cover only the bonds still held on that date
         recovery[f"n_held_{c[6:]}"] = path.groupby("group")[c].count()
 
-    return EventStudy(panel, by_group, largest, impact, recovery, seasonal_comparison(con), tests, turnover)
+    seasons = seasonal_comparison(con, pre, post)
+    return EventStudy(panel, by_group, largest, impact, recovery, seasons, tests, turnover)
 
 
-def seasonal_comparison(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
-    """Jul 31 -> Oct 31 constant-holdings mark changes for every year with both snapshots
-    (bonds priced below ``MIN_PRE_PRICE`` at the start excluded, as in the Ian result)."""
+def seasonal_comparison(con: duckdb.DuckDBPyConnection, pre: date = PRE, post: date = POST) -> pd.DataFrame:
+    """Constant-holdings mark changes over the Ian window's months (Jul 31 -> Oct 31 for Stone Ridge) in
+    every year with both snapshots (bonds priced below ``MIN_PRE_PRICE`` at the start excluded, as in the
+    Ian result). ``SEASON_EVENTS`` labels only Stone Ridge's window, the one it was written for."""
     periods = {r[0] for r in con.execute("SELECT period_date FROM periods").fetchall()}
+    labelled = (pre.month, pre.day, post.month, post.day) == (PRE.month, PRE.day, POST.month, POST.day)
     rows = []
     for year in sorted({p.year for p in periods}):
-        pre, post = date(year, 7, 31), date(year, 10, 31)
-        if pre not in periods or post not in periods:
+        try:
+            y_pre = date(year, pre.month, pre.day)
+            y_post = date(year + post.year - pre.year, post.month, post.day)
+        except ValueError:  # 29 February in a common year
             continue
-        full = constant_holdings(con, pre, post)
+        if y_pre not in periods or y_post not in periods:
+            continue
+        full = constant_holdings(con, y_pre, y_post)
         panel = full[~full.impaired_pre]
         n_excl = full[full.impaired_pre].groupby("group").size()
         for grp, g in panel.groupby("group"):
             rows.append(
                 {
                     "season": year,
-                    "events": SEASON_EVENTS.get(year, ""),
+                    "events": SEASON_EVENTS.get(year, "") if labelled else "",
                     "group": grp,
                     "n_bonds": len(g),
                     "n_excluded_impaired": int(n_excl.get(grp, 0)),

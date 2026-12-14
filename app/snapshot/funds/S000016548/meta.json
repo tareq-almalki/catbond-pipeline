@@ -1,0 +1,36 @@
+{
+  "fund_key": "S000016548",
+  "name": "PIMCO Income Fund",
+  "cik": "810893",
+  "series_id": "S000016548",
+  "source": "SEC Form N-PORT data sets (screener v3), data/market/",
+  "first_period": "2023-12-31",
+  "latest_period": "2026-06-30",
+  "n_periods": 11,
+  "not_in_nport": {
+    "cost_usd": "cost is in the schedule of investments only",
+    "acquisition_date": "acquisition dates are in the schedule only, so new purchases are not dated",
+    "coupon_index": "the coupon's index and printed spread are in the schedule only; spread_bps here is the annualized rate minus the 3-month T-bill (USD floating coupons only)",
+    "region / peril": "from v1 where v1 knows the bond, else Unclassified"
+  },
+  "xml_reports": [],
+  "n_price_not_par": 0,
+  "ian": null,
+  "generated_at": "2026-12-14T08:17:04+00:00",
+  "tables": [
+    "book_summary",
+    "concentration",
+    "deal_metadata",
+    "holdings",
+    "mark_history",
+    "maturity_ladder",
+    "peril_mix",
+    "peril_shift",
+    "periods",
+    "region_mix",
+    "region_peril",
+    "spread_history",
+    "top_holdings_latest",
+    "trigger_mix"
+  ]
+}
