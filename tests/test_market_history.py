@@ -3,8 +3,10 @@
 Fixtures (real rows, scripts/make_bulk_fixture.py): Stone Ridge's 2019-10-31 report from the 2019q4 data
 set (the first quarter the SEC publishes) and its 2022-10-31 report from 2022q4, each whole, loaded beside
 the 2026q3 fixture. v1's event-linked bonds in the three reports (scripts/make_screen_fixture.py) are the
-answer key. The expected recall is what the full warehouse gives for the same reports (METHODOLOGY §11.4),
-which these fixtures must reproduce, since each holds the whole filing.
+answer key. Each fixture holds the whole filing, so the name, term and rate rules see what they see in the
+full warehouse; R6 and R7 (screener v3) also draw on other funds' filings in every quarter, which the
+fixtures leave out, so the full warehouse finds a few more (METHODOLOGY §11.4): Spectrum Capital in 2019
+and Hypatia and Sierra in 2022, which cat bond funds hold.
 """
 
 from __future__ import annotations
@@ -18,10 +20,10 @@ from catbond.market import checks, ingest, marts, screen, stage
 from tests.test_screen import FIXTURES, _mini_v1
 
 QUARTERS = ("2019q4", "2022q4", "2026q3")
-REPORTS = {  # report date: (accession, found by rules, v1 event-linked bonds)
-    "2019-10-31": ("0001145549-19-054218", 100, 112),
-    "2022-10-31": ("0001145549-22-080383", 79, 85),
-    "2026-07-31": ("0001193125-26-407010", 272, 273),
+REPORTS = {  # report date: (accession, found by rules here, v1 event-linked bonds); full warehouse in comment
+    "2019-10-31": ("0001145549-19-054218", 106, 112),  # 107 (v2: 100)
+    "2022-10-31": ("0001145549-22-080383", 80, 85),  # 83 (v2: 79)
+    "2026-07-31": ("0001193125-26-407010", 272, 273),  # 272 (v2: 272)
 }
 
 
@@ -63,7 +65,7 @@ def test_older_formats_load_and_type_every_row(history, quarter):
             assert result.passed, result.detail
 
 
-def test_recall_on_older_reports_matches_the_full_warehouse(history):
+def test_recall_on_older_reports(history):
     _, scores = history
     for report_date, (accession, found, key) in REPORTS.items():
         s = scores[report_date]

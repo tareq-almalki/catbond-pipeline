@@ -41,12 +41,13 @@ H.15), `observation_date` and `dtb3_discount_pct` exactly as published (discount
 `python scripts/fetch_tbill.py`. The screener converts the rate to an investment yield
 (METHODOLOGY.md §11.4).
 
-## `screener_precision_sample_<quarter>_v<version>.csv` (generated, then judged)
+## `screener_precision_sample_<quarter or all>_v<version>.csv` (generated, then judged)
 
-A random sample of 100 holdings the cat bond screener flagged in other funds' filings, with the filing
-fields used as evidence (`n_other_funds`, `dedicated_holders`: other funds holding the same security, and
-those of them whose names say they hold cat bonds) and three judgement columns: `judgement` (`catbond`,
-`not`, `unsure`), `judged_why`, and `judged_by`. Drawn by `python -m catbond.pipeline market-screen
+A random sample of 100 holdings the cat bond screener flagged in other funds' filings (v1 and v2: 2026q3;
+v3 on: every period, `all`), with the filing fields used as evidence (`n_other_funds`,
+`dedicated_holders`: other funds holding the same security, in any period from v3 and in the same quarter
+before, and those of them whose names say they hold cat bonds) and three judgement columns: `judgement`
+(`catbond`, `not`, `unsure`), `judged_why`, and `judged_by`. Drawn by `python -m catbond.pipeline market-screen
 --sample` and judged by `scripts/judge_screener_sample.py`: from filing evidence and v1's event-linked
 bonds first; rows that stay unsure are settled by a hand review of one public page per issuer, cited in
 `judged_why` (these never feed the screener). One file per screener version; earlier versions are kept as

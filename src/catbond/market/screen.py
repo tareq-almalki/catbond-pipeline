@@ -1,12 +1,13 @@
 """Cat bond screener over every fund's holdings (``screen.sql`` → ``mart_screen``), scored on Stone Ridge.
 
-* ``build_screen`` loads the reference inputs (3-month T-bill, v1's known event-linked identifiers) and
-  rebuilds ``mart_screen``: one row per candidate holding with its features, the rules that fired, a
-  confidence (high / medium / none) and ``flag_rules`` / ``flag``.
+* ``build_screen`` loads the reference inputs (3-month T-bill, v1's known event-linked identifiers, the
+  funds named for cat bonds) and rebuilds ``mart_screen``: one row per candidate holding with its
+  features, the rules that fired, a confidence (high / medium / none) and ``flag_rules`` / ``flag``.
 * ``evaluate`` scores the rules against the answer key: Stone Ridge's event-linked bonds as v1 parsed them,
   for every Stone Ridge report in the warehouse. Recall uses the rules only (R4 would be circular there).
   Precision is exact on Stone Ridge's own rows, and estimated elsewhere from a hand-judged sample
-  (``sample_for_review``, judged in ``data/reference/screener_precision_sample_<quarter>.csv``).
+  (``sample_for_review``, judged in ``data/reference/screener_precision_sample_<scope>_v<version>.csv``;
+  v1 and v2 sampled 2026q3, v3 samples every period).
 """
 
 from __future__ import annotations
@@ -24,16 +25,21 @@ from catbond.market import stage
 
 log = logging.getLogger(__name__)
 
-SCREENER_VERSION = "2"  # history and scores: METHODOLOGY.md §11.4
+SCREENER_VERSION = "3"  # history and scores: METHODOLOGY.md §11.4
 TBILL_CSV = config.REFERENCE_DIR / "tbill_3m.csv"
-SAMPLE_SEED = {"1": 20261213, "2": 2026121302}  # a fresh sample per version
+SAMPLE_SEED = {"1": 20261213, "2": 2026121302, "3": 2026121303}  # a fresh sample per version
+SAMPLE_SCOPE = "all"  # v3 samples every period; v1 and v2 sampled 2026q3
 ANSWER_KEY_CIK = config.CIK
-# A fund whose name says it holds cat bonds; used only as evidence when judging the sample, never as a rule.
+# A fund whose name says it holds cat bonds. Since v3 a rule (R7: a security such a fund holds), and
+# evidence when judging the sample only for rows the rules flag without R7.
 DEDICATED_FUND = r"(?i)cat(astroph\w*)? ?bond|reinsurance|insurance[- ]linked|\bils\b"
+# The answer key's manager: its funds are never R7 evidence, so recall on Stone Ridge tests the rules.
+ANSWER_KEY_MANAGER = r"(?i)stone ridge"
 
 
-def sample_path(quarter: str, version: str = SCREENER_VERSION) -> Path:
-    return config.REFERENCE_DIR / f"screener_precision_sample_{quarter}_v{version}.csv"
+def sample_path(scope: str = SAMPLE_SCOPE, version: str = SCREENER_VERSION) -> Path:
+    """Judged sample for a version: ``scope`` is a quarter (v1, v2: 2026q3) or "all" (v3 on)."""
+    return config.REFERENCE_DIR / f"screener_precision_sample_{scope}_v{version}.csv"
 
 
 def _load_references(con: duckdb.DuckDBPyConnection, tbill_csv: Path, v1_path: Path | None) -> int:
@@ -41,6 +47,11 @@ def _load_references(con: duckdb.DuckDBPyConnection, tbill_csv: Path, v1_path: P
         "CREATE OR REPLACE TABLE ref_tbill AS SELECT observation_date::DATE AS observation_date, "
         "dtb3_discount_pct::DOUBLE AS dtb3_discount_pct FROM read_csv(?, header = true)",
         [str(tbill_csv)],
+    )
+    con.execute(
+        "CREATE OR REPLACE TABLE ref_dedicated_fund AS SELECT fund_key, series_name FROM stg_fund "
+        "WHERE regexp_matches(series_name, ?) AND NOT regexp_matches(series_name, ?) ORDER BY fund_key",
+        [DEDICATED_FUND, ANSWER_KEY_MANAGER],
     )
     con.execute("CREATE OR REPLACE TABLE ref_known_catbond (identifier VARCHAR PRIMARY KEY)")
     v1_path = Path(v1_path or config.WAREHOUSE_PATH)
@@ -200,41 +211,46 @@ def evaluate(con: duckdb.DuckDBPyConnection, v1_path: Path | None = None) -> lis
 
 
 # ---- precision sample ----------------------------------------------------------------------------
-def sample_for_review(con: duckdb.DuckDBPyConnection, quarter: str, n: int = 100) -> pd.DataFrame:
+def sample_for_review(
+    con: duckdb.DuckDBPyConnection, quarter: str | None = None, n: int = 100
+) -> pd.DataFrame:
     """A reproducible random sample of rule-flagged holdings outside Stone Ridge whose identifier is not
-    already known (the rows where mistakes can hide), with evidence columns and blanks for the judgement."""
+    already known (the rows where mistakes can hide), with evidence columns and blanks for the judgement.
+    ``quarter`` None draws from every period (each holding equally likely). Evidence (other funds holding
+    the same CUSIP or ISIN, and those named for cat bonds) comes from every period's filings."""
     return con.execute(
         f"""
         WITH pool AS (
             SELECT s.*, f.series_name AS fund_name
             FROM mart_screen s JOIN stg_fund f USING (fund_key)
-            WHERE s.quarter = ? AND s.flag_rules AND NOT s.r4_known AND s.cik <> '{ANSWER_KEY_CIK}'
+            WHERE (s.quarter = $quarter OR $quarter IS NULL)
+              AND s.flag_rules AND NOT s.r4_known AND s.cik <> '{ANSWER_KEY_CIK}'
         ),
         picked AS (
             SELECT * FROM pool ORDER BY hash(holding_id + {SAMPLE_SEED[SCREENER_VERSION]}) LIMIT {int(n)}
         ),
         held AS (
-            SELECT p.holding_id,
+            SELECT p.quarter, p.holding_id,
                    STRING_AGG(DISTINCT f.series_name, '; ' ORDER BY f.series_name) FILTER (
                        WHERE regexp_matches(f.series_name, '{DEDICATED_FUND}')) AS dedicated_holders,
                    COUNT(DISTINCT h.fund_key) AS n_other_funds
             FROM picked p
-            JOIN mart_screen h ON h.quarter = p.quarter
-             AND (h.cusip = p.cusip OR h.isin = p.isin)
+            JOIN mart_screen h ON (h.cusip = p.cusip OR h.isin = p.isin)
              AND h.fund_key <> p.fund_key  -- evidence comes from other funds, not the sampled holder
             JOIN stg_fund f ON f.fund_key = h.fund_key
-            GROUP BY 1
+            GROUP BY 1, 2
         )
-        SELECT p.holding_id, p.accession, p.report_date, p.fund_name, p.issuer_name, p.issuer_title, p.cusip,
-               p.isin, p.country, p.currency_code, p.coupon_type, p.annualized_rate_pct,
+        SELECT p.quarter, p.holding_id, p.accession, p.report_date, p.fund_name, p.issuer_name,
+               p.issuer_title, p.cusip, p.isin, p.country, p.currency_code, p.coupon_type,
+               p.annualized_rate_pct,
                round(p.margin_pct, 2) AS margin_pct, p.maturity_date, p.months_to_maturity,
                p.fair_value_level, p.value_usd, p.confidence, array_to_string(p.rules, ' ') AS rules,
                COALESCE(h.n_other_funds, 0) AS n_other_funds, h.dedicated_holders,
                NULL::VARCHAR AS judgement, NULL::VARCHAR AS judged_why
-        FROM picked p LEFT JOIN held h USING (holding_id)
-        ORDER BY p.issuer_name, p.issuer_title
+        FROM picked p LEFT JOIN held h USING (quarter, holding_id)
+        ORDER BY p.issuer_name, p.issuer_title, p.quarter, p.holding_id
         """,
-        [quarter],
+        {"quarter": quarter},
     ).df()
 
 
@@ -318,8 +334,9 @@ def write_report(
     lines = [
         f"# Cat bond screener report: {quarter} (screener v{SCREENER_VERSION})",
         "",
-        "Rules: METHODOLOGY.md §11.4. Recall uses the rules only (R1, R2, R3, R5); R4 (identifiers "
-        "already known from Stone Ridge) would make it circular.",
+        "Rules: METHODOLOGY.md §11.4. Recall uses the rules only (R1–R3, R5–R7); R4 (identifiers "
+        "already known from Stone Ridge) would make it circular, and R7 never counts Stone Ridge's own "
+        "funds as cat bond funds.",
         "",
         "## Recall and precision on the answer key (Stone Ridge, every report in the warehouse)",
         "",
@@ -357,27 +374,29 @@ def write_report(
         f"{totals[1]:,} holdings in {totals[3]:,} funds, ${totals[4]:,} billion.",
         "",
     ]
-    judged = judged_precision(sample_path(quarter))
+    sample_file = sample_path()
+    judged = judged_precision(sample_file)
     if judged:
         precision = f"{judged['precision_low']:.0%}"
         if judged["unsure"]:
             precision += f"–{judged['precision_high']:.0%} (unsure counted as wrong / right)"
         lines += [
-            f"**Precision sample** (`{sample_path(quarter).name}`): {judged['rows']} random rule-flagged "
-            f"holdings outside Stone Ridge whose identifier is not already known. Judged: "
+            f"**Precision sample** (`{sample_file.name}`): {judged['rows']} random rule-flagged "
+            f"holdings outside Stone Ridge whose identifier is not already known, drawn from every "
+            f"period. Judged: "
             f"{judged['catbond']} cat bonds, {judged['not']} not, {judged['unsure']} unsure → precision "
             f"{precision}.",
             "",
-            md_table(judged_by_confidence(sample_path(quarter))),
+            md_table(judged_by_confidence(sample_file)),
             "",
         ]
-        sample = pd.read_csv(sample_path(quarter))
+        sample = pd.read_csv(sample_file)
         doubtful = sample[sample.judgement.isin(["not", "unsure"])]
         if len(doubtful):
             cols = ["issuer_title", "fund_name", "coupon_type", "confidence", "judgement", "judged_why"]
             lines += ["False or doubtful hits in the sample, and why:", "", md_table(doubtful[cols]), ""]
     else:
-        lines += ["_No judged precision sample for this version and quarter yet._", ""]
+        lines += [f"_No judged precision sample for screener v{SCREENER_VERSION} yet._", ""]
     lines += [
         "### Funds holding flagged bonds (largest 25 by value)",
         "",

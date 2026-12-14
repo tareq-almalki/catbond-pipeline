@@ -361,10 +361,11 @@ def market_screen(quarter: str | None, draw_sample: bool) -> int:
         scores = screen.evaluate(con)
         quarter = quarter or con.execute("SELECT MAX(quarter) FROM mart_screen").fetchone()[0]
         path = screen.write_report(con, scores, quarter, config.MARKET_OUTPUT_DIR)
-        if draw_sample:
-            out = config.MARKET_OUTPUT_DIR / f"screener_sample_{quarter}_v{screen.SCREENER_VERSION}.csv"
-            screen.sample_for_review(con, quarter).to_csv(out, index=False)
-            print(f"Sample to judge: {out} (judged copy goes to {screen.sample_path(quarter)})")
+        if draw_sample:  # from every period (v3 on)
+            name = f"screener_sample_{screen.SAMPLE_SCOPE}_v{screen.SCREENER_VERSION}.csv"
+            out = config.MARKET_OUTPUT_DIR / name
+            screen.sample_for_review(con).to_csv(out, index=False)
+            print(f"Sample to judge: {out} (judged copy goes to {screen.sample_path()})")
     print(counts)
     for s in scores:
         print(

@@ -1,7 +1,7 @@
 """Judge a screener precision sample: filing evidence first, then the results of a hand review.
 
-    python scripts/judge_screener_sample.py output/market/screener_sample_2026q3_v2.csv \
-        data/reference/screener_precision_sample_2026q3_v2.csv
+    python scripts/judge_screener_sample.py output/market/screener_sample_all_v3.csv \
+        data/reference/screener_precision_sample_all_v3.csv
 
 Judgement, in order:
 1. HAND_REVIEWED: rows the filing evidence left unsure, settled by a second review that read one public
@@ -13,7 +13,9 @@ Judgement, in order:
    reinsurance") appears among the bonds Stone Ridge files under EVENT LINKED BONDS (v1 warehouse); or
    another fund whose name says it holds cat bonds holds the same security (``dedicated_holders``); or
    the sampled holding's own fund is such a fund. Stems keep a Roman numeral after "Re", so "Kilimanjaro
-   II Re" and "Kilimanjaro III Re" stay different vehicles.
+   II Re" and "Kilimanjaro III Re" stay different vehicles. Since screener v3, a row the rules flag only
+   because a cat bond fund holds it (R7 without R1) is not judged by cat bond funds' holdings: that is
+   the rule under test, so such a row needs a Stone Ridge stem or the hand review.
 4. ``unsure``: none of the above.
 """
 
@@ -40,6 +42,25 @@ HAND_REVIEWED = {
         "(https://www.artemis.bm/deal-directory/quercus-ii-re-dac/); the filing agrees: EUR floating at "
         "13.32%. Its 2031 maturity is probably the final legal maturity, as PIMCO also reports 2031 for "
         "Quercus Re DAC where Stone Ridge reports 2027",
+    ),
+    # v3 sample: the two issuers flagged only through R7 (held by cat bond funds)
+    r"atlas capital dac": (
+        "catbond",
+        "Atlas Capital DAC Series 2024-1: SCOR's catastrophe bond for US named storm and US and Canada "
+        "earthquake, aggregate index trigger, USD 175m, risk period 1 June 2024 to 31 May 2027, issued "
+        "by an Irish vehicle created for the Series 2023-1 cat bond (SCOR press release, 30 May 2024, "
+        "https://www.scor.com/en/press-release/scor-successfully-sponsors-new-catastrophe-bond-atlas-"
+        "capital-dac-series-2024-1); the filing agrees: Irish issuer, floating 12.6 points over the "
+        "T-bill, maturing 2027-06-08",
+    ),
+    r"marlon ltd": (
+        "catbond",
+        "Marlon Ltd. (Series 2024-1): Gallatin Point Capital LLC's Florida named storm catastrophe "
+        "bond, USD 150m, May 2024, in the transaction recap of Artemis's Catastrophe Bond & ILS Market "
+        "Report Q2 2024 (p. 4; its Class A notes had an expected loss of 0.65%, p. 14), "
+        "https://www.applebyglobal.com/wp-content/uploads/catastrophe-bond-ils-market-report-q2-2024.pdf "
+        "(the deal-directory page refused automated reading); the filing agrees: Bermuda issuer, "
+        "floating about 7 points over the T-bill",
     ),
 }
 OPERATING_COMPANIES = {
@@ -83,6 +104,12 @@ def v1_stems(v1_path: Path) -> dict[str, str]:
     return out
 
 
+def r7_only(rules: str) -> bool:
+    """Flagged because a cat bond fund holds it, not for its name (screener v3's R7 without R1)."""
+    words = str(rules).split()
+    return "R7" in words and "R1" not in words
+
+
 def judge(row, known: dict[str, str]) -> tuple[str, str, str]:
     text = f"{row.issuer_name} | {row.issuer_title}".lower()
     for pattern, (verdict, why) in HAND_REVIEWED.items():
@@ -95,6 +122,12 @@ def judge(row, known: dict[str, str]) -> tuple[str, str, str]:
         s = stem(name)
         if s and s in known:
             return "catbond", f"same vehicle as Stone Ridge event-linked bond {known[s]!r}", BY_SCRIPT
+    if r7_only(row.rules):
+        why = (
+            "flagged only because cat bond funds hold it (R7), which is the evidence under test; not in "
+            f"Stone Ridge's list (held by: {row.dedicated_holders})"
+        )
+        return "unsure", why, BY_SCRIPT
     if isinstance(row.dedicated_holders, str) and row.dedicated_holders.strip():
         return "catbond", f"same security held by {row.dedicated_holders}", BY_SCRIPT
     if re.search(DEDICATED_FUND, str(row.fund_name)):
