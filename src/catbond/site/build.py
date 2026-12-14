@@ -48,6 +48,14 @@ def usd(v: float | None, unit: str = "m") -> str:
     return f"{'−' if v < 0 else ''}${abs(v) / d:,.{1 if unit == 'm' else 2}f}{unit}"
 
 
+def last_report(hb: pd.DataFrame) -> pd.DataFrame:
+    """Each fund's row from its latest report, indexed by fund_key.
+
+    Not ``groupby().last()``: that takes the last non-null value of each column separately, so a price
+    blanked in the latest report (§11.6) would show an older report's price."""
+    return hb.sort_values("report_date").groupby("fund_key").tail(1).set_index("fund_key")
+
+
 def num(v, fmt: str = "{:,.2f}") -> str:
     if v is None or (isinstance(v, float) and math.isnan(v)) or v is pd.NaT:
         return "—"
@@ -253,7 +261,7 @@ class Site:
                     first=("report_date", "min"),
                     last=("report_date", "max"),
                 )
-                .join(hb.groupby("fund_key").last()[["value_usd", "par_price", "fair_value_level"]])
+                .join(last_report(hb)[["value_usd", "par_price", "fair_value_level"]])
                 .sort_values(["last", "value_usd"], ascending=[False, False])
                 .reset_index()
             )

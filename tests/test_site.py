@@ -109,3 +109,22 @@ def test_markdown_and_charts():
 
 def test_site_is_not_in_all():
     assert "site" not in pipeline.STAGES and "site" not in pipeline.MARKET_STAGES
+
+
+def test_link_urls_cannot_break_out_of_the_attribute():
+    html, _ = to_html('[x](https://a"onmouseover=alert(1))')
+    assert 'onmouseover=alert(1)">' not in html and "&quot;" in html
+
+
+def test_last_report_keeps_a_blank_price_blank():
+    hb = pd.DataFrame(
+        {
+            "fund_key": ["F", "F"],
+            "report_date": pd.to_datetime(["2023-01-31", "2023-04-30"]),
+            "value_usd": [1.0, 2.0],
+            "par_price": [99.0, None],
+            "fair_value_level": ["2", None],
+        }
+    )
+    row = build.last_report(hb).loc["F"]
+    assert row.value_usd == 2.0 and pd.isna(row.par_price) and pd.isna(row.fair_value_level)
