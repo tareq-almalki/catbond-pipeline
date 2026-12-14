@@ -39,6 +39,10 @@ ANSWER_KEY_CIK = config.CIK
 DEDICATED_FUND = r"(?i)cat(astroph\w*)? ?bond|reinsurance|insurance[- ]linked|\bils\b"
 # The answer key's manager: its funds are never R7 evidence, so recall on Stone Ridge tests the rules.
 ANSWER_KEY_MANAGER = r"(?i)stone ridge"
+# Its registrants as the filings name them (mart_fund): Stone Ridge Trust and Stone Ridge Trust II (v1's
+# fund). Not used by the rules yet: market-dq's r7_answer_key_exclusion checks that excluding by these
+# CIKs would leave out the same funds as the name does (METHODOLOGY.md §11.4, R7).
+ANSWER_KEY_MANAGER_CIKS = ("1559992", "1581005")
 
 
 def sample_path(scope: str = SAMPLE_SCOPE, version: str = SCREENER_VERSION) -> Path:

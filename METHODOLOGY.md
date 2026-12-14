@@ -533,12 +533,16 @@ holdings.
 **Mart checks** (when `market-marts` has built them): critical, every flagged holding is in exactly one
 `mart_catbond_holding` row and the values tie (within a cent per row), with unique keys; warnings, every
 staged quarter is screened, no bond links the identifiers of two different v1 bonds, and the prices that
-funds give one bond on one report date are within 25 points of each other; info, complete and partial
-periods, how holdings were matched to bonds, and identifier detail (§11.5).
+funds give one bond on one report date are within 25 points of each other, and no mart row is priced over
+200 (`unit_priced_holdings`, §11.5); info, complete and partial periods, how holdings were matched to
+bonds, and identifier detail (§11.5). One more warning, on staging: R7's Stone Ridge exclusion leaves
+out the same funds by name as by Stone Ridge's registrant CIKs (`r7_answer_key_exclusion`, §11.4).
 
 All 28 quarters (2026-12-13, and again with screener v3): 547 checks, 0 critical failures; every Stone
 Ridge filing (28) ties to v1. Warnings: partial same-day overlaps (mostly 2019–2020) and the 14 resubmissions decided across filer agents
-(§11.2), and one cross-fund price gap (§11.5).
+(§11.2), and one cross-fund price gap (§11.5). The two warnings added on 2026-12-14
+(`unit_priced_holdings`, `r7_answer_key_exclusion`) have not been run on the full warehouse yet; on the
+committed marts the first lists 81 rows.
 
 ### 11.4 Cat bond screener (`market/screen.sql`, `screen.py`, `market-screen`)
 
@@ -597,7 +601,15 @@ spread equals this yield within 0.09 points on the median in all five reports (w
   says it holds cat bonds (cat bond, catastrophe, reinsurance, insurance-linked, ILS): Pioneer ILS
   Interval Fund, Pioneer ILS Bridge Fund, Pioneer CAT Bond Fund, Victory Pioneer CAT Bond Fund and
   Brookmont Catastrophic Bond ETF. **Stone Ridge's own funds are never R7 evidence**, so recall on Stone
-  Ridge still tests the rules rather than its own holdings. R7 stands in for R1 (it does not need a
+  Ridge still tests the rules rather than its own holdings. Stone Ridge's funds are left out by the
+  words "stone ridge" in the series name (`ANSWER_KEY_MANAGER` in `screen.py`), not by registrant, so a
+  Stone Ridge fund renamed without them, or another manager's fund named with them, would be treated
+  wrongly. The registrants are Stone Ridge Trust (CIK 1559992) and Stone Ridge Trust II (CIK 1581005,
+  v1's fund), as `mart_fund` reports them. Over the 120 funds in the marts the two ways leave out the
+  same funds (the high-yield fund and the interval fund; the Diversified Alternatives Fund's name does
+  not match the cat bond pattern), but the screener picks from every fund in the warehouse, which is not
+  in the repository, so the rule is unchanged until the DQ warning `r7_answer_key_exclusion` (§11.3)
+  confirms on the full warehouse that the two give the same set. R7 stands in for R1 (it does not need a
   vehicle name) for high confidence only, so it still needs R2, R3term and R3rate and no R5: cat bond
   funds' collateral (Treasuries, money-market funds) fails R2 and their zero-coupon notes fail R5. It
   catches cat bonds with plain names: Hypatia Ltd., Sierra Ltd., Spectrum Capital Ltd, Marlon Ltd.,
@@ -831,7 +843,11 @@ the most-reported identifier (most funds, then most holdings). Results over 28 q
   come from the largest lot. `flagged_by` is `rules` or `known_identifier` (R4 only: 280 rows, $0.65
   billion summed over reports, against 39,106 rows and $116.0 billion by the rules; v2: 1,171 R4-only
   rows). `latest_in_period` marks the report period tables use. 2,441 rows have no price (not a principal
-  amount, or no balance).
+  amount, or no balance). **`price_pct` is not a price for unit-quoted holdings**: it is value ÷ balance
+  × 100, and some funds report a count of notes or units as a principal amount (`PA`). 81 rows (6 bonds,
+  all Sector Re V series notes, 10 funds) come out between 347 and 19,157; every other priced row is at
+  most 116. They are kept as filed; the warning `unit_priced_holdings` lists them, and any use of
+  `price_pct` (mark dispersion, the 25-point gap check) should leave out rows over 200.
 - `mart_bond`: identifiers, the most-reported name, maturity, currency and coupon type, first and last
   period, number of funds, and v1's deal, class, region and peril when v1 knows the bond. **Region and
   peril come only from v1; a bond v1 does not know is unclassified, never guessed from its name.** The

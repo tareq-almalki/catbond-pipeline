@@ -15,7 +15,7 @@ from datetime import date
 import pandas as pd
 import pytest
 
-from catbond.market import ingest, marts, screen, stage
+from catbond.market import checks, ingest, marts, screen, stage
 from tests.test_screen import BULK, EARLIER_ACC, QUARTER, SR_ACC, _add_earlier_report, _mini_v1
 
 COLS = ["quarter", "holding_id", "cusip", "isin", "issuer_name", "issuer_title", "maturity_date"]
@@ -211,6 +211,19 @@ def test_a_period_is_complete_once_the_next_quarter_is_loaded(built):
     )
     marts.build_marts(con, v1_path=tmp / "v1.duckdb")
     assert con.execute("SELECT complete FROM mart_period WHERE period = '2026Q3'").fetchone() == (True,)
+
+
+def test_unit_priced_holdings_are_listed(built):
+    con, _, _ = built
+    assert checks.check_unit_priced(con).passed  # Stone Ridge's 2026-07-31 report: none
+    # a constructed row: one holding at the 19,157 Sector Re V's series notes show in the full marts
+    con.execute(
+        "UPDATE mart_catbond_holding SET price_pct = 19157.25 "
+        "WHERE bond_key = (SELECT MIN(bond_key) FROM mart_catbond_holding)"
+    )
+    result = checks.check_unit_priced(con)
+    assert (result.severity, result.passed) == ("warning", False)
+    assert "1 mart rows (1 bonds)" in result.detail and "19,157" in result.detail
 
 
 def test_outputs_and_parquet_are_repeatable(built):
