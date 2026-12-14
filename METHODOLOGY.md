@@ -352,7 +352,15 @@ against the SEC's readme and one downloaded quarter; nothing here is assumed.
 **Only fiscal-quarter-end months are public.** All 13,938 original NPORT-P submissions in 2026 Q3 report a
 date in a fiscal-quarter-end month (report month and fiscal-year-end month differ by a multiple of 3).
 Because fiscal years differ, one zip mixes report months (2026 Q3: 7,063 in June, 4,195 in July, 2,713 in
-May, and a few late filings back to 2024). Cross-fund comparisons therefore use matching report dates only.
+May, and a few late filings back to 2024). Two uses follow from this, and they differ on purpose:
+- **Comparing marks** of one bond across funds (the price-gap check in §11.3, mark dispersion) uses
+  matching report dates only: a fund's July mark and another's June mark are not the same observation.
+- **Period totals** (`mart_period`, `mart_fund_period`, §11.5) add each fund's latest report in a
+  calendar quarter, whatever its month. They therefore blend report dates within the quarter: 2026Q2 adds
+  Stone Ridge's interval fund at 2026-04-30 to most other funds at 2026-06-30. That is the only way to
+  total the market from public reports, since each fund files one public report per fiscal quarter at a
+  month its fiscal year sets; a period total is "what funds reported for that quarter", not a snapshot on
+  one day, and moves between dates within the quarter (new issues, mark changes) are mixed in.
 
 **Field formats that the staging layer must handle.**
 - **Dates** are `DD-MON-YYYY` (`29-SEP-2026`), not ISO.
@@ -619,6 +627,14 @@ settles sample rows: deal pages never feed the screener. Each row records `judge
 When rows stay unsure, precision is reported as a range, counting them as wrong and as right. Samples:
 `data/reference/screener_precision_sample_<quarter or all>_v<version>.csv`.
 
+**Report** (`market-screen` → `output/market/screener_report_<quarter>.md`, not committed): recall per
+Stone Ridge report, the precision sample, and the zip quarter's market. The market lines (holdings,
+funds and value with R4, the funds table with % of net assets, the issuer table) take each fund's latest
+current report date among the zip's filings, so a fund with two reports in one zip (a late filing
+beside the next report) is not added across report dates. Until 2026-12-14 they added every report in
+the zip and divided by the largest net assets; the report has to be rerun to pick this up. Report dates
+still differ between funds (§11).
+
 **Results, version 3** (all 28 quarters, 2019 Q4 – 2026 Q3):
 
 | Stone Ridge report | cat bonds | found, v2 | found, v3 | recall, v3 | by value, v3 |
@@ -722,7 +738,10 @@ screen → marts → dq from the cached zips; load and stage skip quarters alrea
 
 **Period.** The calendar quarter of the report date (`2026Q3`). A fund's public report covers the last
 month of each fiscal quarter, so a fund has one report per calendar quarter; where it has two (6 fund ×
-periods), period tables use the later one. A period is **complete** when the zips for its quarter and the
+periods), period tables use the later one (`latest_in_period`). Period totals therefore blend report
+dates within the quarter (2026Q2: Stone Ridge's interval fund at April 30, most funds at June 30; see
+§11, "Only fiscal-quarter-end months are public"); marks are compared across funds only on the same
+report date. A period is **complete** when the zips for its quarter and the
 next are loaded, since reports are due 60 days after the month they cover (late filings aside): 2019Q4 to
 2026Q2 are complete. 2019Q3 is partial because the SEC publishes from 2019 Q4, so only reports filed
 from October 2019 are there; 2026Q3 is partial until the 2026 Q4 zip exists.

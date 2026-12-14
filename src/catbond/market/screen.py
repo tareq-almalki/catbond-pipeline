@@ -280,31 +280,53 @@ def judged_by_confidence(path: Path) -> pd.DataFrame | None:
     return df.groupby(["confidence", "judgement"]).size().unstack(fill_value=0).reset_index()
 
 
+def _latest_reports(con: duckdb.DuckDBPyConnection, quarter: str) -> None:
+    """``_latest_report``: each fund's latest current report date among a zip quarter's filings, with its
+    net assets. A zip can hold two reports of one fund (a late filing beside the next one); market totals
+    use the later one, so a fund's holdings are not added across report dates."""
+    con.execute(
+        """
+        CREATE OR REPLACE TEMP TABLE _latest_report AS
+        SELECT fund_key, report_date, MAX(net_assets_usd) AS net_assets_usd  -- parts share net assets
+        FROM stg_filing
+        WHERE quarter = ? AND status = 'current'
+        GROUP BY fund_key, report_date
+        QUALIFY report_date = MAX(report_date) OVER (PARTITION BY fund_key)
+        """,
+        [quarter],
+    )
+
+
 def market_view(con: duckdb.DuckDBPyConnection, quarter: str, top: int = 25) -> pd.DataFrame:
-    """Funds holding flagged bonds in a quarter's filings: value, count, share of net assets."""
+    """Funds holding flagged bonds in a quarter's filings, each at its latest report date in the quarter:
+    value, count, share of net assets."""
+    _latest_reports(con, quarter)
     return con.execute(
         f"""
-        SELECT f.series_name AS fund, s.fund_key, CAST(MAX(s.report_date) AS VARCHAR) AS report_date,
+        SELECT f.series_name AS fund, s.fund_key, CAST(l.report_date AS VARCHAR) AS report_date,
                COUNT(*) AS bonds, ROUND(SUM(s.value_usd) / 1e6, 1) AS catbond_usd_m,
-               ROUND(SUM(s.value_usd) / MAX(fl.net_assets_usd) * 100, 1) AS pct_net_assets
+               ROUND(SUM(s.value_usd) / ANY_VALUE(l.net_assets_usd) * 100, 1) AS pct_net_assets
         FROM mart_screen s
+        JOIN _latest_report l USING (fund_key, report_date)
         JOIN stg_fund f USING (fund_key)
-        JOIN stg_filing fl ON fl.quarter = s.quarter AND fl.accession = s.accession
         WHERE s.quarter = ? AND s.flag
-        GROUP BY 1, 2 ORDER BY catbond_usd_m DESC LIMIT {int(top)}
+        GROUP BY 1, 2, 3 ORDER BY catbond_usd_m DESC, s.fund_key LIMIT {int(top)}
         """,
         [quarter],
     ).df()
 
 
 def top_issuers(con: duckdb.DuckDBPyConnection, quarter: str, top: int = 20) -> pd.DataFrame:
-    """Flagged holdings grouped by issuer, the name normalised so "POLESTAR RE LTD" = "Polestar Re Ltd."."""
+    """Flagged holdings grouped by issuer, the name normalised so "POLESTAR RE LTD" = "Polestar Re Ltd.",
+    each fund at its latest report date in the quarter."""
+    _latest_reports(con, quarter)
     return con.execute(
         f"""
         WITH n AS (
             SELECT trim(regexp_replace(regexp_replace(lower(issuer_name), '[^a-z0-9 ]', ' ', 'g'),
                    '\\b(ltd|limited|dac|designated activity company|pte|plc)\\b|\\s+', ' ', 'g')) AS issuer,
-                   * FROM mart_screen WHERE quarter = ? AND flag
+                   s.* FROM mart_screen s JOIN _latest_report l USING (fund_key, report_date)
+            WHERE s.quarter = ? AND s.flag
         )
         SELECT issuer, COUNT(*) AS holdings, COUNT(DISTINCT fund_key) AS funds,
                ROUND(SUM(value_usd) / 1e6, 1) AS usd_m,
@@ -315,6 +337,18 @@ def top_issuers(con: duckdb.DuckDBPyConnection, quarter: str, top: int = 20) -> 
     ).df()
 
 
+def market_totals(con: duckdb.DuckDBPyConnection, quarter: str) -> tuple[int, int, float]:
+    """Flagged holdings (with R4), funds and $ billion in a zip quarter, each fund at its latest report."""
+    _latest_reports(con, quarter)
+    n, funds, usd = con.execute(
+        """SELECT COUNT(*), COUNT(DISTINCT s.fund_key), ROUND(COALESCE(SUM(s.value_usd), 0) / 1e9, 2)
+           FROM mart_screen s JOIN _latest_report l USING (fund_key, report_date)
+           WHERE s.quarter = ? AND s.flag""",
+        [quarter],
+    ).fetchone()
+    return n, funds, usd
+
+
 def write_report(
     con: duckdb.DuckDBPyConnection, scores: list[ReportScore], quarter: str, out_dir: Path
 ) -> Path:
@@ -322,15 +356,13 @@ def write_report(
 
     out_dir.mkdir(parents=True, exist_ok=True)
     totals = con.execute(
-        """SELECT COUNT(*) FILTER (WHERE flag_rules), COUNT(*) FILTER (WHERE flag),
-                  COUNT(*) FILTER (WHERE flag_rules AND r4_known),
-                  COUNT(DISTINCT fund_key) FILTER (WHERE flag),
-                  ROUND(SUM(value_usd) FILTER (WHERE flag) / 1e9, 2),
+        """SELECT COUNT(*) FILTER (WHERE flag_rules), COUNT(*) FILTER (WHERE flag_rules AND r4_known),
                   COUNT(*) FILTER (WHERE flag_rules AND confidence = 'high'),
                   COUNT(*) FILTER (WHERE flag_rules AND confidence = 'medium')
            FROM mart_screen WHERE quarter = ?""",
         [quarter],
     ).fetchone()
+    market = market_totals(con, quarter)
     lines = [
         f"# Cat bond screener report: {quarter} (screener v{SCREENER_VERSION})",
         "",
@@ -368,10 +400,11 @@ def write_report(
     lines += [
         f"## {quarter} filings, all funds",
         "",
-        f"Flagged by the rules: {totals[0]:,} holdings ({totals[5]:,} high, {totals[6]:,} medium "
-        f"confidence), of which {totals[2]:,} carry an identifier Stone Ridge already files as "
-        f"event-linked. With R4: "
-        f"{totals[1]:,} holdings in {totals[3]:,} funds, ${totals[4]:,} billion.",
+        f"Flagged by the rules in this zip's filings: {totals[0]:,} holdings ({totals[2]:,} high, "
+        f"{totals[3]:,} medium confidence), of which {totals[1]:,} carry an identifier Stone Ridge "
+        f"already files as event-linked. Market, with R4, each fund at its latest report date in the "
+        f"zip: {market[0]:,} holdings in {market[1]:,} funds, ${market[2]:,} billion (report dates "
+        f"differ between funds: METHODOLOGY.md §11).",
         "",
     ]
     sample_file = sample_path()
@@ -398,7 +431,7 @@ def write_report(
     else:
         lines += [f"_No judged precision sample for screener v{SCREENER_VERSION} yet._", ""]
     lines += [
-        "### Funds holding flagged bonds (largest 25 by value)",
+        "### Funds holding flagged bonds (largest 25 by value, each at its latest report date in the zip)",
         "",
         md_table(market_view(con, quarter)),
         "",

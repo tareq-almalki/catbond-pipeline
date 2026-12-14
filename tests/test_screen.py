@@ -12,6 +12,7 @@ import shutil
 from pathlib import Path
 
 import duckdb
+import pandas as pd
 import pytest
 
 from catbond.market import ingest, screen, stage
@@ -156,3 +157,37 @@ def test_judged_precision_counts_unsure_both_ways(tmp_path):
     got = screen.judged_precision(p)
     assert (got["catbond"], got["not"], got["unsure"]) == (2, 1, 1)
     assert (got["precision_low"], got["precision_high"]) == (0.5, 0.75)
+
+
+# ---- two reports of one fund in one zip ------------------------------------------------------------
+EARLIER_ACC = "test-earlier-report"
+
+
+def _add_earlier_report(con, report_date: str, value_factor: float = 0.5) -> None:
+    """A constructed case on real rows: Stone Ridge's 2026-07-31 report copied as an earlier report of
+    the same fund in the same zip (as a late filing sits beside the next report), with its flagged
+    holdings at ``value_factor`` of their value. Only ``stg_filing`` and ``mart_screen`` get the copy."""
+    con.execute(
+        "INSERT INTO stg_filing SELECT * REPLACE (? AS accession, CAST(? AS DATE) AS report_date) "
+        "FROM stg_filing WHERE accession = ?",
+        [EARLIER_ACC, report_date, SR_ACC],
+    )
+    con.execute(
+        "INSERT INTO mart_screen SELECT * REPLACE (? AS accession, CAST(? AS DATE) AS report_date, "
+        "holding_id + 1000000000 AS holding_id, value_usd * ? AS value_usd) "
+        "FROM mart_screen WHERE accession = ?",
+        [EARLIER_ACC, report_date, value_factor, SR_ACC],
+    )
+
+
+def test_market_view_uses_each_funds_latest_report_in_the_zip(screened):
+    con, _ = screened
+    before = screen.market_view(con, QUARTER)
+    before_totals = screen.market_totals(con, QUARTER)
+    _add_earlier_report(con, "2026-04-30")
+    after = screen.market_view(con, QUARTER)
+    assert len(after) == 1 and after.report_date.iloc[0] == "2026-07-31"
+    pd.testing.assert_frame_equal(after, before)  # the earlier report is not added in
+    assert screen.market_totals(con, QUARTER) == before_totals
+    issuers = screen.top_issuers(con, QUARTER, top=1000)
+    assert issuers.holdings.sum() == before_totals[0]
