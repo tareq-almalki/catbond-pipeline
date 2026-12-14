@@ -4,10 +4,14 @@
   funds named for cat bonds) and rebuilds ``mart_screen``: one row per candidate holding with its
   features, the rules that fired, a confidence (high / medium / none) and ``flag_rules`` / ``flag``.
 * ``evaluate`` scores the rules against the answer key: Stone Ridge's event-linked bonds as v1 parsed them,
-  for every Stone Ridge report in the warehouse. Recall uses the rules only (R4 would be circular there).
-  Precision is exact on Stone Ridge's own rows, and estimated elsewhere from a hand-judged sample
-  (``sample_for_review``, judged in ``data/reference/screener_precision_sample_<scope>_v<version>.csv``;
-  v1 and v2 sampled 2026q3, v3 samples every period).
+  for every Stone Ridge report in the warehouse. Recall uses the rules only (R4 would be circular there),
+  and it is in-sample: v3's rules were set after reading misses on these same reports. Precision is
+  exact on Stone Ridge's own rows, and estimated elsewhere from a random sample (``sample_for_review``,
+  judged in ``data/reference/screener_precision_sample_<scope>_v<version>.csv``; v1 and v2 sampled
+  2026q3, v3 samples every period). Most verdicts are made by ``scripts/judge_screener_sample.py`` from
+  evidence that overlaps the rules (a Stone Ridge vehicle name, holdings of funds named for cat bonds),
+  and only rows it leaves unsure are read by hand, so the result is a proxy precision (METHODOLOGY.md
+  §11.4).
 """
 
 from __future__ import annotations
@@ -368,7 +372,8 @@ def write_report(
         "",
         "Rules: METHODOLOGY.md §11.4. Recall uses the rules only (R1–R3, R5–R7); R4 (identifiers "
         "already known from Stone Ridge) would make it circular, and R7 never counts Stone Ridge's own "
-        "funds as cat bond funds.",
+        "funds as cat bond funds. Recall is in-sample: the v3 rules were set after reading misses on "
+        "these same reports, so it shows fit, not performance on unseen reports.",
         "",
         "## Recall and precision on the answer key (Stone Ridge, every report in the warehouse)",
         "",
@@ -416,7 +421,8 @@ def write_report(
         lines += [
             f"**Precision sample** (`{sample_file.name}`): {judged['rows']} random rule-flagged "
             f"holdings outside Stone Ridge whose identifier is not already known, drawn from every "
-            f"period. Judged: "
+            f"period. Judged (proxy precision: most verdicts are made by script from evidence that "
+            f"overlaps the rules, METHODOLOGY.md §11.4): "
             f"{judged['catbond']} cat bonds, {judged['not']} not, {judged['unsure']} unsure → precision "
             f"{precision}.",
             "",
