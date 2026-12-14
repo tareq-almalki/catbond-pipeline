@@ -71,7 +71,7 @@ def test_dispersion_matches_the_marts(con):
 
 def test_market_ian_matches_v1_and_the_fund_pipeline(con):
     """Each fund's own window; Stone Ridge's dollar impact is v1's (METHODOLOGY §8: 74 bonds, -1.53% of net
-    assets on 2022-07-31 -> 2022-10-31); the others match ``fund`` (§11.6)."""
+    assets on 2022-07-31 -> 2022-10-31); the others are pinned to the figures ``fund`` gave (§11.6)."""
     ian = analytics.market_ian(con)
     f = ian.funds.set_index("fund_key")
     assert str(f.loc[SR, "pre_date"]) == "2022-07-31" and str(f.loc[SR, "post_date"]) == "2022-10-31"
