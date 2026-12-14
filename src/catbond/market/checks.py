@@ -16,6 +16,9 @@
 | 10 | holdings total within 0.5×–2× of net assets for ≥ 95% of current filings | warning |
 | 11 | amendments, resubmissions, multi-part reports, filings without holdings | info |
 | 12 | Stone Ridge: staged holdings match v1's XML side, and no v1 XML filing is missing | critical |
+| 13 | marts (when built): every flagged holding in exactly one mart row, values tie, keys unique | critical |
+| 14 | marts cover every staged quarter; a bond linked to 2+ v1 bonds; price gaps > 25 pts | warning |
+| 15 | periods complete or partial; how holdings were matched to bonds; identifier detail | info |
 """
 
 from __future__ import annotations
@@ -353,6 +356,172 @@ def check_versions(con) -> list[MarketCheck]:
     ]
 
 
+# ---- marts ---------------------------------------------------------------------------------------
+MARK_GAP_POINTS = 25.0  # same bond, same report date: price gaps between funds above this get a look
+MATURITY_GAP_DAYS = 366  # one bond key reported with maturities further apart than this
+
+
+def _has_table(con, name: str) -> bool:
+    sql = "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = ?"
+    return bool(_rows(con, sql, [name])[0][0])
+
+
+def check_marts(con) -> list[MarketCheck]:
+    """Checks on the marts, when ``market-marts`` has built them (none otherwise)."""
+    if not _has_table(con, "mart_catbond_holding"):
+        return []
+    out: list[MarketCheck] = []
+    n_flag, usd_flag = _rows(con, "SELECT COUNT(*), COALESCE(SUM(value_usd), 0) FROM mart_screen WHERE flag")[
+        0
+    ]
+    n_lots, usd_mart, n_rows = _rows(
+        con,
+        "SELECT COALESCE(SUM(n_lots), 0), COALESCE(SUM(value_usd), 0), COUNT(*) FROM mart_catbond_holding",
+    )[0]
+    unmapped = _rows(
+        con,
+        "SELECT COUNT(*) FROM mart_screen s ANTI JOIN mart_holding_bond b USING (quarter, holding_id) "
+        "WHERE s.flag",
+    )[0][0]
+    dupes = _rows(
+        con,
+        "SELECT COUNT(*) FROM (SELECT 1 FROM mart_catbond_holding "
+        "GROUP BY fund_key, report_date, bond_key HAVING COUNT(*) > 1)",
+    )[0][0]
+    tol = 0.01 * max(n_rows, 1)  # each mart row's value is rounded to the cent
+    out.append(
+        MarketCheck(
+            "marts_tie_to_screener",
+            "critical",
+            n_lots == n_flag and abs(usd_mart - usd_flag) <= tol and unmapped == 0 and dupes == 0,
+            f"{n_flag:,} flagged holdings (${usd_flag / 1e9:,.3f}bn) → {n_rows:,} fund × report × bond rows "
+            f"holding {n_lots:,} lots (${usd_mart / 1e9:,.3f}bn; gap ${usd_mart - usd_flag:,.2f}); "
+            f"{unmapped:,} flagged holdings without a bond key; {dupes:,} duplicate keys. Rebuild with "
+            f"market-screen then market-marts if this fails after a re-stage.",
+        )
+    )
+    staged = {r[0] for r in _rows(con, "SELECT DISTINCT quarter FROM stg_holding_all")}
+    screened = {r[0] for r in _rows(con, "SELECT DISTINCT quarter FROM mart_screen")}
+    missing = sorted(staged - screened)
+    out.append(
+        MarketCheck(
+            "marts_cover_staged_quarters",
+            "warning",
+            not missing,
+            f"every staged quarter ({len(staged)}) is screened"
+            if not missing
+            else f"staged but not screened (run market-screen, market-marts): {_list(missing)}",
+        )
+    )
+    two_v1 = _rows(
+        con,
+        """
+        WITH b AS (
+            SELECT DISTINCT h.bond_key, s.cusip, s.isin
+            FROM mart_holding_bond h JOIN mart_screen s USING (quarter, holding_id)
+        )
+        SELECT b.bond_key, list_sort(list_distinct(LIST(v.bond_id)))
+        FROM b JOIN ref_v1_bond v ON v.bond_id = b.bond_key OR v.cusip = b.cusip OR v.isin = b.isin
+        GROUP BY b.bond_key HAVING COUNT(DISTINCT v.bond_id) > 1 ORDER BY 1
+        """,
+    )
+    out.append(
+        MarketCheck(
+            "bond_identity_conflicts",
+            "warning",
+            not two_v1,
+            "no bond links identifiers of two different v1 bonds"
+            if not two_v1
+            else f"{len(two_v1)} bonds link identifiers of 2+ v1 bonds: "
+            + _list(f"{b}: {ids}" for b, ids in two_v1),
+        )
+    )
+    multi = _rows(con, "SELECT COUNT(*) FROM mart_bond WHERE len(cusips) > 1 OR len(isins) > 1")[0][0]
+    ignored = _rows(
+        con,
+        "SELECT COUNT(*), COUNT(DISTINCT bond_key) FROM mart_holding_bond WHERE ignored_id IS NOT NULL",
+    )[0]
+    spread = _rows(
+        con,
+        f"""
+        SELECT COUNT(*) FROM (
+            SELECT bond_key FROM mart_catbond_holding GROUP BY bond_key
+            HAVING date_diff('day', MIN(maturity_date), MAX(maturity_date)) > {MATURITY_GAP_DAYS})
+        """,
+    )[0][0]
+    out.append(
+        MarketCheck(
+            "bond_identity_detail",
+            "info",
+            True,
+            f"{multi:,} bonds reported under 2+ CUSIP-field values or ISINs (internal IDs in the CUSIP "
+            f"field, Reg S and 144A numbers, all linked through a shared identifier); {ignored[0]:,} "
+            f"holdings ({ignored[1]:,} bonds) whose US/CA ISIN contradicted their CUSIP, matched by the "
+            f"one whose check digit holds (the CUSIP when both do); {spread:,} bonds reported with "
+            f"maturities more than {MATURITY_GAP_DAYS} days apart "
+            "(scheduled versus final or extended maturity)",
+        )
+    )
+    gaps = _rows(
+        con,
+        f"""
+        SELECT bond_key, report_date, COUNT(*) AS funds, MIN(price_pct), MAX(price_pct)
+        FROM mart_catbond_holding
+        WHERE price_pct IS NOT NULL
+        GROUP BY bond_key, report_date
+        HAVING COUNT(*) > 1 AND MAX(price_pct) - MIN(price_pct) > {MARK_GAP_POINTS}
+        ORDER BY MAX(price_pct) - MIN(price_pct) DESC
+        """,
+    )
+    pairs = _rows(
+        con,
+        "SELECT COUNT(*) FROM (SELECT 1 FROM mart_catbond_holding WHERE price_pct IS NOT NULL "
+        "GROUP BY bond_key, report_date HAVING COUNT(*) > 1)",
+    )[0][0]
+    out.append(
+        MarketCheck(
+            "cross_fund_price_gaps",
+            "warning",
+            not gaps,
+            f"{len(gaps):,} of {pairs:,} bond × report dates held by 2+ funds have prices more than "
+            f"{MARK_GAP_POINTS:g} points apart: "
+            + _list(f"{b} {d}: {n} funds {lo:.1f}–{hi:.1f}" for b, d, n, lo, hi in gaps),
+        )
+    )
+    periods = _rows(con, "SELECT period, complete FROM mart_period ORDER BY period")
+    done = [p for p, c in periods if c]
+    partial = [p for p, c in periods if not c]
+    out.append(
+        MarketCheck(
+            "mart_periods",
+            "info",
+            True,
+            f"{len(done)} complete periods ({done[0] if done else '-'}–{done[-1] if done else '-'}); "
+            f"partial: {_list(partial)}",
+        )
+    )
+    methods = _rows(
+        con,
+        "SELECT id_method, COUNT(*), SUM(value_usd) FROM mart_catbond_holding GROUP BY 1 ORDER BY 2 DESC",
+    )
+    double = _rows(
+        con,
+        "SELECT COUNT(*) FROM (SELECT DISTINCT fund_key, period FROM mart_catbond_holding "
+        "WHERE NOT latest_in_period)",
+    )[0][0]
+    out.append(
+        MarketCheck(
+            "bond_matching",
+            "info",
+            True,
+            "; ".join(f"{m}: {n:,} rows (${v / 1e6:,.0f}m)" for m, n, v in methods)
+            + f"; {double:,} fund × periods with an earlier report in the same period "
+            "(left out of period totals)",
+        )
+    )
+    return out
+
+
 # ---- tie to v1 -----------------------------------------------------------------------------------
 def _sql_str(value: str) -> str:
     """A SQL string literal (single quotes doubled), for statements that take no parameters (ATTACH)."""
@@ -379,18 +548,33 @@ tot AS (
 -- Bulk values per identifier, so a security held in two lots is one value (no double counting).
 by_cusip AS (SELECT accession, cusip, SUM(value_usd) AS v FROM b WHERE cusip IS NOT NULL GROUP BY ALL),
 by_isin AS (SELECT accession, isin, SUM(value_usd) AS v FROM b WHERE isin IS NOT NULL GROUP BY ALL),
+-- CUSIPs that Stone Ridge's rows, in any filing, report with exactly one ISIN. Some filings drop a bond's
+-- CUSIP (000000000) but keep its ISIN, while v1 keys the bond by the CUSIP it saw elsewhere.
+link AS (
+    SELECT cusip, MIN(isin) AS isin FROM b WHERE cusip IS NOT NULL AND isin IS NOT NULL
+    GROUP BY cusip HAVING COUNT(DISTINCT isin) = 1
+),
+-- v1 row → bulk value, by the first that matches: v1's CUSIP; v1's ISIN; v1's bond_id as a CUSIP or as an
+-- ISIN (v1's bond_id is the CUSIP, else the ISIN); the one ISIN linked to v1's bond_id.
 m AS (
     SELECT v.accession, v.xml_value_usd,
            CASE WHEN c.cusip IS NOT NULL THEN 'cusip:' || c.cusip
                 WHEN i.isin IS NOT NULL THEN 'isin:' || i.isin
-                WHEN k.cusip IS NOT NULL THEN 'cusip:' || k.cusip END AS match_key,
-           COALESCE(c.v, i.v, k.v) AS bulk_value
+                WHEN k.cusip IS NOT NULL THEN 'cusip:' || k.cusip
+                WHEN j.isin IS NOT NULL THEN 'isin:' || j.isin
+                WHEN l.isin IS NOT NULL THEN 'isin:' || l.isin END AS match_key,
+           COALESCE(c.v, i.v, k.v, j.v, l.v) AS bulk_value
     FROM v1.v_catbond_holdings v
     JOIN acc USING (accession)
     LEFT JOIN by_cusip c ON c.accession = v.accession AND c.cusip = v.cusip
     LEFT JOIN by_isin i ON c.cusip IS NULL AND i.accession = v.accession AND i.isin = v.isin
     LEFT JOIN by_cusip k ON c.cusip IS NULL AND i.isin IS NULL AND k.accession = v.accession
          AND k.cusip = v.bond_id
+    LEFT JOIN by_isin j ON c.cusip IS NULL AND i.isin IS NULL AND k.cusip IS NULL
+         AND j.accession = v.accession AND j.isin = v.bond_id
+    LEFT JOIN link ON link.cusip = v.bond_id
+    LEFT JOIN by_isin l ON c.cusip IS NULL AND i.isin IS NULL AND k.cusip IS NULL AND j.isin IS NULL
+         AND l.accession = v.accession AND l.isin = link.isin
 ),
 -- v1 rows that matched the same bulk identifier (v1 keeps lots as bond_id, bond_id~2, ...) are summed.
 cb AS (
@@ -435,7 +619,8 @@ def check_v1_tie(con, v1_path: Path | None = None) -> list[MarketCheck]:
     The bulk data is the N-PORT XML, so it is compared with v1's XML side only: holdings that carry an
     XML value plus the XML holdings v1 logs as ``xml_unmatched`` (no row in the printed schedule, such as
     a money-market fund). Per shared accession: holding count, total value, and each v1 cat bond with an
-    XML value found in the bulk rows (CUSIP, else ISIN, else a CUSIP-like bond_id) within $1, values
+    XML value found in the bulk rows (CUSIP, else ISIN, else v1's bond_id as a CUSIP or ISIN, else the one
+    ISIN that Stone Ridge's rows report with that bond_id as CUSIP in other filings) within $1, values
     summed per identifier on both sides. Cat bonds that v1 knows only from the printed schedule have no
     XML value and cannot be in the bulk data; they are counted in the detail, not failed. A v1 XML
     accession filed in a quarter that is loaded but missing from the bulk data's current holdings fails.
@@ -499,6 +684,7 @@ ALL_CHECKS = [
     check_holdings_vs_net_assets,
     check_versions,
     check_v1_tie,
+    check_marts,
 ]
 
 

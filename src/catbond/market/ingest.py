@@ -8,6 +8,9 @@
   ``raw_<table>``: every column as text exactly as filed, empty fields as NULL, plus ``quarter`` and
   ``source_file``. A quarter is replaced in one transaction, so
   loading it again gives the same rows.
+* ``load_quarters_isolated`` loads each quarter that needs it (``quarters_to_load``: not loaded yet,
+  a different zip from the one loaded, or an incomplete load) in its own Python process, as staging
+  does: one process per quarter kept load times flat (19–47 s for each of 24 quarters).
 
 Each load also counts the newlines in the file it read, so the data-quality step can compare the rows
 loaded with the rows in the file (``market_load_log``).
@@ -15,11 +18,15 @@ loaded with the rows in the file (``market_load_log``).
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import io
 import json
 import logging
+import os
 import re
+import subprocess
+import sys
 import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
@@ -391,6 +398,65 @@ def load_quarter(
     return counts
 
 
+def quarters_to_load(
+    con: duckdb.DuckDBPyConnection, quarters: list[str], bulk_dir: Path | None = None
+) -> list[str]:
+    """Those of ``quarters`` that are not loaded, were loaded from a different zip (SHA-256 in the
+    download sidecar against the one logged at load), or whose last load did not cover every table or
+    every row of the file."""
+    ensure_raw_schema(con)
+    logged = {
+        q: (sha, ok)
+        for q, sha, ok in con.execute(
+            """
+            SELECT quarter, MIN(zip_sha256),
+                   COUNT(DISTINCT table_name) = ? AND COUNT(DISTINCT zip_sha256) = 1
+                   AND BOOL_AND(rows_loaded = file_rows)
+            FROM market_load_log GROUP BY quarter
+            """,
+            [len(RAW_TABLES)],
+        ).fetchall()
+    }
+    todo = []
+    for q in quarters:
+        sidecar = sidecar_path(zip_path(q, bulk_dir))
+        recorded = None
+        if sidecar.is_file():
+            recorded = json.loads(sidecar.read_text(encoding="utf-8")).get("sha256")
+        sha, ok = logged.get(q, (None, False))
+        if not ok or recorded is None or sha != recorded:
+            todo.append(q)
+    return todo
+
+
+def load_quarters_isolated(
+    quarters: list[str],
+    db_path: Path | str | None = None,
+    bulk_dir: Path | None = None,
+    full: bool = False,
+) -> list[str]:
+    """Load each quarter that needs it (all of ``quarters`` with ``full``) in a fresh Python process.
+    Returns the quarters loaded. A failed quarter stops the run; its earlier rows stay as they were,
+    since each load is one transaction."""
+    db_path = Path(db_path or config.MARKET_WAREHOUSE_PATH)
+    if full:
+        todo = list(quarters)
+    else:
+        with connect(db_path) as con:
+            todo = quarters_to_load(con, quarters, bulk_dir)
+    env = dict(os.environ)
+    src = str(Path(__file__).resolve().parents[2])  # so the child imports this same catbond package
+    env["PYTHONPATH"] = os.pathsep.join(p for p in (src, env.get("PYTHONPATH")) if p)
+    for quarter in todo:
+        cmd = [sys.executable, "-m", "catbond.market.ingest", "--db", str(db_path), "--quarter", quarter]
+        if bulk_dir:
+            cmd += ["--bulk-dir", str(bulk_dir)]
+        result = subprocess.run(cmd, env=env, check=False)
+        if result.returncode:
+            raise RuntimeError(f"Loading {quarter} failed (exit {result.returncode})")
+    return todo
+
+
 def connect(path: Path | str | None = None, read_only: bool = False) -> duckdb.DuckDBPyConnection:
     path = Path(path or config.MARKET_WAREHOUSE_PATH)
     if not read_only:
@@ -398,3 +464,22 @@ def connect(path: Path | str | None = None, read_only: bool = False) -> duckdb.D
     con = duckdb.connect(str(path), read_only=read_only)
     con.execute("SET enable_progress_bar = false")
     return con
+
+
+def _main(argv: list[str] | None = None) -> int:
+    """Child-process entry for ``load_quarters_isolated``: load one quarter, then exit."""
+    parser = argparse.ArgumentParser(prog="catbond.market.ingest")
+    parser.add_argument("--db", required=True)
+    parser.add_argument("--quarter", required=True)
+    parser.add_argument("--bulk-dir")
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    bulk_dir = Path(args.bulk_dir) if args.bulk_dir else None
+    with connect(args.db) as con:
+        counts = load_quarter(con, args.quarter, bulk_dir=bulk_dir)
+    print(args.quarter, ", ".join(f"{t} {n:,}" for t, n in counts.items()))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(_main())

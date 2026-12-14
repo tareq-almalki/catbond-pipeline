@@ -126,10 +126,17 @@ def _answer_key(con: duckdb.DuckDBPyConnection, v1_path: Path) -> None:
                        FROM stg_holding WHERE cik = '{ANSWER_KEY_CIK}'),
             v AS (SELECT accession, bond_id, cusip, isin FROM v1.v_catbond_holdings
                   WHERE xml_value_usd IS NOT NULL AND accession IN (SELECT accession FROM b)),
+            -- A CUSIP Stone Ridge reports with exactly one ISIN in any filing: some filings drop the
+            -- CUSIP and keep the ISIN, while v1 keys the bond by the CUSIP (same rule as market-dq's tie).
+            link AS (SELECT cusip, MIN(isin) AS isin FROM b WHERE cusip IS NOT NULL AND isin IS NOT NULL
+                     GROUP BY cusip HAVING COUNT(DISTINCT isin) = 1),
+            v2 AS (SELECT v.*, link.isin AS linked_isin FROM v LEFT JOIN link ON link.cusip = v.bond_id),
             m AS (
                 SELECT DISTINCT b.holding_id, b.quarter
-                FROM v JOIN b ON b.accession = v.accession
-                 AND (b.cusip = v.cusip OR b.isin = v.isin OR (v.cusip IS NULL AND b.cusip = v.bond_id))
+                FROM v2 v JOIN b ON b.accession = v.accession
+                 AND (b.cusip = v.cusip OR b.isin = v.isin
+                      OR (v.cusip IS NULL AND (b.cusip = v.bond_id OR b.isin = v.bond_id))
+                      OR (v.cusip IS NULL AND v.isin IS NULL AND b.isin = v.linked_isin))
             )
             SELECT b.*, m.holding_id IS NOT NULL AS is_catbond
             FROM b LEFT JOIN m USING (quarter, holding_id)

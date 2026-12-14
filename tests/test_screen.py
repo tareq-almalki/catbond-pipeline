@@ -23,19 +23,27 @@ QUARTER = "2026q3"
 SR_ACC = "0001193125-26-407010"
 
 
-def _mini_v1(path: Path, extra_known: list[str] = ()) -> Path:
-    """A v1-shaped warehouse holding only Stone Ridge's 2026-07-31 event-linked bonds."""
-    with ANSWER_KEY.open(encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
+def _mini_v1(path: Path, extra_known: list[str] = (), answer_keys: tuple[Path, ...] = (ANSWER_KEY,)) -> Path:
+    """A v1-shaped warehouse holding only Stone Ridge's event-linked bonds in the given reports (default:
+    2026-07-31)."""
+    rows = []
+    for key in answer_keys:
+        with key.open(encoding="utf-8") as fh:
+            rows += list(csv.DictReader(fh))
     v1 = duckdb.connect(str(path))
     v1.execute("CREATE TABLE bonds (section TEXT, bond_id TEXT, cusip TEXT, isin TEXT)")
     v1.execute(
         "CREATE TABLE v_catbond_holdings "
         "(accession TEXT, bond_id TEXT, cusip TEXT, isin TEXT, xml_value_usd DOUBLE)"
     )
+    seen: set[str] = set()
     for r in rows:
         cusip, isin = r["cusip"] or None, r["isin"] or None
-        v1.execute("INSERT INTO bonds VALUES ('EVENT LINKED BONDS', ?, ?, ?)", [r["bond_id"], cusip, isin])
+        if r["bond_id"] not in seen:
+            seen.add(r["bond_id"])
+            v1.execute(
+                "INSERT INTO bonds VALUES ('EVENT LINKED BONDS', ?, ?, ?)", [r["bond_id"], cusip, isin]
+            )
         v1.execute(
             "INSERT INTO v_catbond_holdings VALUES (?, ?, ?, ?, ?)",
             [r["accession"], r["bond_id"], cusip, isin, float(r["xml_value_usd"])],

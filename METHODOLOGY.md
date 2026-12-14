@@ -433,10 +433,15 @@ cannot rely on asset category, issuer type, domicile and an "Re" name alone.
 - `market_load_log` records, per quarter and table, the rows loaded, the data rows counted in the file
   as it streamed past (newlines), missing columns and the zip's SHA-256.
 - 2026 Q3 loads in about 30 seconds; loading it twice gave identical counts in every table.
+- `market-load` loads each quarter in its own Python process, as staging does (§11.2), and skips a
+  quarter already loaded from the same zip: the SHA-256 in the zip's download sidecar equals the one
+  logged at load, and every table's rows equal the file's. `--full` reloads them all. The 24 older
+  quarters took 19–47 s each (about 12 minutes), and every table's rows equalled its file's, with no
+  documented column missing back to 2019 Q4. 28 quarters make a 31.5 GB warehouse.
 
 ### 11.2 Staging layer (`market/stage.sql`)
 
-`market-stage` types each quarter once into `stg_identifier` and `stg_holding_all` (a quarter is redone when its raw rows are reloaded or the staging SQL changes; `--full` redoes all), then rebuilds the small filing tables from every quarter; `stg_holding` is a view of current filings' holdings. Each quarter is typed in its own Python process: in one process, staging quarter after quarter on Windows got slower every time (14 s first, 60 s fifth for the same quarter), while separate processes take 10–13 s each. 4 quarters: about 1 minute from scratch, 5 seconds when nothing changed. A DQ check fails while any loaded quarter is unstaged. If a quarter fails to stage, the filing tables and the `stg_holding` view are still rebuilt from the quarters that did, so `market-dq` runs and reports the failed quarter.
+`market-stage` types each quarter once into `stg_identifier` and `stg_holding_all` (a quarter is redone when its raw rows are reloaded or the staging SQL changes; `--full` redoes all), then rebuilds the small filing tables from every quarter; `stg_holding` is a view of current filings' holdings. Each quarter is typed in its own Python process: in one process, staging quarter after quarter on Windows got slower every time (14 s first, 60 s fifth for the same quarter), while separate processes take 10–13 s each. 4 quarters: about 1 minute from scratch, 5 seconds when nothing changed; the 24 older quarters added later took 7 min 20 s (11–17 s each). A DQ check fails while any loaded quarter is unstaged. If a quarter fails to stage, the filing tables and the `stg_holding` view are still rebuilt from the quarters that did, so `market-dq` runs and reports the failed quarter.
 
 - **Types.** Dates `DD-MON-YYYY` → DATE; amounts → DOUBLE; `Y`/`N` → BOOLEAN; `N/A` and blanks → NULL.
   CUSIP: 8 characters plus a check digit, letters, digits and the private-placement characters `*`, `@`,
@@ -465,6 +470,11 @@ cannot rely on asset category, issuer type, domicile and an "Re" name alone.
   reports. Re-counted after the `share_a` fix (full re-stage, 2026-12-13): unchanged. In all four loaded
   quarters the old and new rules mark exactly the same filings as resubmitted (8, 14, 25 and 7), no
   filing is undated, and every resubmission was decided between filings from the same filer agent.
+  With all 28 quarters loaded, an amendment filed in a later quarter supersedes the original filed
+  earlier, so older quarters count more superseded filings than they did alone (2024 Q3: 22 with four
+  quarters loaded, 61 with all 28); 2026 Q3, the latest, is unchanged. Across 28 quarters, 14
+  resubmissions were decided between filings from different filer agents (the order by accession
+  number is a guess there); none is a filing of a fund that holds cat bonds.
 - **`stg_identifier`**: IDENTIFIERS collapsed to one row per (quarter, holding): the ISIN (the lowest if
   a holding ever had two; none did in 2026 Q3), ticker and other identifier.
 - **`stg_holding`**: holdings of current filings only, typed, with the ISIN and the DEBT_SECURITY fields
@@ -486,8 +496,13 @@ submission; every filing has a fund key and report date; and the Stone Ridge tie
 **XML side only**: v1 holdings that carry an XML value, plus the XML holdings v1 logs as `xml_unmatched`
 (no row in the printed schedule, such as a money fund). For each accession in both warehouses: the
 holding count and total value (within $1) equal v1's XML side, and every v1 cat bond that has an XML
-value is found in the bulk rows (by CUSIP, else ISIN, else a CUSIP-like `bond_id`) with the same value
-within $1. Values are summed per identifier on both sides first, so a security held in two lots (two
+value is found in the bulk rows with the same value within $1. A v1 cat bond is found by its CUSIP, else
+its ISIN, else v1's `bond_id` read as a CUSIP or as an ISIN (v1's `bond_id` is the CUSIP, else the ISIN),
+else the one ISIN that Stone Ridge's bulk rows, in any filing, report beside that `bond_id` as CUSIP. The
+last two came from the backfill: v1 keys Skyline Re 2017-1 Class 2 by its ISIN and keeps no CUSIP or ISIN
+column for it (2019-10-31, 2020-01-31), and in 2023 Stone Ridge's filings drop the CUSIP (`000000000`)
+of two written-down bonds that v1 keys by it (Espada Reinsurance 2016-1 Class 20, Resilience Re Series
+1711A) while every earlier filing reports it beside the ISIN. Values are summed per identifier on both sides first, so a security held in two lots (two
 bulk rows, v1 rows `bond_id` and `bond_id~2`) is compared once. Cat bonds v1 knows only from the printed
 schedule have no XML value and cannot be in the bulk data; they are counted in the detail, not failed,
 so this check does **not** say every v1 cat bond is in the bulk data. A v1 XML filing whose filing date
@@ -506,6 +521,16 @@ holdings.
 
 2026 Q3 result: 25 checks, 0 critical failures. The one warning is Monetta Fund's same-day correction
 (83% overlap), which staging treats as a resubmission, as intended.
+
+**Mart checks** (when `market-marts` has built them): critical, every flagged holding is in exactly one
+`mart_catbond_holding` row and the values tie (within a cent per row), with unique keys; warnings, every
+staged quarter is screened, no bond links the identifiers of two different v1 bonds, and the prices that
+funds give one bond on one report date are within 25 points of each other; info, complete and partial
+periods, how holdings were matched to bonds, and identifier detail (§11.5).
+
+All 28 quarters (2026-12-13): 547 checks, 0 critical failures; every Stone Ridge filing (28) ties to v1.
+Warnings: partial same-day overlaps (mostly 2019–2020) and the 14 resubmissions decided across filer agents
+(§11.2), and one cross-fund price gap (§11.5).
 
 ### 11.4 Cat bond screener (`market/screen.sql`, `screen.py`, `market-screen`)
 
@@ -550,7 +575,8 @@ spread equals this yield within 0.09 points on the median in all five reports (w
 
 **Scoring.** Recall uses the rules only (R4 excluded) on Stone Ridge's own reports: the answer key is
 every bond v1 parsed from the printed schedule's event-linked section that also has an XML value, matched
-to the bulk row by CUSIP, ISIN or bond ID (all 1,220 match). Precision outside Stone Ridge comes from a
+to the bulk row as in the v1 tie (§11.3): CUSIP, ISIN, v1's bond ID as CUSIP or ISIN, or the one ISIN
+Stone Ridge reports beside that bond ID elsewhere (all 4,189 match, in 28 reports). Precision outside Stone Ridge comes from a
 random sample of 100 rule-flagged holdings in other funds whose identifier is not already known to v1 (the
 rows where errors can hide), drawn with a fixed seed per version. `scripts/judge_screener_sample.py`
 judges each row from filing evidence: `catbond` if the same vehicle (name stem, such as "polestar re"; a
@@ -564,19 +590,69 @@ screener. Each row records `judged_why` and `judged_by`. When rows stay unsure, 
 range, counting them as wrong and as right. Samples:
 `data/reference/screener_precision_sample_<quarter>_v<version>.csv`.
 
-**Results, version 2** (4 quarters loaded; 2026 Q3 sample):
+**Results, version 2** (all 28 quarters, 2019 Q4 – 2026 Q3; rules set on 2026 Q3):
 
-| Stone Ridge report | cat bonds | found by rules | recall | recall by value | precision on Stone Ridge rows |
-|---|---|---|---|---|---|
-| 2024-07-31 | 187 | 185 | 98.9% | 99.8% | 100% |
-| 2025-07-31 | 247 | 245 | 99.2% | 99.9% | 100% |
-| 2026-01-31 | 246 | 245 | 99.6% | 99.9% | 100% |
-| 2026-04-30 | 267 | 265 | 99.3% | 99.7% | 100% |
-| 2026-07-31 | 273 | 272 | 99.6% | 99.9% | 100% |
+| Stone Ridge report | cat bonds | found by rules | recall | recall by value |
+|---|---|---|---|---|
+| 2019-10-31 | 112 | 100 | 89.3% | 87.7% |
+| 2020-01-31 | 108 | 97 | 89.8% | 89.9% |
+| 2020-04-30 | 118 | 107 | 90.7% | 92.1% |
+| 2020-07-31 | 118 | 106 | 89.8% | 95.1% |
+| 2020-10-31 | 121 | 109 | 90.1% | 95.1% |
+| 2021-01-31 | 113 | 105 | 92.9% | 96.5% |
+| 2021-04-30 | 104 | 96 | 92.3% | 95.8% |
+| 2021-07-31 | 95 | 88 | 92.6% | 95.9% |
+| 2021-10-31 | 90 | 84 | 93.3% | 95.2% |
+| 2022-01-31 | 79 | 75 | 94.9% | 96.1% |
+| 2022-04-30 | 70 | 66 | 94.3% | 95.1% |
+| 2022-07-31 | 76 | 72 | 94.7% | 94.7% |
+| 2022-10-31 | 85 | 79 | 92.9% | 92.3% |
+| 2023-01-31 | 93 | 88 | 94.6% | 94.2% |
+| 2023-04-30 | 106 | 99 | 93.4% | 93.9% |
+| 2023-07-31 | 127 | 122 | 96.1% | 99.4% |
+| 2023-10-31 | 138 | 133 | 96.4% | 99.4% |
+| 2024-01-31 | 154 | 144 | 93.5% | 97.8% |
+| 2024-04-30 | 187 | 180 | 96.3% | 98.6% |
+| 2024-07-31 | 187 | 185 | 98.9% | 99.8% |
+| 2024-10-31 | 188 | 186 | 98.9% | 99.8% |
+| 2025-01-31 | 206 | 204 | 99.0% | 99.8% |
+| 2025-04-30 | 231 | 229 | 99.1% | 99.8% |
+| 2025-07-31 | 247 | 245 | 99.2% | 99.9% |
+| 2025-10-31 | 250 | 248 | 99.2% | 99.9% |
+| 2026-01-31 | 246 | 245 | 99.6% | 99.9% |
+| 2026-04-30 | 267 | 265 | 99.3% | 99.7% |
+| 2026-07-31 | 273 | 272 | 99.6% | 99.9% |
 
-The 2024-07-31 report is the holdout: the rules were set on 2026 Q3. Misses: Hypatia Ltd. and Vita
-Capital VI (names without "Re"), and three new bonds reported at a 0% coupon (Bayou Re 2026-1 A,
-Hestia Re 2026-1 C, Sanders Re III 2026-3 A), which R5 excludes along with the sidecar notes.
+In total 4,029 of 4,189 (96.2%). Recall holds at 98.9–99.6% (99.7–99.9% by value) from 2024-07-31 on, but
+the rules were tuned on recent filings and **fall below the 95% target in 16 of the 28 reports by count
+(7 by value), all before mid-2024**: 89.3–96.4% from 2019-10-31 to 2024-04-30. The 160 misses:
+- **96 have no "Re" or "Reinsurance" in the name**, the older vehicles named "… Capital" or a plain
+  name: Hypatia Ltd. (36 report rows), Atlas Capital UK 2019 PLC (15), Vita Capital VI (13), Spectrum
+  Capital (10), Horse Capital I DAC (9), Sierra Ltd. (7) and Atlas IX Capital DAC (6); $325 million summed
+  over the reports.
+- **58 carry no coupon** (R5; $65 million): Resilience Re's private series notes (1711A ×19, 1741A ×8),
+  Matterhorn Re (13), Residential Re (5), White Rock Insurance (SAC) (4), and bonds reported at 0% before
+  their first coupon (Bayou Re 2026-1 A, Hestia Re 2026-1 C, Sanders Re III 2026-3 A and others).
+- 5 have "Reinsurance" but not in a vehicle form and fail the rate test (Loma Reinsurance (Bermuda)
+  Ltd); 1 (Fuchsia 2023-1, London Bridge 2 PCC) matures 99 months out, past R3's 96.
+
+A rule for "Capital" names is not obvious: "Capital … Ltd/plc" floating notes in 2021 Q3 are mostly
+company debt (BP Capital Markets plc, 32 holdings; Neon Capital's notes on Iraq), so "Capital" would need
+a year or Roman numeral after it (Atlas Capital UK 2019, Vita Capital VI, Horse Capital I), and Hypatia,
+Spectrum and Sierra would still be missed. Any such change is a new version with a new precision sample.
+Bonds Stone Ridge has held are flagged anyway through R4 (`flag`), wherever they are held; the gap is
+older bonds of this kind that Stone Ridge never held.
+
+On Stone Ridge's rows the rules flag 4,030 holdings and 4,029 are in the answer key. The other is
+Kilimanjaro III Re 2019-1 Class A-1 on 2024-10-31 ($12.8 million), which v1 files as event-linked in
+every other report but logged as `xml_unmatched` here (the XML lists it, v1 found no printed-schedule
+row), so it is a cat bond the answer key misses, not a false hit.
+
+Precision has been sampled only in 2026 Q3. Looking at the largest older flags v1 does not know (before
+2024) finds mostly cat bonds (Cape Lookout Re, Sanders Re III, Kilimanjaro III Re, Mona Lisa Re,
+FloodSmart Re and so on) and two false hits: Crédito Real SAB de CV, a Mexican lender whose name ends
+"Entidad Re[gulada]" (32 fund reports, about $65 million summed, 2019 Q3 – 2022 Q2), and one Société
+Générale note linked to Swiss Re shares ($1.3 million). Both are R5-type exclusions for a later version.
 
 2026 Q3 sample: **99 cat bonds, 1 not: precision 99%** (high confidence 91 of 91; medium 8 of 9). From
 filing evidence alone it is 96 cat bonds, 1 not and 3 unsure (96% to 99%): the second review settled
@@ -596,3 +672,77 @@ $10.13 billion.
   dedicated holders; v2's lists other funds there and the judging checks the holder's own name.)
 - v2: medium confidence needs R1vehicle; R5 also matches "REINSURANCE GRP." Recall unchanged; the 23
   wrong rows are gone and none of Stone Ridge's medium-only cat bonds were lost.
+
+### 11.5 Marts (`market/marts.py`, `marts.sql`, `market-marts`)
+
+The marts are built from the screener's flagged holdings (`mart_screen.flag`: the rules, or a CUSIP/ISIN
+v1 files as event-linked on a debt holding). `python -m catbond.pipeline market` runs load → stage →
+screen → marts → dq from the cached zips; load and stage skip quarters already done.
+
+**Period.** The calendar quarter of the report date (`2026Q3`). A fund's public report covers the last
+month of each fiscal quarter, so a fund has one report per calendar quarter; where it has two (6 fund ×
+periods), period tables use the later one. A period is **complete** when the zips for its quarter and the
+next are loaded, since reports are due 60 days after the month they cover (late filings aside): 2019Q4 to
+2026Q2 are complete. 2019Q3 is partial because the SEC publishes from 2019 Q4, so only reports filed
+from October 2019 are there; 2026Q3 is partial until the 2026 Q4 zip exists.
+
+**Bond identity** (`assign_bonds`). Holdings that share an identifier are one bond. A CUSIP and an ISIN
+reported on the same holding are linked, and an ISIN whose characters 3–11 are a CUSIP seen elsewhere is
+linked to it (ISINs from CUSIPs and CINS embed them; for Euroclear `XS` ISINs those characters are a
+common-code number, and the funds that report it in the CUSIP field are linked the same way). The groups
+are connected components. When a US or Canadian ISIN embeds a different CUSIP from the one reported beside
+it, one of the two is a reporting error: the CUSIP is set aside if its check digit fails and the ISIN's
+holds, otherwise the ISIN is. A holding with no identifier joins the one bond whose holdings have the same
+normalised name (v1's `name_key`) and maturity, else gets an `H…` key from them, as in v1. The bond key is
+**v1's `bond_id`** when the group holds an identifier of a bond v1 knows; else the group's only valid CUSIP;
+else, when funds report several CUSIP-field values (some put internal IDs there), the ISIN they share; else
+the most-reported identifier (most funds, then most holdings). Results over 28 quarters:
+- 39,046 of 39,049 holdings matched by identifier. The other three have none: King Max Re DAC at The
+  Ambassador Fund (2 reports) and the Société Générale note on Swiss Re shares (§11.4).
+- 907 bonds; 573 are bonds v1 knows and carry v1's `bond_id`; no bond links two v1 bonds.
+- 14 bonds are reported under 2+ CUSIP-field values or ISINs (internal IDs such as `ACI2PJTV3`, Reg S
+  CUSIPs, Euroclear numbers), all linked through a shared ISIN; 18 holdings (2 bonds) had a contradictory
+  pair (one fund reports Golden State Re II 2018-1 Class A's CUSIP `38123FAB4` with the ISIN
+  `US38123FAA66`).
+- 308 bonds are reported with maturities more than a year apart, as funds give the scheduled or the
+  final (extended) maturity (Hexagon IV Re 2023-1 Class A: 2028-01-21 or 2031-01-07). `mart_bond` keeps the
+  most-reported one; holdings keep their own.
+
+**Tables.**
+- `mart_catbond_holding`: one row per fund × report date × bond. Lots of one bond in one report would be
+  summed, with a balance-weighted price (none occur: each security appears once per filing). Text fields
+  come from the largest lot. `flagged_by` is `rules` or `known_identifier` (R4 only: 1,171 rows, $2.3
+  billion summed over reports, against 37,878 rows and $113.9 billion by the rules). `latest_in_period`
+  marks the report period tables use. 2,438 rows have no price (not a principal amount, or no balance).
+- `mart_bond`: identifiers, the most-reported name, maturity, currency and coupon type, first and last
+  period, number of funds, and v1's deal, class, region and peril when v1 knows the bond. **Region and
+  peril come only from v1; a bond v1 does not know is unclassified, never guessed from its name.** The
+  classified share of value is 60–88% by period (lowest 2022Q3).
+- `mart_fund`: every fund that held a cat bond in any period (136), with peak and latest holdings.
+- `mart_fund_period`: those funds × every period they reported, with net assets and cat bond value, 0
+  when they reported and held none, so exits show.
+- `mart_period`: funds reporting, funds holding, bonds, holdings and value per period, and whether the
+  period is complete.
+
+Sums are rounded (dollars to the cent) and ties broken explicitly, so a rebuild writes byte-identical
+files: the order in which DuckDB adds floating-point values varies between runs.
+
+**Rebuild time.** `market` into an empty warehouse from the 28 cached zips (this laptop, 2026-12-13):
+29 min 2 s, inside the plan's target of about 30 minutes. Load 13 min 11 s, stage 8 min 34 s (about 2 min
+of it rebuilding the filing tables over all quarters), screen 4 min 5 s, marts 5 s, checks about 3 min.
+Its parquet files and tables were byte-identical to those of the incremental build. Adding one new
+quarter should take about 10 minutes by these parts (about 3 to load and stage it, then the screener and
+checks, which run over every quarter); not yet timed.
+
+**Outputs.** `data/market/<table>.parquet` (zstd, sorted; 1.3 MB in all, committed); and in
+`output/market/`: `market_catbonds.md` (market by period, how holdings were matched, who held cat bonds in
+the latest complete period), `who_holds_catbonds.csv` (every fund holding cat bonds in every period) and
+`catbond_coverage_by_period.csv` (funds × periods, $ millions; blank where the fund filed no report).
+
+**Results** (complete periods): 36 funds held 202 bonds worth $2.11 billion in 2019Q4, 45 held 228
+($2.16 billion) in 2022Q4, 62 held 328 ($6.00 billion) in 2024Q4 and 89 held 437 ($9.83 billion) in
+2026Q2; 28 of the 136 funds hold cat bonds in at least 20 periods and 11 in one only. Of 7,999 bond ×
+report dates held by two or more funds, the median gap between the highest and lowest price is 0 points
+and the 95th percentile 0.9; the only gap over 25 points is Matterhorn Re SR2020-2 Class A on 2024-07-31,
+which Stone Ridge's three funds mark at 29 (fair-value Level 3) and Pioneer ILS Interval Fund at 83
+(Level 2).

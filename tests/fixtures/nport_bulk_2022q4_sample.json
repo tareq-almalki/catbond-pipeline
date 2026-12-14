@@ -1,0 +1,19 @@
+{
+  "source": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2022q4_nport.zip",
+  "source_sha256": "add0a14dc5f7a753a897c3daeea674cbbf75c8167670cdeaa3d647068db8416d",
+  "filings": {
+    "0001145549-22-080383": "Stone Ridge Reinsurance Risk Premium Interval Fund, 2022-10-31: the first report after Hurricane Ian (162 holdings), screener recall 79 of 85"
+  },
+  "truncated_to_largest_holdings": {
+    "accessions": [],
+    "keep": 3
+  },
+  "rows": {
+    "SUBMISSION": 1,
+    "REGISTRANT": 1,
+    "FUND_REPORTED_INFO": 1,
+    "FUND_REPORTED_HOLDING": 162,
+    "IDENTIFIERS": 217,
+    "DEBT_SECURITY": 103
+  }
+}

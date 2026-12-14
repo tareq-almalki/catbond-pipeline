@@ -469,7 +469,13 @@ V1_ISIN = {"YQ2208250": "XS3019877813"}
 VERAISON = "92335TAE9"  # Veraison Re 2025-1 Class B
 
 
-def _mini_v1(path: Path, bulk_con, nudge: dict[str, float] | None = None, lots: str | None = None) -> None:
+def _mini_v1(
+    path: Path,
+    bulk_con,
+    nudge: dict[str, float] | None = None,
+    lots: str | None = None,
+    no_ids: str | None = None,
+) -> None:
     """A v1 warehouse with v1's own schema and views (``init_schema``), holding v1's real results.
 
     Cat bonds: v1's 273 event-linked bonds for 2026-07-31 with the XML values v1 parsed, from the
@@ -481,7 +487,9 @@ def _mini_v1(path: Path, bulk_con, nudge: dict[str, float] | None = None, lots: 
     row; one cat bond known only from the printed schedule is added (no XML value).
 
     ``nudge`` adds dollars to named v1 cat bonds; ``lots`` splits one cat bond into two v1 rows (40% and
-    60%, bond_id and bond_id~2), as v1 stores a security held in two lots.
+    60%, bond_id and bond_id~2), as v1 stores a security held in two lots; ``no_ids`` blanks one bond's
+    CUSIP and ISIN columns, as v1 has them for some bonds (Skyline Re 2017-1 Class 2 in 2019), leaving
+    only its bond_id.
     """
     import duckdb
 
@@ -540,6 +548,8 @@ def _mini_v1(path: Path, bulk_con, nudge: dict[str, float] | None = None, lots: 
     for bond_id, deal, cls, value in cats:
         cusip = bond_id if len(bond_id) == 9 and bond_id not in V1_ISIN else None
         isin = V1_ISIN.get(bond_id) or (bond_id if len(bond_id) == 12 else None)
+        if bond_id == no_ids:
+            cusip = isin = None
         value += (nudge or {}).get(bond_id, 0.0)
         if bond_id == lots:
             add(bond_id, deal, cls, cusip, isin, elb, round(value * 0.4, 2))
@@ -575,6 +585,15 @@ def test_v1_tie_uses_the_xml_side_only(staged, tmp_path):
     assert "318 holdings vs v1 318" in result.detail and "$1,586,676,712 vs $1,586,676,712" in result.detail
     assert "273 v1 cat bonds in the XML, 0 not found" in result.detail
     assert "1 only in the printed schedule" in result.detail
+
+
+@pytest.mark.parametrize("bond_id", ["XS2710192464", VERAISON])  # keyed by its ISIN; by its CUSIP
+def test_v1_tie_finds_a_bond_by_its_v1_bond_id_alone(staged, tmp_path, bond_id):
+    v1_path = tmp_path / "v1.duckdb"
+    _mini_v1(v1_path, staged, no_ids=bond_id)
+    (result,) = checks.check_v1_tie(staged, v1_path)
+    assert result.passed, result.detail
+    assert "273 v1 cat bonds in the XML, 0 not found" in result.detail
 
 
 def test_v1_tie_fails_on_a_value_gap(staged, tmp_path):

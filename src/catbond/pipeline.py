@@ -5,9 +5,12 @@ report → sync. ``all`` runs every stage; ``sync`` is a no-op unless DATABASE_U
 
 Market (all funds, SEC N-PORT data sets; not part of ``all``): ``market-download --quarter 2026q3`` is the
 only step that uses the network. ``market`` rebuilds the market warehouse from cached zips:
-market-load → market-stage → market-dq. ``market-verify`` re-hashes the cached zips (after moving them,
+market-load → market-stage → market-screen → market-marts → market-dq (load and stage skip quarters that
+are already done; ``--full`` redoes them). ``market-verify`` re-hashes the cached zips (after moving them,
 set CATBOND_BULK_DIR to their new folder). ``market-screen`` flags cat bonds in every fund's holdings and
 scores the rules against Stone Ridge (v1 warehouse); ``--sample`` also draws a precision sample to judge.
+``market-marts`` builds the cat bond, bond, fund and period marts, exports them to data/market/ and
+writes the coverage and who-holds tables to output/market/.
 """
 
 from __future__ import annotations
@@ -291,17 +294,17 @@ def market_verify() -> int:
     return 1 if bad or not results else 0
 
 
-def market_load(quarters: list[str]) -> int:
-    """Raw layer from cached zips only (no network). Default: every cached quarter."""
+def market_load(quarters: list[str], full: bool = False) -> int:
+    """Raw layer from cached zips only (no network). Default: every cached quarter not loaded yet (or
+    loaded from a different zip); ``full`` reloads them all. One process per quarter."""
     from catbond.market import ingest
 
     quarters = quarters or ingest.cached_quarters()
     if not quarters:
         raise SystemExit(f"No quarterly zips in {config.BULK_DIR}; run market-download first.")
-    with ingest.connect() as con:
-        for q in quarters:
-            counts = ingest.load_quarter(con, q)
-            print(q, ", ".join(f"{t} {n:,}" for t, n in counts.items()))
+    loaded = ingest.load_quarters_isolated(quarters, full=full)
+    skipped = len(quarters) - len(loaded)
+    print(f"Loaded {len(loaded)} quarter(s); {skipped} already loaded from the same zip.")
     print(f"Market warehouse: {config.MARKET_WAREHOUSE_PATH}")
     return 0
 
@@ -372,15 +375,32 @@ def market_screen(quarter: str | None, draw_sample: bool) -> int:
     return 0
 
 
+def market_marts() -> int:
+    """Cat bond holdings, bonds, funds and periods from the screener's flags; parquet and tables."""
+    from catbond.market import ingest, marts
+
+    with ingest.connect() as con:
+        counts = marts.build_marts(con)
+        sizes = marts.export_marts(con)
+        path = marts.write_outputs(con)
+    for t, n in counts.items():
+        print(f"{t:22s} {n:10,d} rows")
+    for t, b in sizes.items():
+        print(f"{marts.EXPORT_DIR / (t + '.parquet')}: {b / 1e6:.2f} MB")
+    print(f"Report: {path}")
+    return 0
+
+
 def _market_stage_runner(name: str, args: argparse.Namespace):
     quarters = list(args.quarter or [])
     return {
         "market-download": lambda: market_download(quarters, args.all_quarters),
         "market-verify": market_verify,
-        "market-load": lambda: market_load(quarters),
+        "market-load": lambda: market_load(quarters, args.full),
         "market-stage": lambda: market_stage(args.full),
         "market-dq": market_dq,
         "market-screen": lambda: market_screen((args.quarter or [None])[-1], args.sample),
+        "market-marts": market_marts,
     }[name]
 
 
@@ -391,9 +411,10 @@ MARKET_STAGES = (
     "market-stage",
     "market-dq",
     "market-screen",
+    "market-marts",
 )
 # Offline: rebuild the market warehouse from cached zips. market-download is always a separate step.
-MARKET_PIPELINE = ("market-load", "market-stage", "market-dq")
+MARKET_PIPELINE = ("market-load", "market-stage", "market-screen", "market-marts", "market-dq")
 
 
 # ---- CLI ------------------------------------------------------------------------------------------
@@ -424,7 +445,9 @@ def main(argv: list[str] | None = None) -> int:
         "--all-quarters", action="store_true", help="market-download: every quarter on the SEC data sets page"
     )
     parser.add_argument(
-        "--full", action="store_true", help="market-stage: re-type every quarter, not just new ones"
+        "--full",
+        action="store_true",
+        help="market-load / market-stage: redo every quarter, not just new or changed ones",
     )
     parser.add_argument(
         "--sample", action="store_true", help="market-screen: also draw a precision sample to judge"

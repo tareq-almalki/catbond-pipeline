@@ -1,29 +1,31 @@
-"""Build tests/fixtures/nport_bulk_2026q3_sample.zip: real rows from the cached SEC 2026q3 N-PORT data set.
+"""Build tests/fixtures/nport_bulk_<quarter>_sample.zip: real rows from a cached SEC N-PORT data set.
 
 Every row is copied byte for byte from the SEC file, with the original header and row order. Filings are
-chosen for the staging cases they exercise (see FILINGS). The large multi-part filings are cut to their
-three largest holdings each, so their holdings no longer sum to net assets; everything else is whole.
+chosen for the cases they exercise (see FIXTURES): 2026q3 for the staging cases, 2019q4 and 2022q4 for
+the oldest and a middle file format, each with Stone Ridge's report whole. The large multi-part filings
+in 2026q3 are cut to their three largest holdings each, so their holdings no longer sum to net assets;
+everything else is whole.
 
-Run after `python -m catbond.pipeline market-download --quarter 2026q3`:
-    python scripts/make_bulk_fixture.py
+Run after `python -m catbond.pipeline market-download --quarter <quarter>`:
+    python scripts/make_bulk_fixture.py [2026q3|2019q4|2022q4]
 """
 
 from __future__ import annotations
 
 import io
 import json
+import sys
 import zipfile
 from collections import defaultdict
 from pathlib import Path
 
 from catbond.market import ingest
 
-QUARTER = "2026q3"
-FIXTURE = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / f"nport_bulk_{QUARTER}_sample.zip"
+FIXTURE_DIR = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
 TRUNCATE_TO = 3
 
 # accession -> why it is in the fixture
-FILINGS = {
+FILINGS_2026Q3 = {
     "0001193125-26-407010": "Stone Ridge Reinsurance Risk Premium Interval Fund, 2026-07-31: "
     "the v1 answer key (318 holdings, no series ID, so keyed by CIK)",
     "0001193125-26-325736": "Solana ETF 2026-05-31 original, superseded by the amendment below",
@@ -36,7 +38,20 @@ FILINGS = {
     "0001193125-26-322938": "same part 1 submitted again (truncated)",
     "0001193125-26-322988": "part 2 of the same report, disjoint holdings (truncated)",
 }
-TRUNCATED = {"0001193125-26-322881", "0001193125-26-322938", "0001193125-26-322988"}
+TRUNCATED_2026Q3 = {"0001193125-26-322881", "0001193125-26-322938", "0001193125-26-322988"}
+FILINGS_2019Q4 = {
+    "0001145549-19-054218": "Stone Ridge Reinsurance Risk Premium Interval Fund, 2019-10-31: the oldest "
+    "quarterly file (224 holdings), screener recall 100 of 112",
+}
+FILINGS_2022Q4 = {
+    "0001145549-22-080383": "Stone Ridge Reinsurance Risk Premium Interval Fund, 2022-10-31: the first "
+    "report after Hurricane Ian (162 holdings), screener recall 79 of 85",
+}
+FIXTURES = {
+    "2026q3": (FILINGS_2026Q3, TRUNCATED_2026Q3),
+    "2019q4": (FILINGS_2019Q4, set()),
+    "2022q4": (FILINGS_2022Q4, set()),
+}
 ACCESSION_TABLES = ("SUBMISSION", "REGISTRANT", "FUND_REPORTED_INFO")
 HOLDING_TABLES = ("IDENTIFIERS", "DEBT_SECURITY")
 
@@ -46,8 +61,10 @@ def _lines(zf: zipfile.ZipFile, member: str):
         yield from io.TextIOWrapper(raw, encoding="utf-8", newline="")
 
 
-def main() -> None:
-    src = ingest.zip_path(QUARTER)
+def main(quarter: str = "2026q3") -> None:
+    FILINGS, TRUNCATED = FIXTURES[quarter]
+    FIXTURE = FIXTURE_DIR / f"nport_bulk_{quarter}_sample.zip"
+    src = ingest.zip_path(quarter)
     out: dict[str, list[str]] = {}
     with zipfile.ZipFile(src) as zf:
         for table in ACCESSION_TABLES:
@@ -88,7 +105,7 @@ def main() -> None:
     FIXTURE.with_suffix(".json").write_text(
         json.dumps(
             {
-                "source": ingest.zip_url(QUARTER),
+                "source": ingest.zip_url(quarter),
                 "source_sha256": meta["sha256"],
                 "filings": FILINGS,
                 "truncated_to_largest_holdings": {"accessions": sorted(TRUNCATED), "keep": TRUNCATE_TO},
@@ -104,4 +121,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main(*sys.argv[1:2])

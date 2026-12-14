@@ -1,0 +1,19 @@
+{
+  "source": "https://www.sec.gov/files/dera/data/form-n-port-data-sets/2019q4_nport.zip",
+  "source_sha256": "f8e10bce83ac2251bcdb80111faa362b7c2b1ffb6581513e11559af0eac31390",
+  "filings": {
+    "0001145549-19-054218": "Stone Ridge Reinsurance Risk Premium Interval Fund, 2019-10-31: the oldest quarterly file (224 holdings), screener recall 100 of 112"
+  },
+  "truncated_to_largest_holdings": {
+    "accessions": [],
+    "keep": 3
+  },
+  "rows": {
+    "SUBMISSION": 1,
+    "REGISTRANT": 1,
+    "FUND_REPORTED_INFO": 1,
+    "FUND_REPORTED_HOLDING": 224,
+    "IDENTIFIERS": 372,
+    "DEBT_SECURITY": 136
+  }
+}
