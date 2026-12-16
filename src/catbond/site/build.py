@@ -235,7 +235,6 @@ class Site:
             "index.html",
             "index.html",
             last=last,
-            n_periods=len(p),
             n_bonds_all=len(d.b),
             n_funds_all=len(d.f),
             chart_size=chart_size,

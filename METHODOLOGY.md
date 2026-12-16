@@ -1153,7 +1153,7 @@ fund pipeline run per fund on the same marts, and `data/reference/`. No server, 
 network; links are relative, so it works from a GitHub Pages project path or a local folder. `site/` is
 not committed: `.github/workflows/pages.yml` builds and publishes it on pushes that change its inputs.
 The build checks every local link (`site/linkcheck.py`: href and src targets, #anchors, and the pages
-the JavaScript links to from its JSON) and fails on a broken one; external links (sec.gov, FRED) are
+the JavaScript links to from its JSON) and fails on a broken one; external links (sec.gov, FRED, GitHub) are
 listed, not fetched. Build on this laptop: 127 s for 1,015 pages, 22 MB (about half of it the fund
 pipeline for 108 funds).
 

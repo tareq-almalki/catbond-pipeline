@@ -14,7 +14,7 @@ import shutil
 import pandas as pd
 import pytest
 
-from catbond import pipeline
+from catbond import config, pipeline
 from catbond.market import analytics
 from catbond.site import build, charts, linkcheck
 from catbond.site.markdown import to_html
@@ -212,6 +212,24 @@ def test_pages_carry_no_internal_notes(site):
         r"|python -m|http\.server|answer key|Phase \d|\bv1\b",
         re.IGNORECASE,
     )
-    for page in [*out.glob("*.html"), *out.glob("bonds/*.html"), *out.glob("funds/*.html")]:
+    shipped = [*out.glob("*.html"), *out.glob("bonds/*.html"), *out.glob("funds/*.html")]
+    for page in [*shipped, *out.glob("assets/*.js"), *out.glob("*.json")]:
         html = page.read_text(encoding="utf-8")
         assert not (m := internal.search(html)), (page.name, m.group(0))
+
+
+def test_methodology_page_figures_match_the_documentation(site):
+    """The page states the method in plain words; its figures must still be the documented ones."""
+    out, _ = site
+    page = (out / "methodology.html").read_text(encoding="utf-8")
+    doc = (config.ROOT / "METHODOLOGY.md").read_text(encoding="utf-8")
+    for on_page, in_doc in (
+        ("about 99%", "99.0%"),  # screener recall, §11.4
+        ("95% of estimates", "95%"),  # margin check against printed spreads, §11.9
+        ("1 to 30 points", "between 1 and 30 points"),
+        ("priced at 80 or more", "80"),
+        ("2022-09-28", "2022-09-28"),
+        ("300 days", "300 days"),
+    ):
+        assert on_page in page, on_page
+        assert in_doc in doc, in_doc

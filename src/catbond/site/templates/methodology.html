@@ -34,11 +34,12 @@ for the same bond in the same month.</p>
 <h2 id="pricing">Coupon margin and spread</h2>
 <ul>
   <li><strong>Coupon margin</strong> is the coupon rate funds report minus the 3-month Treasury bill rate on the report date. It is an
-  estimate, for US dollar floating-rate bonds with a margin of 1 to 30 points. Where Stone Ridge publishes the actual margin, 95% of estimates are
+  estimate, for US dollar floating- or variable-rate bonds with a margin of 1 to 30 points. Where Stone Ridge publishes the actual margin, 95% of estimates are
   within half a point.{% if excluded %} Rates from {{ excluded | join(', ') }} are not used, because they already exclude the Treasury bill rate.{% endif %}</li>
   <li><strong>Spread at funds' prices</strong> is the coupon margin plus the price discount (or minus the premium) divided by the years to
   scheduled maturity. It covers bonds priced at 80 or more with at least a year left.</li>
-  <li><strong>New bonds</strong> are those first reported by any fund in the period. Some were issued earlier.</li>
+  <li><strong>New bonds</strong> are those first reported by any fund in the period, from 2020 on, with at least 300 days left to
+  scheduled maturity. Some were issued earlier.</li>
 </ul>
 <p>Neither measure adjusts for expected loss, which filings don't report.</p>
 
