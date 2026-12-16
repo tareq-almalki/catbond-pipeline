@@ -32,8 +32,8 @@ def _year_ticks(x: Sequence[str], px: Callable[[int], float]) -> list[tuple[int,
             ticks.append((i, lab[:4]))
     if len(ticks) > 1 and px(ticks[1][0]) - px(ticks[0][0]) < 50:
         ticks[0] = (ticks[0][0], None)
-    if len(ticks) > 9:  # many years: label every other one, keep the ticks
-        ticks = [(i, lab if k % 2 == len(ticks) % 2 else None) for k, (i, lab) in enumerate(ticks)]
+    if len(ticks) > 9:  # many years: label every other one counting back from the latest, keep the ticks
+        ticks = [(i, lab if (len(ticks) - 1 - k) % 2 == 0 else None) for k, (i, lab) in enumerate(ticks)]
     return ticks
 
 
