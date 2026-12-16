@@ -178,7 +178,10 @@ def build_fund_db(
                  THEN h.value_usd * 100 / h.price_pct END,
             h.value_usd, h.value_usd,
             CASE WHEN h.price_pct <= {PAR_PRICE_MAX} THEN h.price_pct END,  -- else not a price per 100 of par
-            h.pct_nav, h.maturity_date,
+            h.pct_nav,
+            -- a fund that reports the final (extended) date gets the scheduled one until that date passes
+            CASE WHEN h.maturity_date > b.maturity_date + 31 AND h.report_date <= b.maturity_date
+                 THEN b.maturity_date ELSE h.maturity_date END,
             h.margin_pct * 100,
             CASE WHEN h.coupon_type = 'Fixed' THEN h.annualized_rate_pct END,
             h.annualized_rate_pct, FALSE, h.fair_value_level, h.id_method, b.id_source

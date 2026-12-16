@@ -9,7 +9,7 @@ METHODOLOGY.md §11.4 (screener) and §11.5 (marts).
 | file | one row per |
 |---|---|
 | `mart_catbond_holding.parquet` | fund × report date × bond: value, % of net assets, price, coupon, maturity, the screener's rules and confidence, `flagged_by` (`rules` or `known_identifier`) |
-| `mart_bond.parquet` | bond: identifiers, name, maturity, first and last period, funds holding it, and v1's deal, class, region and peril where v1 knows the bond |
+| `mart_bond.parquet` | bond: identifiers, name, scheduled maturity (`maturity_date`) and final maturity where funds report a later one, first and last period, funds holding it, and v1's deal, class, region and peril where v1 knows the bond |
 | `mart_fund.parquet` | fund that held a cat bond in any period: series ID, CIK, names, peak and latest holdings |
 | `mart_fund_period.parquet` | such a fund × each period it reported: net assets and cat bond value (0 when it held none) |
 | `mart_period.parquet` | period: funds reporting and holding, bonds, holdings, value, and whether the period is complete |

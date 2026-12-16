@@ -842,8 +842,20 @@ the most-reported identifier (most funds, then most holdings). Results over 28 q
   pair: one fund reports Golden State Re II 2018-1 Class A's CUSIP `38123FAB4` with the ISIN
   `US38123FAA66`.
 - 314 bonds are reported with maturities more than a year apart, as funds give the scheduled or the
-  final (extended) maturity (Hexagon IV Re 2023-1 Class A: 2028-01-21 or 2031-01-07). `mart_bond` keeps the
-  most-reported one; holdings keep their own.
+  final (extended) maturity (Hexagon IV Re 2023-1 Class A: 2028-01-21 or 2031-01-07). PIMCO's funds mostly
+  report the final date, Stone Ridge's and Pioneer's mostly the scheduled one, so the most-reported date
+  depends on who holds the bond. `mart_bond` therefore keeps both; holdings keep their own.
+
+**Scheduled and final maturity** (`_bond_maturity` in `marts.sql`). `maturity_date` is the scheduled maturity:
+the most-reported date within 31 days of the earliest one (funds differ by a few days over weekends).
+`final_maturity_date` is the most-reported date within 31 days of the latest one, and NULL when that is
+within 31 days of the scheduled date (335 of 914 bonds have one). A report is set aside first when the same
+fund reported a date more than 31 days later both before and after it and no other report supports it:
+twelve funds gave Integrity Re 2024-1 (`45833UAL5`) a 2025 maturity on 2025-03-31 only. Against the
+most-reported date used until 2026-12-14, 87 bonds moved to an earlier date and none to a later one; 69 of them
+are among the 444 held in 2026Q2. Limits: when every fund reports only the final date, that date is taken as the
+scheduled one; a bond already extended before 2019Q3 shows its first reported date; and for a bond extended
+in steps (Residential Re 2016-I) the final date is the last extension reported, not the legal final.
 
 **Tables.**
 - `mart_catbond_holding`: one row per fund × report date × bond. Lots of one bond in one report would be
@@ -856,7 +868,7 @@ the most-reported identifier (most funds, then most holdings). Results over 28 q
   all Sector Re V series notes, 10 funds) come out between 347 and 19,157; every other priced row is at
   most 116. They are kept as filed; the warning `unit_priced_holdings` lists them, and any use of
   `price_pct` (mark dispersion, the 25-point gap check) should leave out rows over 200.
-- `mart_bond`: identifiers, the most-reported name, maturity, currency and coupon type, first and last
+- `mart_bond`: identifiers, the most-reported name, currency and coupon type, scheduled and final maturity, first and last
   period, number of funds, and v1's deal, class, region and peril when v1 knows the bond. **Region and
   peril come only from v1; a bond v1 does not know is unclassified, never guessed from its name.** The
   classified share of value is 60–88% by period (lowest 2022Q3).
@@ -924,6 +936,9 @@ on them unchanged. Mapping:
   (81 holding rows over 28 quarters in 10 funds, 17 of them at Pioneer ILS Interval Fund and 14 at Stone
   Ridge's High Yield fund; every row above 150 is Sector Re V). `meta.json` counts them per fund (`n_price_not_par`). Whether the screener
   should keep Sector Re V at all is open (it fires R1, R2, R3).
+
+**Maturity.** A fund that reports a bond's final maturity (§11.5) gets the scheduled one until that date
+passes, then the date it reports, so maturity ladders compare across funds.
 
 **Hurricane Ian for other funds.** v1's constant-holdings design on the fund's own calendar
 (`event_study.fund_windows`): its last report before landfall (2022-09-28) and its first on or after it,

@@ -57,6 +57,11 @@ is printed, with the query behind it, by `python scripts/findings.py` against th
 
 ## Architecture
 
+![From SEC filings to the dashboard: two pipelines, one for Stone Ridge in depth and one for every US fund, feeding a Streamlit dashboard, an HTML report, Tableau files and a directory site](docs/img/dashboard_flow.svg)
+
+The overview above shows both pipelines: Stone Ridge in depth (v1) and every US fund from the SEC's quarterly
+data sets (v2), with Stone Ridge's known bonds as the answer key for the v2 screener. The v1 stages in detail:
+
 ```mermaid
 flowchart LR
     subgraph EDGAR["SEC EDGAR (CIK 1581005)"]

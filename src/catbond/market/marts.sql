@@ -70,8 +70,50 @@ FROM _cb c
 JOIN _report r USING (fund_key, report_date)
 GROUP BY r.period, c.report_date, c.fund_key, c.bond_key, r.latest_in_period;
 
--- One row per bond: identifiers, the most-reported name, maturity, currency and coupon type, when and by how
--- many funds it was held, and v1's labels (deal, class, region, peril) when Stone Ridge holds or held it.
+-- Scheduled and final maturity per bond (METHODOLOGY §11.5). Funds report either date for the same bond.
+-- A report is set aside when the same fund reported a date over 31 days later both before and after it, and no
+-- other report supports it. maturity_date: the most-reported date within 31 days of the earliest one left.
+-- final_maturity_date: the same at the latest one, NULL when that is within 31 days of maturity_date.
+CREATE OR REPLACE TEMP TABLE _bond_maturity AS
+WITH fund_dates AS (
+    SELECT *,
+        MAX(maturity_date) OVER (PARTITION BY bond_key, fund_key ORDER BY report_date
+            RANGE BETWEEN UNBOUNDED PRECEDING AND INTERVAL 1 DAY PRECEDING) AS before_max,
+        MAX(maturity_date) OVER (PARTITION BY bond_key, fund_key ORDER BY report_date
+            RANGE BETWEEN INTERVAL 1 DAY FOLLOWING AND UNBOUNDED FOLLOWING) AS after_max
+    FROM (SELECT DISTINCT bond_key, fund_key, report_date, maturity_date
+          FROM mart_catbond_holding WHERE maturity_date IS NOT NULL)
+),
+marked AS (
+    SELECT *, COALESCE(before_max > maturity_date + 31 AND after_max > maturity_date + 31, FALSE) AS reverted
+    FROM fund_dates
+),
+kept AS (
+    SELECT * FROM marked m
+    WHERE NOT reverted OR EXISTS (
+        SELECT 1 FROM marked o
+        WHERE o.bond_key = m.bond_key AND NOT o.reverted
+          AND abs(date_diff('day', o.maturity_date, m.maturity_date)) <= 31)
+),
+counted AS (
+    SELECT bond_key, maturity_date, COUNT(*) AS n,
+           MIN(maturity_date) OVER (PARTITION BY bond_key) AS lo,
+           MAX(maturity_date) OVER (PARTITION BY bond_key) AS hi
+    FROM kept GROUP BY bond_key, maturity_date
+),
+ends AS (
+    SELECT bond_key,
+        FIRST(maturity_date ORDER BY n DESC, maturity_date) FILTER (WHERE maturity_date <= lo + 31) AS scheduled,
+        FIRST(maturity_date ORDER BY n DESC, maturity_date) FILTER (WHERE maturity_date >= hi - 31) AS final
+    FROM counted GROUP BY bond_key
+)
+SELECT bond_key, scheduled AS maturity_date,
+       CASE WHEN final > scheduled + 31 THEN final END AS final_maturity_date
+FROM ends;
+
+-- One row per bond: identifiers, the most-reported name, currency and coupon type, its scheduled and final
+-- maturity, when and by how many funds it was held, and v1's labels (deal, class, region, peril) when Stone
+-- Ridge holds or held it.
 -- Region and peril are never guessed: a bond v1 does not know has none ("unclassified").
 CREATE OR REPLACE TABLE mart_bond AS
 WITH top_name AS (
@@ -81,11 +123,10 @@ WITH top_name AS (
     QUALIFY ROW_NUMBER() OVER (PARTITION BY bond_key ORDER BY n DESC, issuer_title, issuer_name) = 1
 ),
 top_terms AS (
-    SELECT bond_key, maturity_date, currency_code, coupon_type FROM (
-        SELECT bond_key, maturity_date, currency_code, coupon_type, COUNT(*) AS n FROM _cb GROUP BY ALL
+    SELECT bond_key, currency_code, coupon_type FROM (
+        SELECT bond_key, currency_code, coupon_type, COUNT(*) AS n FROM _cb GROUP BY ALL
     )
-    QUALIFY ROW_NUMBER() OVER (
-        PARTITION BY bond_key ORDER BY n DESC, maturity_date, currency_code, coupon_type) = 1
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY bond_key ORDER BY n DESC, currency_code, coupon_type) = 1
 ),
 v1 AS (
     SELECT b.bond_key, v.bond_id AS v1_bond_id, v.deal_name, v.class, v.region, v.peril, v.section AS v1_section
@@ -128,7 +169,7 @@ SELECT
     i.id_method,
     i.cusips, i.isins,
     n.issuer_name, n.issuer_title,
-    t.maturity_date, i.n_maturities, t.currency_code, t.coupon_type,
+    m.maturity_date, m.final_maturity_date, i.n_maturities, t.currency_code, t.coupon_type,
     v1.v1_bond_id, v1.deal_name, v1.class, v1.region, v1.peril, v1.v1_section,
     h.first_period, h.last_period, h.first_report_date, h.last_report_date, h.n_periods, h.n_funds,
     h.n_fund_reports, h.max_position_usd,
@@ -137,6 +178,7 @@ SELECT
 FROM ids i
 JOIN top_name n USING (bond_key)
 JOIN top_terms t USING (bond_key)
+LEFT JOIN _bond_maturity m USING (bond_key)
 LEFT JOIN v1 USING (bond_key)
 LEFT JOIN held h USING (bond_key);
 
