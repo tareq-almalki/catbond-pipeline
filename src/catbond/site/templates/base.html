@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Cat bond directory{% endblock %} · Cat bond directory</title>
+<title>{% if page == 'index.html' %}A Cat Bond Directory{% else %}{% block title %}{% endblock %} · A Cat Bond Directory{% endif %}</title>
 <meta name="description" content="Every catastrophe bond US registered funds report to the SEC, who holds it and how they mark it. Built from SEC Form N-PORT data.">
 <link rel="stylesheet" href="{{ root }}assets/site.css">
 </head>
@@ -11,7 +11,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <div class="wrap top-row">
-    <a class="brand" href="{{ root }}index.html">Cat bond directory</a>
+    <a class="brand" href="{{ root }}index.html">A Cat Bond Directory</a>
     <nav aria-label="Main">
       <a href="{{ root }}bonds.html"{% if page == 'bonds.html' %} aria-current="page"{% endif %}>Bonds</a>
       <a href="{{ root }}funds.html"{% if page == 'funds.html' %} aria-current="page"{% endif %}>Funds</a>
@@ -20,10 +20,13 @@
       <a href="{{ root }}methodology.html"{% if page == 'methodology.html' %} aria-current="page"{% endif %}>Methodology</a>
       <a href="{{ root }}sources.html"{% if page == 'sources.html' %} aria-current="page"{% endif %}>Sources</a>
     </nav>
-    <div class="search" role="search">
-      <label class="sr" for="q">Search bonds and funds</label>
-      <input id="q" type="search" placeholder="Search a bond, CUSIP, ISIN or fund" autocomplete="off">
-      <ul id="q-results" class="q-results" hidden></ul>
+    <div class="top-end">
+      <div class="search" role="search">
+        <label class="sr" for="q">Search bonds and funds</label>
+        <input id="q" type="search" placeholder="Search a bond, CUSIP, ISIN or fund" autocomplete="off">
+        <ul id="q-results" class="q-results" hidden></ul>
+      </div>
+      <p class="updated">Last updated <time datetime="{{ generated }}">{{ generated_label }}</time></p>
     </div>
   </div>
 </header>

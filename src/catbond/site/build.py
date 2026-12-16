@@ -153,7 +153,9 @@ class Site:
             lstrip_blocks=True,
         )
         self.env.filters |= {"usd": usd, "num": num, "day": day, "month": month}
-        self.generated = datetime.now(UTC).strftime("%Y-%m-%d")
+        now = datetime.now(UTC)
+        self.generated = now.strftime("%Y-%m-%d")
+        self.generated_label = f"{now:%b} {now.day}, {now.year}"
         self.fund_results = fund_results or {}
         self.pages: list[Path] = []
 
@@ -162,7 +164,12 @@ class Site:
         target = self.out / path
         target.parent.mkdir(parents=True, exist_ok=True)
         html = self.env.get_template(template).render(
-            root="../" * depth, generated=self.generated, latest=self.d.latest, page=path, **ctx
+            root="../" * depth,
+            generated=self.generated,
+            generated_label=self.generated_label,
+            latest=self.d.latest,
+            page=path,
+            **ctx,
         )
         target.write_text(html, encoding="utf-8")
         self.pages.append(target)
