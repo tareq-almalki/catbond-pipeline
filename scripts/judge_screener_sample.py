@@ -1,7 +1,7 @@
 """Judge a screener precision sample: filing evidence first, then the results of a hand review.
 
-    python scripts/judge_screener_sample.py output/market/screener_sample_all_v3.csv \
-        data/reference/screener_precision_sample_all_v3.csv
+    python scripts/judge_screener_sample.py output/market/screener_sample_all_v4.csv \
+        data/reference/screener_precision_sample_all_v4.csv
 
 Judgement, in order:
 1. HAND_REVIEWED: rows the filing evidence left unsure, settled by a second review that read one public
@@ -34,6 +34,8 @@ from catbond.market.screen import DEDICATED_FUND
 BY_SCRIPT = "Claude, from filing fields and v1 (script)"
 BY_REVIEW = "second review requested by the repo owner (one public page per issuer, read by hand)"
 
+BY_V4 = "Claude, from Stone Ridge's filings or a web search of public sources (v4 review)"
+
 # issuer pattern -> (judgement, reason with its source)
 HAND_REVIEWED = {
     r"quercus ii re": (
@@ -62,6 +64,18 @@ HAND_REVIEWED = {
         "(the deal-directory page refused automated reading); the filing agrees: Bermuda issuer, "
         "floating about 7 points over the T-bill",
     ),
+}
+# v4 sample: cat bonds the filing evidence left unsure
+V4_REVIEWED = {
+    r"hexagon reinsurance dac": "Hexagon Reinsurance DAC 2017-1: Covea's windstorm cat bond, EUR 90m, "
+    "four years from 1 January 2018 (Willis Towers Watson release, December 2017, "
+    "https://investors.wtwco.com/node/16786/pdf)",
+    r"bank for reconstruction": "a World Bank cat bond that Stone Ridge's schedules print under EVENT LINKED "
+    "BONDS (same ISIN): XS1761694949 is IBRD CAR 116 (Chile earthquake, World Bank, February 2018), "
+    "XS1641101172 is IBRD CAR 111",
+    r"vitality re x\b": "Vitality Re X 2019: Aetna's health insurance-linked notes (CVS Health announcement, "
+    "https://insurancenewsnet.com/oarticle/cvs-health-announces-transaction-with-vitality-re-x); Stone Ridge "
+    "files Vitality Re notes under EVENT LINKED BONDS",
 }
 OPERATING_COMPANIES = {
     r"anywhere re|anywhere real estate|realogy": "Anywhere Real Estate Group (real estate company bonds)",
@@ -115,6 +129,9 @@ def judge(row, known: dict[str, str]) -> tuple[str, str, str]:
     for pattern, (verdict, why) in HAND_REVIEWED.items():
         if re.search(pattern, text):
             return verdict, why, BY_REVIEW
+    for pattern, why in V4_REVIEWED.items():
+        if re.search(pattern, text):
+            return "catbond", why, BY_V4
     for pattern, why in OPERATING_COMPANIES.items():
         if re.search(pattern, text):
             return "not", why, BY_SCRIPT

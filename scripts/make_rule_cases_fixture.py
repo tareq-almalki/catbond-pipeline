@@ -18,7 +18,7 @@ import duckdb
 from catbond import config
 
 FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
-# (quarter, holding_id) -> what the row tests (screener v3 rules, METHODOLOGY.md §11.4)
+# (quarter, holding_id) -> what the row tests (screener v4 rules, METHODOLOGY.md §11.4)
 RULE_CASES = {
     ("2020q1", 22496418): "Atlas Capital UK 2018 PLC, held only by a Stone Ridge fund: Capital vehicle, high",
     ("2021q2", 42671006): "Indika Energy Capital IV Pte Ltd, fixed 8.25%: Capital name, fixed, not flagged",
@@ -34,6 +34,24 @@ RULE_CASES = {
     ("2020q1", 20970797): "Societe Generale note on Swiss Re AG shares: R5 issuer, not flagged",
     ("2026q2", 167634852): "Vitality Re XVII, floating: high (the R6 evidence)",
     ("2026q2", 168183647): "Vitality Re XVII at 0%: R6 from the row above, medium",
+    ("2021q1", 37875910): "Ursa Re II Class AA in a Pioneer fund, DBT: high (the R6 evidence)",
+    ("2021q1", 38938491): "Ursa Re II Class AA in a Nuveen fund, filed as ABS-O: R6, medium",
+    ("2019q4", 18036283): "IBRD CAR 116 in Stone Ridge's interval fund: high (the R6 evidence)",
+    (
+        "2019q4",
+        16878893,
+    ): "IBRD CAR 116 in Pioneer Bond Fund: no CAR in the title, issuer type USGA: R6, medium",
+    ("2021q2", 45515550): "Ursa Re II 2021-1 Class F in Stone Ridge's high-yield fund: high",
+    (
+        "2021q3",
+        49238310,
+    ): "L Catterton Growth IV, L.P., filed with Ursa Re's ISIN: a partnership, not flagged",
+    ("2019q4", 16540551): "Reynolds Group Issuer / RE: R5 issuer, not flagged",
+    ("2025q3", 150038848): "Vicinity Centres RE Ltd (property trust): R5 issuer, not flagged",
+    ("2019q4", 17599273): "GPT RE Ltd (property trust): R5 issuer, not flagged",
+    ("2021q2", 45140575): "Greenlight Capital Re's convertible notes: R5 issuer, not flagged",
+    ("2025q4", 161024600): "Peak Re BVI Holding (reinsurer's own debt): R5 issuer, not flagged",
+    ("2024q2", 122204978): "Sector Re V (Swiss Re sidecar): R5 issuer, not flagged",
 }
 
 

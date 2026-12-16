@@ -111,7 +111,7 @@ dashboard snapshot.
   pages, each with a `source_url`, all `verified=false` until checked by hand. They cover 28.5% of the latest
   book by value (12.6% with a published expected loss). Where EL is missing the optimiser uses a flagged
   proxy (spread ÷ the median spread/EL multiple of bonds with a published EL).
-- **Checks:** 205 data-quality checks on the latest run (88 critical, 59 warning, 58 info), none failing.
+- **Checks:** 205 data-quality checks on the latest run (88 critical, 87 warning, 30 info), none failing.
 
 ## Running it
 
@@ -128,7 +128,7 @@ Copy-Item .env.example .env   # then set SEC_USER_AGENT="Your Name you@example.c
 python -m catbond.pipeline all          # first run: ~90 EDGAR requests, about a minute
 python scripts/findings.py              # the numbers above, with their queries
 streamlit run app/dashboard.py          # dashboard on http://localhost:8501
-pytest                                  # 115 tests, offline (fixtures from five years of filings)
+pytest                                  # 237 tests, offline (fixtures from five years of filings)
 ```
 
 Stages can be run one at a time (`ingest`, `load`, `enrich`, `dq`, `analytics`, `export`, `report`, `sync`,

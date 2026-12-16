@@ -528,7 +528,7 @@ staged quarter is screened, no bond links the identifiers of two different v1 bo
 funds give one bond on one report date are within 25 points of each other; info, complete and partial
 periods, how holdings were matched to bonds, and identifier detail (§11.5).
 
-All 28 quarters (2026-12-13, and again with screener v3): 547 checks, 0 critical failures; every Stone
+All 28 quarters (2026-12-13, and again with screeners v3 and v4): 547 checks, 0 critical failures; every Stone
 Ridge filing (28) ties to v1. Warnings: partial same-day overlaps (mostly 2019–2020) and the 14 resubmissions decided across filer agents
 (§11.2), and one cross-fund price gap (§11.5).
 
@@ -548,7 +548,7 @@ latest value on or before the report date is used. Checked against v1: coupon mi
 spread equals this yield within 0.09 points on the median in all five reports (within 0.05 in four).
 `margin_pct` = annualized rate − T-bill, for USD floating or variable coupons only.
 
-**Rules (version 3).**
+**Rules (version 4).**
 - **R1, name.** Issuer name or title contains the word "Re", "Reinsurance", "PCC" or "protected cell",
   "catastrophe" or "disaster relief", or a World Bank (IBRD) note with "CAR" in the title; or (v3) an
   older **"Capital" vehicle**: "Capital" with a year or Roman numeral, then Ltd, Limited, DAC, plc or Pte
@@ -559,8 +559,10 @@ spread equals this yield within 0.09 points on the median in all five reports (w
   test. **R1vehicle** is the strict form: "Re" (optionally a year or Roman numeral) followed by Ltd,
   Limited, DAC, Pte or plc; "Reinsurance" followed by a year; "PCC Ltd" or a protected cell (v3: "PCC"
   alone also named PCC Global plc and Anolis Capital Markets PCC, both fixed-rate notes); catastrophe;
-  disaster relief; IBRD CAR; and (v3) a "Capital" vehicle with a floating coupon. Broad ticker-style
-  patterns (`CAT`, `CAR` alone) are not used: they match Caterpillar and Avis notes.
+  disaster relief; IBRD CAR (v4: or CAT); and (v3) a "Capital" vehicle with a floating coupon. Broad
+  ticker-style patterns (`CAT`, `CAR` alone) are not used: they match Caterpillar and Avis notes. Development
+  banks' notes, and any holding that carries the identifier of a floating vehicle-style note, are candidates
+  whatever their title (v4); R6 or R7 then decides ("Atlas Capital UK PLC" is Atlas Capital UK 2018 PLC).
 - **R2, instrument.** Asset category `DBT` and issuer type corporate, other, or non-US sovereign /
   supranational (`CORP`, `OTHER`, `NUSS`). Drops equity, municipal ("Disaster Area Revenue", school
   district "RE-1") and US government debt.
@@ -571,18 +573,28 @@ spread equals this yield within 0.09 points on the median in all five reports (w
   (known cat bonds held across funds in 2026 Q3: 5th percentile 1.7, 99th 24.6). Non-USD floating
   coupons pass; there is no T-bill for them.
 - **R4, known.** CUSIP, ISIN or bond ID is one v1 has filed as event-linked (1,000 identifiers). Counts
-  toward `flag` only for a debt holding (one fund reports cat bond ISINs against private-equity partnership
+  toward `flag` only for a debt-like holding (v4: R6's categories, below; Nuveen's funds file Sierra 2020-1 as
+  `ABS-O`; one fund reports cat bond ISINs against private-equity partnership
   interests). Never used for recall.
 - **R5, exclusions.** Reinsurers' and insurers' own debt (Reinsurance Group of America, Everest Re,
   Swiss Re, Munich Re, Hannover, SCOR, Wilton Re, PartnerRe, RenaissanceRe, Arch, Axis, Fidelis,
   Hamilton) and (v3) two names that read as "Re": Swiss Re AG (a Société Générale note linked to Swiss Re's
-  shares, ticker SREN SW) and Crédito Real, a Mexican lender whose name ends "Entidad Re[gulada]" (SOFOM E.R.); and
-  holdings with no positive coupon, which in Stone Ridge's reports are sidecar and collateral notes
+  shares, ticker SREN SW) and Crédito Real, a Mexican lender whose name ends "Entidad Re[gulada]" (SOFOM E.R.);
+  (v4) company debt found by reading all 341 bonds that only the rules had identified: Reynolds Group ("/ RE"),
+  the property trusts GPT RE Ltd and Vicinity Centres RE Ltd, Greenlight Capital Re's convertible notes and Peak
+  Re's own notes; (v4) Sector Re V, Swiss Re's reinsurance sidecar, which Stone Ridge's schedules print under
+  participation notes and quota shares, never event-linked bonds; and holdings with no positive coupon, which in Stone Ridge's reports are sidecar and collateral notes
   reported at 0% or with no rate.
 - **R6, same bond elsewhere (v3).** The CUSIP or ISIN is flagged with high confidence in another holding
-  (any fund, any report). It lifts R5's no-coupon exclusion for a vehicle name (R1vehicle), as medium: a
-  new bond before its first coupon is set (Bayou Re 2026-1 Class A, Vitality Re XVII at 0% in one fund
-  and floating in others) or a fund that leaves the rate blank. Without R6 the exclusion stands: dropping
+  (any fund, any report). Since v4 it flags any
+  debt-like holding (asset category debt, structured note or asset-backed: `DBT`, `SN`, `ABS-O`, `ABS-MBS`,
+  `ABS-CBDO`) that is not an R5 issuer's, as medium: it is the same bond, so how one fund files it does not decide
+  whether it counts. That covers Nuveen's funds filing cat bonds as `ABS-O`, Pioneer's funds filing World Bank
+  notes without "CAR" and with a US agency as issuer type, a final maturity past R3's 96 months (Mona Lisa Re
+  2035, Galileo Re 2034, Yardstick Re 2034), a new bond before its first coupon is set (Bayou Re 2026-1 Class A)
+  and a blank rate. Equity, partnership interests and other assets stay out (one fund reports cat bond ISINs
+  against private-equity partnerships). v3 lifted only the no-coupon test, for a vehicle name. Without R6 the
+  no-coupon exclusion stands: dropping
   it for every vehicle name would take in about 3,300 sidecar and collateral notes (Sector Re V, Eden Re
   II, Limestone Re, Resilience Re's zero-coupon series notes).
 - **R7, held by a cat bond fund (v3).** The CUSIP or ISIN is held, in any report, by a fund whose name
@@ -597,7 +609,7 @@ spread equals this yield within 0.09 points on the median in all five reports (w
   v2 the funds' names were evidence for judging samples only.
 - **Confidence.** High: R1 or R7, R2, R3term, R3rate, not R5. Medium: R1vehicle, R2, R3term, not R5 (the
   rate test failed: fixed coupon, or margin under 1 point, as for bonds near maturity or priced at a
-  discount); or R1vehicle, R2, R3term, R6, with no coupon and not an R5 issuer. Otherwise no flag.
+  discount); or R6 (v4: debt-like, not an R5 issuer). Otherwise no flag.
 
 **Scoring.** Recall uses the rules only (R4 excluded) on Stone Ridge's own reports: the answer key is
 every bond v1 parsed from the printed schedule's event-linked section that also has an XML value, matched
@@ -605,7 +617,7 @@ to the bulk row as in the v1 tie (§11.3): CUSIP, ISIN, v1's bond ID as CUSIP or
 Stone Ridge reports beside that bond ID elsewhere (all 4,189 match, in 28 reports). Precision outside
 Stone Ridge comes from a random sample of 100 rule-flagged holdings in other funds whose identifier is
 not already known to v1 (the rows where errors can hide), drawn with a fixed seed per version: from
-2026 Q3 for v1 and v2, and from every period for v3 (each holding equally likely, so recent periods,
+2026 Q3 for v1 and v2, and from every period from v3 on (each holding equally likely, so recent periods,
 which have more holdings, weigh more). `scripts/judge_screener_sample.py` judges each row from filing
 evidence: `catbond` if the same vehicle (name stem, such as "polestar re"; a Roman numeral after "Re" is
 part of the stem) appears in Stone Ridge's event-linked bonds, or the security is held, in any period, by
@@ -619,7 +631,11 @@ settles sample rows: deal pages never feed the screener. Each row records `judge
 When rows stay unsure, precision is reported as a range, counting them as wrong and as right. Samples:
 `data/reference/screener_precision_sample_<quarter or all>_v<version>.csv`.
 
-**Results, version 3** (all 28 quarters, 2019 Q4 – 2026 Q3):
+**Results, version 4** (all 28 quarters, 2019 Q4 – 2026 Q3): recall **4,130 of 4,189 (98.6%)**. By report it
+equals v3's below except 2024-01-31, which rises from 147 to 152 of 154 (98.7%, 99.8% by value). On Stone
+Ridge's rows the rules flag 4,131 holdings and 4,130 are in the answer key.
+
+Version 3, by report:
 
 | Stone Ridge report | cat bonds | found, v2 | found, v3 | recall, v3 | by value, v3 |
 |---|---|---|---|---|---|
@@ -652,11 +668,11 @@ When rows stay unsure, precision is reported as a range, counting them as wrong 
 | 2026-04-30 | 267 | 265 | 266 | 99.6% | 99.9% |
 | 2026-07-31 | 273 | 272 | 272 | 99.6% | 99.9% |
 
-In total **4,125 of 4,189 (98.5%)**, against 4,029 (96.2%) for v2. Every report is at least 95% by value
+In total 4,125 of 4,189 (98.5%) for v3, against 4,029 (96.2%) for v2. Every report is at least 95% by value
 (the lowest is 96.7%, 2020-01-31) and every report but one by count: 2020-07-31 finds 112 of 118
 (94.9%), its six misses being three Matterhorn Re notes reported at 0%, Resilience Re's series notes
-1711A and 1741A (worth $0) and Loma Re 2013-1 Class C. From 2024-07-31 on, recall is 99.6–100%. The 64
-misses left:
+1711A and 1741A (worth $0) and Loma Re 2013-1 Class C. From 2024-07-31 on, recall is 99.6–100%. The 64 misses left by v3
+(v4 finds five of them):
 - **50 carry no coupon and R6 cannot lift it**: Resilience Re's zero-coupon series notes (27 report rows,
   $0.1 million in all) and Matterhorn Re's notes (13, $54 million), flagged high in no other holding;
   Residential Re 2020-II Class 1 and White Rock Insurance (SAC)'s Randolph Re (4 each, not a vehicle
@@ -698,6 +714,33 @@ note's 2027-06-08 maturity) and Marlon Ltd. Series 2024-1 from a quarterly marke
 bond issues (Gallatin Point Capital, Florida named storm, $150 million, May 2024). Sources are in the
 script's `HAND_REVIEWED`; as before, they settle sample rows only.
 
+**What v4 changes in all funds' filings** (2026-12-15, an audit of the marts against the original filings).
+39,585 holdings flagged by the rules (36,408 high, 3,177 medium); with R4, 39,817 in all. Every name added or
+dropped was read.
+- Added: 653 holdings in 43 funds ($747 million summed over reports), all cat bonds already in the marts
+  through other funds' holdings: Ursa Re II, La Vie Re, Vitality Re, Bonanza Re and others filed as `ABS-O`;
+  the World Bank's 2017–2021 notes at Pioneer's funds; Galileo Re and Mona Lisa Re at Victory Pioneer CAT Bond
+  Fund; Yardstick Re at PIMCO's.
+- Dropped: 222 holdings ($516 million): Sector Re V (170, $456 million) and the company debt listed under R5
+  (52, $60 million).
+- 13 funds whose only flagged holdings were company debt leave the marts and one enters: 108 funds, not 120.
+  Cat bond value per complete period moves by −$48 million (2024Q4) to +$49 million (2026Q2).
+- Known gap: a World Bank note reported with no identifier and no CAR or CAT in its title stays unflagged (one
+  holding, $0.3 million, 2025-03-31).
+
+**Check against the original filings** (2026-12-15). 214 fund reports (all 94 of 2026Q2 and 2026Q3 and a random
+120 of the earlier ones) were downloaded again from EDGAR as filed and read with a separate parser. All 8,128
+of their holdings in the marts (v3) matched: value, balance, % of net assets, price, maturity and rate; so did
+the funds' net assets, report dates and cat bond totals. The T-bill series equals the US Treasury's 13-week
+bank-discount rate on all 735 days compared (2022, 2024, 2026).
+
+**Sample, version 4** (`screener_precision_sample_all_v4.csv`, seed 2026121504): 100 holdings from every period
+(2019: 2, 2020: 8, 2021: 6, 2022: 12, 2023: 14, 2024: 16, 2025: 20, 2026: 22); 91 high, 9 medium. **100 cat
+bonds, 0 not: precision 100%.** From filing evidence alone it is 96 cat bonds and 4 unsure (96% to 100%):
+Hexagon Reinsurance DAC 2017-1 and Vitality Re X, settled by public sources, and two World Bank notes whose
+ISINs Stone Ridge files as event-linked. Sources are in the script's `V4_REVIEWED`. A sample of 100 can miss
+rare errors: v3's was also 100%, and the audit then found 222 wrong holdings (0.6%).
+
 **Version history.**
 - v1: medium confidence used the broad R1. Sample (seed 20261213): 73 cat bonds, 23 not, 4 unsure, so
   precision 73% to 77%. All 23 wrong rows were medium: company bonds whose names abbreviate Real Estate,
@@ -711,8 +754,9 @@ script's `HAND_REVIEWED`; as before, they settle sample rows only.
   before mid-2024; 2026 Q3 sample (seed 2026121302) 99 cat bonds, 1 not (PCC Global plc).
 - v3: "Capital" vehicles (R1, R1vehicle when floating); "PCC" needs Ltd or a protected cell; R5 adds
   Swiss Re AG and Crédito Real; R6 (same bond flagged high elsewhere lifts the no-coupon exclusion); R7
-  (held by a cat bond fund other than Stone Ridge's). Sample drawn from every period (seed 2026121303):
-precision 100%; recall 98.5%.
+  (held by a cat bond fund other than Stone Ridge's). Sample drawn from every period (seed 2026121303): precision 100%; recall 98.5%.
+- v4: R6 flags the same bond however a fund files it; R5 adds five companies and Sector Re V; World Bank "CAT"
+  notes. Sample seed 2026121504: precision 100%; recall 98.6%.
 
 ### 11.5 Marts (`market/marts.py`, `marts.sql`, `market-marts`)
 
@@ -737,15 +781,16 @@ holds, otherwise the ISIN is. A holding with no identifier joins the one bond wh
 normalised name (v1's `name_key`) and maturity, else gets an `H…` key from them, as in v1. The bond key is
 **v1's `bond_id`** when the group holds an identifier of a bond v1 knows; else the group's only valid CUSIP;
 else, when funds report several CUSIP-field values (some put internal IDs there), the ISIN they share; else
-the most-reported identifier (most funds, then most holdings). Results over 28 quarters (screener v3):
-- 39,384 of 39,386 holdings matched by identifier. The other two have none: King Max Re DAC at The
-  Ambassador Fund (2 reports).
-- 914 bonds; 573 are bonds v1 knows and carry v1's `bond_id`; no bond links two v1 bonds.
-- 13 bonds are reported under 2+ CUSIP-field values or ISINs (internal IDs such as `ACI2PJTV3`, Reg S
+the most-reported identifier (most funds, then most holdings). Results over 28 quarters (screener v4):
+- 39,815 of 39,817 holdings matched by identifier. The other two have none: King Max Re DAC at The Ambassador
+  Fund (2 reports), whose title adds "CAT BOND 01/05/27". Those terms are stripped before names are compared, so
+  it joins the bond by name and maturity (until 2026-12-15 it was counted as a second bond).
+- 900 bonds; 573 are bonds v1 knows and carry v1's `bond_id`; no bond links two v1 bonds.
+- 26 bonds are reported under 2+ CUSIP-field values or ISINs (internal IDs such as `ACI2PJTV3`, Reg S
   CUSIPs, Euroclear numbers), all linked through a shared ISIN; 13 holdings (1 bond) had a contradictory
   pair: one fund reports Golden State Re II 2018-1 Class A's CUSIP `38123FAB4` with the ISIN
   `US38123FAA66`.
-- 314 bonds are reported with maturities more than a year apart, as funds give the scheduled or the
+- 317 bonds are reported with maturities more than a year apart, as funds give the scheduled or the
   final (extended) maturity (Hexagon IV Re 2023-1 Class A: 2028-01-21 or 2031-01-07). PIMCO's funds mostly
   report the final date, Stone Ridge's and Pioneer's mostly the scheduled one, so the most-reported date
   depends on who holds the bond. `mart_bond` therefore keeps both; holdings keep their own.
@@ -753,10 +798,9 @@ the most-reported identifier (most funds, then most holdings). Results over 28 q
 **Scheduled and final maturity** (`_bond_maturity` in `marts.sql`). `maturity_date` is the scheduled maturity:
 the most-reported date within 31 days of the earliest one (funds differ by a few days over weekends).
 `final_maturity_date` is the most-reported date within 31 days of the latest one, and NULL when that is
-within 31 days of the scheduled date (335 of 914 bonds have one). A report is set aside first when the same
+within 31 days of the scheduled date (339 of 900 bonds have one). A report is set aside first when the same
 fund reported a date more than 31 days later both before and after it and no other report supports it:
-twelve funds gave Integrity Re 2024-1 (`45833UAL5`) a 2025 maturity on 2025-03-31 only. Against the
-most-reported date used until 2026-12-14, 87 bonds moved to an earlier date and none to a later one; 69 of them
+twelve funds gave Integrity Re 2024-1 (`45833UAL5`) a 2025 maturity on 2025-03-31 only. Against the most-reported date used until 2026-12-14 (screener v3's 914 bonds), 87 bonds moved to an earlier date and none to a later one; 69 of them
 are among the 444 held in 2026Q2. Limits: when every fund reports only the final date, that date is taken as the
 scheduled one; a bond already extended before 2019Q3 shows its first reported date; and for a bond extended
 in steps (Residential Re 2016-I) the final date is the last extension reported, not the legal final.
@@ -764,15 +808,14 @@ in steps (Residential Re 2016-I) the final date is the last extension reported, 
 **Tables.**
 - `mart_catbond_holding`: one row per fund × report date × bond. Lots of one bond in one report would be
   summed, with a balance-weighted price (none occur: each security appears once per filing). Text fields
-  come from the largest lot. `flagged_by` is `rules` or `known_identifier` (R4 only: 280 rows, $0.65
-  billion summed over reports, against 39,106 rows and $116.0 billion by the rules; v2: 1,171 R4-only
-  rows). `latest_in_period` marks the report period tables use. 2,441 rows have no price (not a principal
+  come from the largest lot. `flagged_by` is `rules` or `known_identifier` (R4 only: 232 rows, $0.46
+  billion summed over reports, against 39,585 rows and $116.4 billion by the rules; v3: 280 R4-only rows). `latest_in_period` marks the report period tables use. 2,615 rows have no price (not a principal
   amount, or no balance).
 - `mart_bond`: identifiers, the most-reported name, currency and coupon type, scheduled and final maturity, first and last
   period, number of funds, and v1's deal, class, region and peril when v1 knows the bond. **Region and
   peril come only from v1; a bond v1 does not know is unclassified, never guessed from its name.** The
-  classified share of value is 60–88% by period (lowest 2022Q3).
-- `mart_fund`: every fund that held a cat bond in any period (120), with peak and latest holdings.
+  classified share of value is 61–88% by period (lowest 2022Q3).
+- `mart_fund`: every fund that held a cat bond in any period (108), with peak and latest holdings.
 - `mart_fund_period`: those funds × every period they reported, with net assets and cat bond value, 0
   when they reported and held none, so exits show.
 - `mart_period`: funds reporting, funds holding, bonds, holdings and value per period, and whether the
@@ -798,11 +841,12 @@ it keeps.
 the latest complete period), `who_holds_catbonds.csv` (every fund holding cat bonds in every period) and
 `catbond_coverage_by_period.csv` (funds × periods, $ millions; blank where the fund filed no report).
 
-**Results** (complete periods, screener v3): 31 funds held 201 bonds worth $2.12 billion in 2019Q4, 44
-held 229 ($2.16 billion) in 2022Q4, 61 held 330 ($6.03 billion) in 2024Q4 and 80 held 444 ($9.87 billion)
-in 2026Q2; 27 of the 120 funds hold cat bonds in at least 20 periods and 9 in one only. Of 8,075 bond ×
+**Results** (complete periods, screener v4): 28 funds held 199 bonds worth $2.15 billion in 2019Q4, 46
+held 223 ($2.16 billion) in 2022Q4, 60 held 327 ($5.98 billion) in 2024Q4 and 75 held 444 ($9.92 billion)
+in 2026Q2; 28 of the 108 funds hold cat bonds in at least 20 periods and 8 in one only. Of 8,133 bond ×
 report dates held by two or more funds, the median gap between the highest and lowest price is 0 points
-and the 95th percentile 0.9; the only gap over 25 points is Matterhorn Re SR2020-2 Class A on 2024-07-31,
+and the 95th percentile 0.9. Two gaps are over 25 points: Putnam Re 2021-1 on 2022-06-30, a repaid note's
+residual that Nuveen's funds mark at 0.01 (worth $0.16 to $1.41) and another fund at 100 ($6,250); and Matterhorn Re SR2020-2 Class A on 2024-07-31,
 which Stone Ridge's three funds mark at 29 (fair-value Level 3) and Pioneer ILS Interval Fund at 83
 (Level 2).
 
@@ -831,11 +875,10 @@ on them unchanged. Mapping:
 - **Not in N-PORT** (left NULL): cost, acquisition date, coupon index; so v1's "new purchases" split and
   anything built on cost is empty for other funds.
 - **Not a par price.** `mart_catbond_holding.price_pct` is value ÷ balance × 100 as filed. Readers treat
-  a price above **150** (`marts.PAR_PRICE_MAX`) as not a price per 100 of par and leave it NULL: Sector
-  Re V sidecar notes (Swiss Re) report a balance that is not their par, giving "prices" of 347 to 19,157
-  (81 holding rows over 28 quarters in 10 funds, 17 of them at Pioneer ILS Interval Fund and 14 at Stone
-  Ridge's High Yield fund; every row above 150 is Sector Re V). `meta.json` counts them per fund (`n_price_not_par`). Whether the screener
-  should keep Sector Re V at all is open (it fires R1, R2, R3).
+  a price above **150** (`marts.PAR_PRICE_MAX`) as not a price per 100 of par and leave it NULL. Up to screener
+  v3 that caught Sector Re V sidecar notes (Swiss Re), whose balance is not their par ("prices" of 347 to 19,157).
+  Since v4 they are not in the marts and the highest price is 116, so the limit is only a guard; `meta.json`
+  still counts rows above it per fund (`n_price_not_par`, now 0).
 
 **Maturity.** A fund that reports a bond's final maturity (§11.5) gets the scheduled one until that date
 passes, then the date it reports, so maturity ladders compare across funds.
@@ -880,8 +923,8 @@ v1's snapshot; for it the command also writes `compare_v1.csv`.
   gaps are reports with many new issues whose first coupon is not set yet (2024-04-30: 685 against 814).
 
 **Other funds run** (2026-12-14): Pioneer ILS Interval Fund (CIK 1616037; 28 reports; Ian window
-2022-07-29 → 2022-10-31, 48 bonds held at both, −2.17% of net assets), Stone Ridge High Yield
-Reinsurance Risk Premium Fund (S000039565; 28 reports; Ian −7.45% of net assets over 201 bonds), Victory
+2022-07-29 → 2022-10-31, 46 bonds held at both, −2.07% of net assets), Stone Ridge High Yield
+Reinsurance Risk Premium Fund (S000039565; 28 reports; Ian −7.43% of net assets over 200 bonds), Victory
 Pioneer CAT Bond Fund (S000089751; 6 reports from 2025-04-30) and PIMCO Income Fund (S000016548; 11
 reports from 2023-12-31, cat bonds 0.5% of net assets); the last two have no Ian window.
 
@@ -891,14 +934,14 @@ reports from 2023-12-31, cat bonds 0.5% of net assets); the last two have no Ian
 writes its tables to `data/market/analytics/*.parquet` (committed, 0.5 MB; the directory site reads them)
 and CSVs, `summary.json` and the alerts digest to `output/market/analytics/`. It runs last in `market`,
 never in `all` or the weekly refresh. Prices are per 100 of par; a price above 150 is not one (§11.6) and is
-left out; a price of 0 (a total loss) is kept. Results below: screener v3 marts, 2026-12-14.
+left out; a price of 0 (a total loss) is kept. Results below: screener v4 marts, 2026-12-15.
 
 **Manager.** Funds of one adviser usually mark a bond identically, so dispersion is also measured between
 managers. The manager key is a heuristic: the first word of the fund's name, or of its registrant's name when
 the fund's starts with a generic word (Capital, Multi-Asset, Multi-Strategy, Global, The), then aliases for
 one adviser under several names: Victory Pioneer and Amundi → Pioneer (Victory Capital bought Amundi US,
 Pioneer's adviser, in 2025), CREF, TIAA-CREF and NuShares → Nuveen, NVIT → Nationwide, NB → Neuberger, MML →
-MassMutual, AIM → Invesco. 120 funds map to 22 keys (PIMCO 50, Pioneer 26, Nuveen 12, Stone Ridge 3).
+MassMutual, AIM → Invesco. 108 funds map to 16 keys (PIMCO 50, Pioneer 26, Nuveen 12, Stone Ridge 3).
 `fund_manager.parquet` lists them.
 
 **Mark dispersion** (`dispersion_bond_month`). A bond marked by two or more funds in the same **report
@@ -906,20 +949,22 @@ month**. N-PORT report dates are month-ends, some calendar and some the last bus
 2022-07-29, Stone Ridge 2022-07-31: the same valuation), so the month is the key; Phase 10's DQ check
 (§11.5) used the exact date and saw fewer pairs. Per bond × month: funds, managers, min, max, median and
 standard deviation of price, the range (max − min), and the **range between managers' average marks**
-(NULL with one manager); whether the funds use different fair-value levels. Over 28 quarters: 7,915 bond ×
-months; median range 0, 95th percentile 0.97 points; 4,610 with two or more managers, median 0.12, 95th
-percentile 1.45, 8.1% more than a point apart. The widest: Matterhorn Re SR2020-2 Class A in July 2024
+(NULL with one manager); whether the funds use different fair-value levels. Positions under 25,000 of par (`MIN_PAR`) are left out: only
+three bonds have any (Hestia Re 2022-1, Putnam Re 2021-1, Espada Re 2016-1), all residuals of repaid or
+written-down notes, and one such pair (Putnam Re at 0.01 and 100) would otherwise be the widest gap. Over 28
+quarters: 7,992 bond × months; median range 0, 95th percentile 0.96 points; 4,699 with two or more managers,
+median 0.11, 95th percentile 1.43, 8.0% more than a point apart. The widest: Matterhorn Re SR2020-2 Class A in July 2024
 (Stone Ridge 29, Pioneer 83), FloodSmart Re 2023-1 Class B in July 2025 (50 against 71), Residential Re
 2016-I Class 10 in October 2022 (20 against 40). Tables by period and by period × Ian group.
 
 **Did disagreement widen after Ian?** Yes, for a quarter, and across the market. Mean range between
-managers by period: 0.25 points (2022Q2), 0.77 (2022Q3, which holds September 30 reports two days after
-landfall), 1.84 (2022Q4), 1.12 (2023Q1), 0.69 (2023Q2); share more than a point apart 3% → 14% → 39% →
-23% → 15%. Paired test: bonds marked by two or more managers in a report month of June–August 2022 and of
+managers by period: 0.23 points (2022Q2), 0.71 (2022Q3, which holds September 30 reports two days after
+landfall), 1.70 (2022Q4), 1.06 (2023Q1), 0.66 (2023Q2); share more than a point apart 3% → 13% → 36% →
+22% → 14%. Paired test: bonds marked by two or more managers in a report month of June–August 2022 and of
 September–November 2022, the last range before against the first after (Wilcoxon signed-rank, two-sided,
-on non-zero changes): all 72 bonds, median 0.24 → 0.74 points, 47 wider, 17 narrower, p = 0.000002; US wind
-and multiperil ("treated", 26) 0.24 → 0.80, 18 wider, 5 narrower, p = 0.0004; earthquake and non-US
-("control", 13) 0.24 → 0.44, 6 wider, 5 narrower, p = 0.58; unclassified (30) 0.29 → 0.78, p = 0.001.
+on non-zero changes): all 75 bonds, median 0.24 → 0.54 points, 44 wider, 18 narrower, p = 0.000008; US wind
+and multiperil ("treated", 26) 0.18 → 0.47, 15 wider, 5 narrower, p = 0.002; earthquake and non-US
+("control", 13) 0.24 → 0.44, 6 wider, 5 narrower, p = 0.58; unclassified (33) 0.25 → 0.72, p = 0.002.
 So the widening is clearest in the bonds Ian could hit, but control bonds' ranges also rose in 2022Q4 (median
 0.54), so it is not only an Ian-exposure effect; samples are small and the groups use v1's labels only.
 
@@ -931,11 +976,11 @@ leave out bonds priced under 80 before (v1's rule), dollar totals keep them. Gro
 bond's mean change across the funds that held it), which the treated-vs-control tests use, since one bond in
 five funds is not five observations. Windows differ: funds on calendar quarters compare June 30 with
 September 30, two days after landfall, so their post marks may not yet show the storm.
-Results: 42 funds, 659 pairs, $218.8 million lost on the pre-event positions. Stone Ridge's interval fund
-matches v1 exactly (74 bonds, −$18.41 million, −1.53% of net assets); its High Yield fund −7.45%, Pioneer
-ILS Interval Fund −2.17%. Bond-level mean change: treated −8.23 points (52 bonds), US flood and other −32.1
-(9), control −1.99 (41), unclassified −9.90 (103); medians −1.81, −33.2, −1.97, −2.25. Treated minus
-control: mean −6.24 points (Welch p = 0.007), median +0.16 (Mann–Whitney one-sided p = 0.21): as in v1,
+Results: 44 funds, 682 pairs, $218.4 million lost on the pre-event positions. Stone Ridge's interval fund
+matches v1 exactly (74 bonds, −$18.41 million, −1.53% of net assets); its High Yield fund −7.43%, Pioneer
+ILS Interval Fund −2.07%. Bond-level mean change: treated −8.30 points (52 bonds), US flood and other −32.1
+(9), control −1.98 (41), unclassified −10.04 (100); medians −1.81, −33.2, −1.97, −2.27. Treated minus
+control: mean −6.32 points (Welch p = 0.007), median +0.16 (Mann–Whitney one-sided p = 0.20): as in v1,
 the mean is driven by a few large markdowns, not a broad shift.
 
 **Fund flows** (`fund_flows`, `market_flows`, `fund_exits`). Each fund's reports in period order with net
@@ -946,17 +991,16 @@ entries and their holdings, exits and what they held, and the change in funds ho
 reports; these add up to the market's change when no fund skips a period. N-PORT gives positions, not
 trades, so a change mixes purchases, sales and price moves; "flows" here means holdings changes, not cash.
 Largest "exits" are relabellings: Pioneer CAT Bond Fund ($612 million) and four other Pioneer funds stopped
-reporting in 2025Q1–Q2 when Victory Capital took them over; Victory Pioneer CAT Bond Fund appears as an
-entry in 2025Q2 ($1.04 billion entered that period). The series IDs differ, so the marts treat them as
+reporting in 2025Q1–Q2 when Victory Capital took them over; Victory Pioneer CAT Bond Fund appears as an entry in 2025Q2 ($1.05 billion entered that period). The series IDs differ, so the marts treat them as
 different funds; not merged.
 
 **Alerts** (`alerts.parquet`, `alerts_<period>.md`). For each complete period whose previous period is
 loaded: **new bonds** (first held by any fund in the period, with funds and value), **marks down 10 points
 or more** at the same fund between its reports in consecutive periods, and **funds entering and leaving**.
-The digest is written for the latest complete period (2026Q2 against 2026Q1: 64 new bonds, 17 fund × bond
+The digest is written for the latest complete period (2026Q2 against 2026Q1: 65 new bonds, 17 fund × bond
 markdowns: FloodSmart Re 2023-1 Class B at Pioneer's funds 40 → 5 and Stone Ridge's 42.5 → 12.5, Sanders
-Re III at 13 PIMCO funds 65 → 32.8; 7 funds entering, none leaving). Over all periods: 724 new bonds, 552
-markdowns, 123 entries, 56 exits.
+Re III at 13 PIMCO funds 65 → 32.8; 6 funds entering, none leaving). Over all periods: 712 new bonds, 556
+markdowns, 105 entries, 42 exits.
 
 **Tests** (`tests/test_market_analytics.py`) run on rows of the real marts for four funds around Ian and in
 2026Q1–Q2 (`tests/fixtures/analytics_marts/`, built by `scripts/make_analytics_fixture.py`), and check
@@ -970,11 +1014,10 @@ network; links are relative, so it works from a GitHub Pages project path or a l
 not committed: `.github/workflows/pages.yml` builds and publishes it on pushes that change its inputs.
 The build checks every local link (`site/linkcheck.py`: href and src targets, #anchors, and the pages
 the JavaScript links to from its JSON) and fails on a broken one; external links (sec.gov, FRED) are
-listed, not fetched. Build on this laptop: 139 s for 1,041 pages, 22 MB (about 70 s of it the fund
-pipeline for 120 funds).
+listed, not fetched. Build on this laptop: 127 s for 1,015 pages, 22 MB (about half of it the fund
+pipeline for 108 funds).
 
-**Pages.** Home (market size, funds holding, the dispersion and Ian findings, latest alerts); Bonds (all
-914 in one table with filters for region, peril, issuer or name, maturity year, funds holding and "held in
+**Pages.** Home (market size, funds holding, the dispersion and Ian findings, latest alerts); Bonds (all 900 in one table with filters for region, peril, issuer or name, maturity year, funds holding and "held in
 the latest period", and sorting, all kept in URL parameters); one page per bond (identifiers, every fund
 that held it with its last value, price and fair-value level, its marks by fund over time, and the price
 spread between funds by month from `dispersion_bond_month`); Funds; one page per fund (holdings and % of

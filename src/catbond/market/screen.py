@@ -7,7 +7,7 @@
   for every Stone Ridge report in the warehouse. Recall uses the rules only (R4 would be circular there).
   Precision is exact on Stone Ridge's own rows, and estimated elsewhere from a hand-judged sample
   (``sample_for_review``, judged in ``data/reference/screener_precision_sample_<scope>_v<version>.csv``;
-  v1 and v2 sampled 2026q3, v3 samples every period).
+  v1 and v2 sampled 2026q3, v3 and v4 every period).
 """
 
 from __future__ import annotations
@@ -25,10 +25,10 @@ from catbond.market import stage
 
 log = logging.getLogger(__name__)
 
-SCREENER_VERSION = "3"  # history and scores: METHODOLOGY.md §11.4
+SCREENER_VERSION = "4"  # history and scores: METHODOLOGY.md §11.4
 TBILL_CSV = config.REFERENCE_DIR / "tbill_3m.csv"
-SAMPLE_SEED = {"1": 20261213, "2": 2026121302, "3": 2026121303}  # a fresh sample per version
-SAMPLE_SCOPE = "all"  # v3 samples every period; v1 and v2 sampled 2026q3
+SAMPLE_SEED = {"1": 20261213, "2": 2026121302, "3": 2026121303, "4": 2026121504}  # a fresh sample per version
+SAMPLE_SCOPE = "all"  # v3 and v4 sample every period; v1 and v2 sampled 2026q3
 ANSWER_KEY_CIK = config.CIK
 # A fund whose name says it holds cat bonds. Since v3 a rule (R7: a security such a fund holds), and
 # evidence when judging the sample only for rows the rules flag without R7.
