@@ -2,26 +2,25 @@
 {% block title %}Sources{% endblock %}
 {% block main %}
 <h1>Sources</h1>
-<p class="lede">Every number on this site comes from these public files. Nothing is scraped from deal sites.</p>
+<p class="lede">The public files behind this site.</p>
 
 <section>
 <h2>SEC Form N-PORT data sets</h2>
 <p>Quarterly zips of every registered fund's public N-PORT reports, published on the
-<a href="{{ datasets_page }}" rel="noopener">SEC's data sets page</a>. {{ quarters | length }} are used:</p>
+<a href="{{ datasets_page }}" rel="noopener">SEC's data sets page</a>. {{ quarters | length }} are used here:</p>
 <ul class="cols-list">{% for q, url in quarters %}<li><a href="{{ url }}" rel="noopener">{{ q }}</a></li>{% endfor %}</ul>
 </section>
 
 <section>
 <h2>Reference series</h2>
-<p><a href="{{ tbill.source_url }}" rel="noopener">{{ tbill.title }}</a> (FRED {{ tbill.series }}): the screener compares a floating coupon with the
-3-month T-bill on the report date.</p>
+<p><a href="{{ tbill.source_url }}" rel="noopener">{{ tbill.title }}</a> (FRED {{ tbill.series }}), used to estimate coupon margins.</p>
 </section>
 
 <section>
 <h2>Fund reports with cat bonds</h2>
 <p>{{ filings | length }} fund reports, each linked to its filing on SEC EDGAR.</p>
 <div class="scroll"><table class="tbl">
-<thead><tr><th>Fund</th><th>Report date</th><th>Accession</th></tr></thead>
+<thead><tr><th>Fund</th><th>Report date</th><th>Filing</th></tr></thead>
 <tbody>
 {% for r in filings %}
 <tr><td><a href="funds/{{ r.fund_key }}.html">{{ r.fund }}</a></td><td>{{ r.date }}</td>

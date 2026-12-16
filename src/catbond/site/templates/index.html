@@ -14,8 +14,7 @@ which funds hold it, at what price, and where their marks disagree. Built from t
 
 <section>
   <h2>Market size</h2>
-  <figure>{{ chart_size | safe }}<figcaption>Fair value of cat bonds held by US registered funds at each quarter's reports
-  ({{ n_periods }} complete periods). A period mixes report dates: each fund reports the last month of its fiscal quarter.</figcaption></figure>
+  <figure>{{ chart_size | safe }}<figcaption>Fair value of cat bonds held by US registered funds, by quarter.</figcaption></figure>
   <figure>{{ chart_funds | safe }}</figure>
 </section>
 
@@ -28,7 +27,7 @@ which funds hold it, at what price, and where their marks disagree. Built from t
       {{ disp.median_manager_range_pts | num('{:.2f}') }} points of each other (median). For US wind and multiperil bonds marked by two or more
       managers on both sides of Hurricane Ian, the gap went from {{ ian_t.median_range_pre | num('{:.2f}') }} to
       {{ ian_t.median_range_post | num('{:.2f}') }} points ({{ ian_t.n_wider }} bonds wider, {{ ian_t.n_narrower }} narrower).
-      Control bonds widened too, less: it was market-wide uncertainty, sharpest where Ian hit.</p>
+      Earthquake and non-US bonds widened too, but less.</p>
     </article>
     <article class="card">
       <h3>Hurricane Ian across the market</h3>

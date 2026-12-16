@@ -13,6 +13,6 @@
 <td class="r">{{ c.get('fund_entry', 0) }}</td><td class="r">{{ c.get('fund_exit', 0) }}</td></tr>
 {% endfor %}
 </tbody></table></div>
-<p class="note">Markdowns count fund × bond pairs between a fund's reports in consecutive periods.</p>
+<p class="note">A bond marked down by several funds counts once for each fund.</p>
 </section>
 {% endblock %}

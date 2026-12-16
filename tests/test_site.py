@@ -52,7 +52,7 @@ def test_links_resolve(site):
     assert rep.broken == [], rep.broken[:5]
     assert rep.local > 1000
     hosts = {u.split("/")[2] for u in rep.external}
-    assert hosts <= {"www.sec.gov", "fred.stlouisfed.org"}
+    assert hosts <= {"www.sec.gov", "fred.stlouisfed.org", "github.com"}
 
 
 def test_bond_page_shows_holders_and_the_spread(site):
@@ -63,7 +63,7 @@ def test_bond_page_shows_holders_and_the_spread(site):
     assert "FloodSmart Re 2023-1 Class B" in html and "Unclassified" in html
     assert "Pioneer ILS Interval Fund" in html and "Stone Ridge High Yield" in html
     assert "Price spread between funds" in html and "<svg" in html
-    assert "No verified deal terms yet" in html  # no row of deal_metadata.csv is verified
+    assert "Deal terms" not in html  # hidden: no row of deal_metadata.csv is verified
 
 
 def test_bond_page_shows_scheduled_and_final_maturity(site):
@@ -203,3 +203,15 @@ def test_year_ticks_always_label_the_latest_year():
         ticks = charts._year_ticks(x, lambda i: i * 10.0)
         assert ticks[-1][1] == x[-1][:4]
         assert [lab for _, lab in ticks if lab][-2] == str(2019 + years - 3)  # every other year
+
+
+def test_pages_carry_no_internal_notes(site):
+    out, _ = site
+    internal = re.compile(
+        r"screener|METHODOLOGY\.md(?!\")|verified|warehouse|data/market"
+        r"|python -m|http\.server|answer key|Phase \d|\bv1\b",
+        re.IGNORECASE,
+    )
+    for page in [*out.glob("*.html"), *out.glob("bonds/*.html"), *out.glob("funds/*.html")]:
+        html = page.read_text(encoding="utf-8")
+        assert not (m := internal.search(html)), (page.name, m.group(0))

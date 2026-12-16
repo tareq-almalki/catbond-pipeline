@@ -1149,7 +1149,7 @@ Stone Ridge's Ian impact against v1's.
 ### 11.8 Directory site (`site/`, `python -m catbond.pipeline site`)
 
 A static site built from committed files only: the marts and Phase 13's tables in `data/market/`, Phase 11's
-fund pipeline run per fund on the same marts, `data/reference/` and this file. No server, database or
+fund pipeline run per fund on the same marts, and `data/reference/`. No server, database or
 network; links are relative, so it works from a GitHub Pages project path or a local folder. `site/` is
 not committed: `.github/workflows/pages.yml` builds and publishes it on pushes that change its inputs.
 The build checks every local link (`site/linkcheck.py`: href and src targets, #anchors, and the pages
@@ -1164,15 +1164,15 @@ spread between funds by month from `dispersion_bond_month`); Funds; one page per
 net assets over time, peril and region mix with the classified share, largest holdings, the Ian result
 from §11.7, every report with its change and a link to the filing); Pricing (§11.9); Compare (two to four funds: latest
 figures, peril mix, bonds they all hold, holdings and % of net assets over time); Alerts (the §11.7 digest
-for the latest complete period and counts for every period); Methodology (this file, converted by
-`site/markdown.py`); Sources (every N-PORT data set used, the T-bill series, and every fund report with
+for the latest complete period and counts for every period); Methodology (a short public summary written in
+`templates/methodology.html`, linking to this file; update it when a method it describes changes); Sources (every N-PORT data set used, the T-bill series, and every fund report with
 cat bonds linked to its filing on EDGAR, `https://www.sec.gov/Archives/edgar/data/<CIK>/<accession
 without dashes>/`).
 
 **Rules carried over.** Region and peril only from v1 (else Unclassified, and the classified share shown);
 prices above 150 are not prices per 100 of par (§11.6) and are blank; deal terms (sponsor, trigger,
 expected loss) only from `deal_metadata.csv` rows with `verified=true`, with their source URL. On
-2026-12-14 none of its 31 rows is verified, so no bond page shows deal terms. Charts are inline SVG drawn
+2026-12-14 none of its 31 rows is verified, so no bond page shows a deal terms section. Charts are inline SVG drawn
 at build time; search loads a JSON index (`search.json`) and needs the site served over http; the browse and
 compare pages carry their data and script inline, so they also work opened from a folder.
 
