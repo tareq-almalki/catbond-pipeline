@@ -13,7 +13,7 @@ peril = sd.with_label(sd.table("peril_mix"))
 with st.container(border=True):
     st.markdown("**Peril mix over time**")
     st.caption("Share of the cat bond book by fair value; perils beyond the top five fold into Other")
-    st.echarts_chart(
+    sd.chart(
         sd.stacked_share_spec(peril, "peril", "pct_book", 5, "% of book"),
         height=340,
         alt="Windstorm share rose from 14 to 35 percent while multiperil fell from 64 to 43 percent since 2019",
@@ -32,7 +32,7 @@ with st.container(border=True):
     st.caption(
         "% of the cat bond book by fair value; regions and perils as the schedule's headings name them"
     )
-    st.echarts_chart(
+    sd.chart(
         {
             "tooltip": {"position": "top", "formatter": "{c}"},
             "xAxis": {
@@ -76,13 +76,12 @@ with c0, st.container(border=True):
         year=lambda d: d.maturity_year.astype(int).astype(str), value_m=lambda d: d.fair_value_usd / 1e6
     )
     big = ml.loc[ml.value_m.idxmax()]
-    st.echarts_chart(
+    sd.chart(
         {
             "tooltip": {"trigger": "axis", "valueFormatter": "%,.1f"},
             "dataset": {"source": ml[["year", "value_m"]]},
             "xAxis": {"type": "category"},
             "yAxis": {"type": "value", "name": "$m"},
-            "grid": {"left": 55, "right": 20, "top": 40, "bottom": 40},
             "series": [{"type": "bar", "name": "Fair value", "encode": {"x": "year", "y": "value_m"}}],
         },
         height=260,
@@ -91,7 +90,7 @@ with c0, st.container(border=True):
 with c1, st.container(border=True):
     st.markdown("**Effective number of bonds**")
     st.caption("1 / Herfindahl index of bond weights within the book")
-    st.echarts_chart(
+    sd.chart(
         sd.line_spec(conc, "quarter", {"effective_n": "Effective N"}, "bonds", "%.0f"),
         height=260,
         alt="Effective number of bonds fell from about 52 in 2019 to 34 in April 2022 and rose to 167 by July 2026",
@@ -99,7 +98,7 @@ with c1, st.container(border=True):
 with c2, st.container(border=True):
     st.markdown("**Top-10 bonds, % of book**")
     st.caption("Share of the ten largest positions")
-    st.echarts_chart(
+    sd.chart(
         sd.line_spec(conc, "quarter", {"top10_pct": "Top 10"}, "% of book", "%.1f"),
         height=260,
         alt="The ten largest bonds rose from 32 percent of the book in 2019 to 45 percent in April 2022, then fell to 13 percent by July 2026",
@@ -125,7 +124,7 @@ with st.container(border=True):
             "symbolSize": 9,
         }
     )
-    st.echarts_chart(
+    sd.chart(
         spec,
         height=320,
         alt="Book margin rose from about 600 bps in 2019 to 814 bps in 2024 and 2025, then eased to 727; new purchases peaked at 974 bps in July 2024",

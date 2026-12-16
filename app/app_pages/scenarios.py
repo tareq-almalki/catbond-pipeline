@@ -95,13 +95,12 @@ with left, st.container(border=True):
     if top.empty:
         st.info("No shock applied: move a slider or pick a preset.")
     else:
-        st.echarts_chart(
+        sd.chart(
             {
                 "tooltip": {"trigger": "axis", "valueFormatter": "%,.1f"},
                 "dataset": {"source": top[["bucket", "loss_m"]].iloc[::-1]},
                 "xAxis": {"type": "value", "name": "$m"},
                 "yAxis": {"type": "category"},
-                "grid": {"left": 10, "right": 40, "top": 20, "bottom": 30},
                 "series": [{"type": "bar", "name": "Loss", "encode": {"x": "loss_m", "y": "bucket"}}],
             },
             height=max(180, 60 + 30 * len(top)),

@@ -35,7 +35,7 @@ with st.container(border=True):
     pts = clean.assign(group_label=clean.group.map(sd.GROUP_LABELS))[
         ["group_label", "d_price", "description_pre", "price_pct_pre", "price_pct_post"]
     ]
-    st.echarts_chart(
+    sd.chart(
         {
             "tooltip": {
                 "trigger": "item",
@@ -48,7 +48,6 @@ with st.container(border=True):
                 "axisLabel": {"interval": 0},
             },
             "yAxis": {"type": "value", "name": "change, pts"},
-            "grid": {"left": 60, "right": 20, "top": 40, "bottom": 40},
             "series": [
                 {
                     "type": "scatter",
@@ -105,14 +104,13 @@ with st.container(border=True):
     wide["season"] = wide.season.astype(str)
     events = seasons.drop_duplicates("season").set_index("season").events
     wide["events"] = wide.season.map(lambda s: events[int(s)])
-    st.echarts_chart(
+    sd.chart(
         {
             "tooltip": {"trigger": "axis", "valueFormatter": "%.1f"},
             "legend": {"top": 0},
             "dataset": {"source": wide[["season", "treated", "control", "events"]]},
             "xAxis": {"type": "category"},
             "yAxis": {"type": "value", "name": "mean change, pts"},
-            "grid": {"left": 60, "right": 20, "top": 40, "bottom": 40},
             "series": [
                 {
                     "type": "bar",

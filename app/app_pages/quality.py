@@ -66,7 +66,7 @@ left, right = st.columns([1, 2])
 with left, st.container(border=True):
     st.markdown("**Deal metadata coverage**")
     st.caption("% of the cat bond book (by value) with any matched deal metadata")
-    st.echarts_chart(
+    sd.chart(
         sd.line_spec(bs, "quarter", {"metadata_coverage_pct": "Coverage"}, "% of book", "%.1f"),
         height=300,
         alt="Metadata covers under a third of the latest book and less of earlier quarters",

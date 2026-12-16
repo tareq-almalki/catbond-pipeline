@@ -96,3 +96,5 @@ table.tbl{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeri
 .trend .tip .tv{font-weight:650;font-size:13px}
 .chart-data{font-size:14px;margin-top:6px}.chart-data summary{cursor:pointer;color:var(--accent)}
 .chart-data .tbl{max-width:420px;margin-top:6px}
+.chart .band{fill-opacity:.12}
+.trend .tip text.tv{font-weight:650;font-size:13px}

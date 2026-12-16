@@ -129,14 +129,13 @@ with left, st.container(border=True):
     st.markdown("**Weight by region/peril bucket**")
     st.caption("% of the book; the ten largest buckets by actual or optimal weight")
     b = buckets.assign(size=buckets[["actual_w", "optimal_w"]].max(axis=1)).nlargest(10, "size").iloc[::-1]
-    st.echarts_chart(
+    sd.chart(
         {
-            "tooltip": {"trigger": "axis", "valueFormatter": "%.1f%"},
+            "tooltip": {"trigger": "axis", "valueFormatter": "%.1f%%"},
             "legend": {"top": 0},
             "dataset": {"source": b[["bucket", "actual_w", "optimal_w"]]},
             "xAxis": {"type": "value", "name": "%"},
             "yAxis": {"type": "category"},
-            "grid": {"left": 10, "right": 30, "top": 40, "bottom": 30},
             "series": [
                 {"type": "bar", "name": "Actual", "encode": {"x": "actual_w", "y": "bucket"}},
                 {"type": "bar", "name": "Optimal", "encode": {"x": "optimal_w", "y": "bucket"}},
@@ -154,13 +153,12 @@ with right, st.container(border=True):
     )
     fr = sd.table("opt_frontier").dropna(subset=["excess_return_pct"])
     act = sd.table("opt_summary").iloc[0]
-    st.echarts_chart(
+    sd.chart(
         {
             "tooltip": {"trigger": "item", "formatter": "{a}<br/>CVaR {@[0]}%, margin − EL {@[1]}%"},
             "legend": {"top": 0},
             "xAxis": {"type": "value", "name": "CVaR 99%, %", "scale": True},
             "yAxis": {"type": "value", "name": "margin − EL, %", "scale": True},
-            "grid": {"left": 60, "right": 30, "top": 40, "bottom": 50},
             "series": [
                 {
                     "type": "line",
