@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 import time
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -40,8 +41,9 @@ SQL_PATH = Path(__file__).with_name("marts.sql")
 MART_TABLES = ("mart_catbond_holding", "mart_bond", "mart_fund", "mart_fund_period", "mart_period")
 EXPORT_DIR = config.DATA_DIR / "market"
 # The marts keep price_pct as filed (value / balance x 100). Readers that compare marks (fund pipeline, market
-# analytics) treat a price above this as not a price per 100 of par: Sector Re V sidecar notes report a
-# balance that is not their par, giving "prices" of 350 to 19,000 (METHODOLOGY §11.6).
+# analytics) treat a price above this as not a price per 100 of par. Up to screener v3 the marts held Sector
+# Re V sidecar notes, whose balance is not their par ("prices" of 350 to 19,000); v4 drops them and nothing
+# is above the limit now, so it is kept as a guard (METHODOLOGY §11.6).
 PAR_PRICE_MAX = 150.0
 
 
@@ -69,13 +71,17 @@ class _Groups:
             self.parent[max(ra, rb)] = min(ra, rb)
 
 
+# One fund appends the terms to the name: "KING MAX RE DAC CAT BOND 01/05/27   /" or "... CAT VAR RT ...".
+_TERMS = re.compile(r"\s+CAT\s+(BOND|VAR RT)\s+\d{2}/\d{2}/\d{2}\s*/?\s*$", re.I)
+
+
 def _hash_key(alias: str) -> str:
     return "H" + hashlib.sha1(alias.encode("utf-8")).hexdigest()[:12]
 
 
 def _alias(title: str | None, issuer: str | None, maturity) -> str:
     when = maturity.isoformat() if maturity is not None and not pd.isna(maturity) else ""
-    return f"{name_key(title or issuer)}|{when}"
+    return f"{name_key(_TERMS.sub('', title or issuer or ''))}|{when}"
 
 
 def _text(value) -> str | None:

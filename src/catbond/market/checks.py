@@ -529,7 +529,7 @@ def check_marts(con) -> list[MarketCheck]:
 
 def check_unit_priced(con) -> MarketCheck:
     """Mart rows whose price is over UNIT_PRICE_PCT: the fund reports the balance as principal (``PA``)
-    but it is a count of units or notes (Sector Re V's series notes come out near 19,157), so
+    but it is a count of units or notes (Sector Re V's series notes were near 19,157 until screener v4), so
     ``price_pct`` (value ÷ balance) means nothing there. Listed, not changed."""
     rows = _rows(
         con,

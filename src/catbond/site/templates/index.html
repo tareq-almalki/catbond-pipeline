@@ -25,7 +25,7 @@ which funds hold it, at what price, and where their marks disagree. Built from t
     <article class="card">
       <h3>Funds disagree more after a storm</h3>
       <p>When two or more managers mark the same bond in the same month, their prices are usually within
-      {{ disp.median_manager_range_pts | num('{:.2f}') }} points of each other (median). For US wind bonds marked by two or more
+      {{ disp.median_manager_range_pts | num('{:.2f}') }} points of each other (median). For US wind and multiperil bonds marked by two or more
       managers on both sides of Hurricane Ian, the gap went from {{ ian_t.median_range_pre | num('{:.2f}') }} to
       {{ ian_t.median_range_post | num('{:.2f}') }} points ({{ ian_t.n_wider }} bonds wider, {{ ian_t.n_narrower }} narrower).
       Control bonds widened too, less: it was market-wide uncertainty, sharpest where Ian hit.</p>
@@ -33,7 +33,7 @@ which funds hold it, at what price, and where their marks disagree. Built from t
     <article class="card">
       <h3>Hurricane Ian across the market</h3>
       <p>{{ ian.n_funds }} funds held cat bonds on both sides of landfall (2022-09-28). Their marks cut
-      {{ (-ian.d_value_usd) | usd }} off the positions held before the storm. US wind bonds fell
+      {{ (-ian.d_value_usd) | usd }} off the positions held before the storm. US wind and multiperil bonds fell
       {{ (-ian.treated_mean) | num('{:.1f}') }} points on average, earthquake and non-US bonds {{ (-ian.control_mean) | num('{:.1f}') }};
       medians were close ({{ ian_groups.treated.bond_median_d_price | num('{:.1f}') }} and {{ ian_groups.control.bond_median_d_price | num('{:.1f}') }}):
       a few large markdowns, not a broad repricing.</p>
@@ -46,7 +46,7 @@ which funds hold it, at what price, and where their marks disagree. Built from t
     </article>
   </div>
   <figure>{{ chart_disp | safe }}<figcaption>Mean gap between managers' marks for the same bond in the same month, by period:
-  it jumped after Hurricane Ian (landfall 2022-09-28) and fell back within a year.</figcaption></figure>
+  it jumped after Hurricane Ian (landfall 2022-09-28) and took about two years to ease back.</figcaption></figure>
 </section>
 
 <section>
