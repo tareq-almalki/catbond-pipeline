@@ -1079,7 +1079,7 @@ the latest period", and sorting, all kept in URL parameters); one page per bond 
 that held it with its last value, price and fair-value level, its marks by fund over time, and the price
 spread between funds by month from `dispersion_bond_month`); Funds; one page per fund (holdings and % of
 net assets over time, peril and region mix with the classified share, largest holdings, the Ian result
-from §11.7, every report with its change and a link to the filing); Compare (two to four funds: latest
+from §11.7, every report with its change and a link to the filing); Pricing (§11.9); Compare (two to four funds: latest
 figures, peril mix, bonds they all hold, holdings and % of net assets over time); Alerts (the §11.7 digest
 for the latest complete period and counts for every period); Methodology (this file, converted by
 `site/markdown.py`); Sources (every N-PORT data set used, the T-bill series, and every fund report with
@@ -1092,3 +1092,44 @@ expected loss) only from `deal_metadata.csv` rows with `verified=true`, with the
 2026-12-14 none of its 31 rows is verified, so no bond page shows deal terms. Charts are inline SVG drawn
 at build time; search loads a JSON index (`search.json`) and needs the site served over http; the browse and
 compare pages carry their data and script inline, so they also work opened from a folder.
+
+### 11.9 Pricing (`market/pricing.py`, `pricing.sql`, in `market-analytics`)
+
+What cat bonds pay, estimated from the coupon rates and prices funds report. Tables `pricing_*.parquet` in
+`data/market/analytics/`; shown on the site's Pricing page, bond pages and bond list.
+
+**Coupon margin.** The screener's `margin_pct` (annualized rate minus the 3-month T-bill on the report date,
+§11.4) for US dollar floating or variable coupons, kept between 1 and 30 points. Under 1 point is a discount
+note, a bond past its scheduled date, or a new bond whose first coupon is not set yet. Per bond and quarter:
+the median of each manager's funds, then the median of managers, so PIMCO's 50 funds count once.
+Funds that report the margin alone as the rate are left out, since subtracting the T-bill again makes their
+margin too low. They are found from the data (`pricing_spread_only_fund`): over bond-quarters other managers
+also report, with the T-bill above 1%, the fund's whole rate is within 0.3 points of the others' median margin more than
+half the time, over at least 20 comparisons. One fund qualifies: The Ambassador Fund (87% of 1,349).
+
+**Check against printed spreads.** On 3,852 bond-quarters where Stone Ridge's schedule prints a spread of 1
+point or more, the estimate is within 0.25 points in 91% and 0.5 in 95% (median difference −0.01). It is
+weakest in 2020Q2 (58% within 0.5), when T-bill rates fell faster than coupons reset. This is not an independent sample: Stone
+Ridge's own rates are among the inputs. One bond can be further off, because funds sometimes report different
+rates for it (Cape Lookout Re 2025-1 A in 2026Q2: 5.4 to 6.7 against 6.9 printed); bond pages show the range when
+it is over 0.5 points. Averaging over a bond's life was tried and is less accurate (94% within 0.5), as printed
+spreads do change on about 100 bonds.
+
+**Spread at funds' prices.** Margin + (100 − price) ÷ years to scheduled maturity (§11.5), with the median
+price across managers, for bonds priced 80 or more with at least a year to go (shorter terms make the
+division unstable; below 80 the price reflects expected losses). It is a simple straight-line measure, not a discount margin: no
+discounting, no seasonality of hurricane risk, no expected loss. Where every fund reports only the final
+maturity, the discount is spread over too many years. The medians (all bonds and by peril) use the same bonds for margin and
+spread; medians of fewer than 5 bonds are not shown.
+
+**New bonds.** First held by any fund in a complete period from 2020Q1 on (everything in 2019Q4, the first
+complete period, looks new), at least 300 days before scheduled maturity. The margin is the median over the bond's first
+four quarters with one; it is within 0.5 points of the first printed spread for 92% of 389 bonds. "New" means new to US funds,
+so a bond issued earlier and bought later counts in the year bought.
+
+**Results** (complete periods to 2026Q2). The median spread at funds' prices was 4.9% in 2021Q4, rose to 6.2% by 2022Q2,
+before Hurricane Ian, and to 10.1% in 2023Q1, then fell to 5.4% in 2026Q2 (293 bonds). Over the same quarters the median
+coupon margin moved from 5.7% to 6.3% and 6.0%, with its highest value, 7.8%, only in 2024Q4. The 2023Q1 peak is 9.0 to
+10.3% if the rules change (6 months or 2 years to maturity, or price of at least 90). Windstorm peaked at 12.0%, multiperil at
+9.2% and earthquake at 6.7%, all in 2023Q1. New bonds' median margin went from 5.2% (2021) to 7.7% (2024) and 5.2% (2026 to Q2).
+None of this adjusts for risk: N-PORT has no expected loss, and the mix of bonds changes.

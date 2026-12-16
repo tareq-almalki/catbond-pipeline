@@ -39,6 +39,11 @@ which funds hold it, at what price, and where their marks disagree. Built from t
       a few large markdowns, not a broad repricing.</p>
     </article>
     <article class="card">
+      <h3>What cat bonds pay</h3>
+      <p>At funds' prices, the median bond paid {{ price_peak.median_spread_at_mark_pct | num('{:.1f}') }} points over Treasury bills in {{ price_peak.period }}, its highest,
+      and {{ price_now.median_spread_at_mark_pct | num('{:.1f}') }} points in {{ latest }}. <a href="pricing.html">See pricing by peril and over time</a>.</p>
+    </article>
+    <article class="card">
       <h3>Latest quarter, {{ latest }}</h3>
       <p>{{ latest_alerts.get('new_bond', 0) }} new bonds, {{ latest_alerts.get('markdown', 0) }} marks down 10 points or more at a fund,
       {{ latest_alerts.get('fund_entry', 0) }} funds started holding cat bonds and {{ latest_alerts.get('fund_exit', 0) }} stopped.
@@ -54,6 +59,7 @@ which funds hold it, at what price, and where their marks disagree. Built from t
   <ul class="links">
     <li><a href="bonds.html">Browse every bond</a>, filter by region, peril, issuer, maturity and how many funds hold it.</li>
     <li><a href="funds.html">Every fund</a> that held a cat bond, with its book over time.</li>
+    <li><a href="pricing.html">What cat bonds pay</a>, over time, by peril and for new bonds.</li>
     <li><a href="compare.html">Compare two to four funds</a>.</li>
   </ul>
 </section>

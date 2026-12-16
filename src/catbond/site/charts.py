@@ -30,6 +30,7 @@ def line_chart(
     width: int = 720,
     height: int = 260,
     y_zero: bool = True,
+    colors: Sequence[str] = PALETTE,
 ) -> str:
     """A line chart over a categorical x-axis. ``series`` maps a legend name to values (None = gap)."""
     vals = [v for s in series.values() for v in s if v is not None and not math.isnan(v)]
@@ -60,7 +61,7 @@ def line_chart(
     for i in range(0, len(x), step):
         out.append(f'<text x="{px(i):.1f}" y="{height - 12}" class="xtick">{escape(x[i])}</text>')
     for k, (name, ys) in enumerate(series.items()):
-        color = PALETTE[k % len(PALETTE)]
+        color = colors[k % len(colors)]
         runs, cur = [], []
         for i, v in enumerate(ys):
             if v is None or (isinstance(v, float) and math.isnan(v)):

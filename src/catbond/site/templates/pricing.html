@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Pricing{% endblock %}
+{% block main %}
+<h1>What cat bonds pay</h1>
+<p class="lede">Coupon margins over the 3-month Treasury bill, and the spread implied once each fund's price is counted.
+Estimated from the rates and prices funds report to the SEC.</p>
+
+<div class="kpis">
+  <div class="kpi"><div class="v">{{ now.median_spread_at_mark_pct | num('{:.1f}%') }}</div><div class="l">median spread at funds' prices, {{ latest }}</div></div>
+  <div class="kpi"><div class="v">{{ peak.median_spread_at_mark_pct | num('{:.1f}%') }}</div><div class="l">its highest, {{ peak.period }}</div></div>
+  <div class="kpi"><div class="v">{{ now.median_margin_pct | num('{:.1f}%') }}</div><div class="l">median coupon margin, same bonds, {{ latest }}</div></div>
+  {% if new_last %}<div class="kpi"><div class="v">{{ new_last.median_margin_pct | num('{:.1f}%') }}</div><div class="l">median margin on {{ new_last.n_bonds }} new bonds, {{ new_last.label }}</div></div>{% endif %}
+</div>
+
+<section>
+  <h2>Coupon margin and spread at funds' prices</h2>
+  <p>A bond's coupon margin is mostly set when it is sold, so it is slow to show a change in the market. The spread at funds'
+  prices adds the discount, or subtracts the premium, spread over the years left to scheduled maturity.
+  When investors ask for more, prices fall and this line rises first.</p>
+  <figure>{{ chart_market | safe }}<figcaption>Median bond, % a year over the 3-month T-bill. Both lines use the same bonds: US dollar floaters
+  priced at 80 or more with at least a year to scheduled maturity ({{ now.n_bonds }} in {{ latest }}). Hurricane Ian made landfall on 2022-09-28.</figcaption></figure>
+</section>
+
+<section>
+  <h2>By peril</h2>
+  <figure>{{ chart_peril | safe }}<figcaption>Median spread at funds' prices. Quarters with fewer than {{ min_bonds }} bonds are left out. Perils come from Stone Ridge's
+  schedules; bonds it never held ({{ n_unclassified }} of {{ now.n_bonds }} in {{ latest }}) count in the market line above but not here.</figcaption></figure>
+  <details><summary>Show the numbers by quarter</summary>
+  <div class="scroll"><table class="tbl">
+  <thead><tr><th>Quarter</th><th class="r">Bonds</th><th class="r">Coupon margin</th><th class="r">Spread at prices</th>{% for p in perils %}<th class="r">{{ p }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for r in quarters %}
+  <tr><td>{{ r.period }}</td><td class="r">{{ r.n_bonds }}</td><td class="r">{{ r.margin | num('{:.2f}%') }}</td><td class="r">{{ r.spread | num('{:.2f}%') }}</td>{% for v in r.perils %}<td class="r">{{ v | num('{:.2f}%') }}</td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody></table></div></details>
+</section>
+
+<section>
+  <h2>New bonds, by year</h2>
+  <p>The median coupon margin on bonds that funds first reported in each year, with the number of bonds in brackets.</p>
+  <div class="scroll"><table class="tbl">
+  <thead><tr><th>Year</th><th class="r">All new bonds</th><th class="r">Middle half</th>{% for p in perils %}<th class="r">{{ p }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for r in years %}
+  <tr><td>{{ r.label }}</td><td class="r">{{ r.median | num('{:.1f}%') }} ({{ r.n }})</td><td class="r">{{ r.p25 | num('{:.1f}') }}–{{ r.p75 | num('{:.1f}%') }}</td>
+  {% for c in r.perils %}<td class="r">{% if c %}{{ c.median | num('{:.1f}%') }} ({{ c.n }}){% else %}—{% endif %}</td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody></table></div>
+  <p class="note">A dash means fewer than {{ min_bonds }} bonds. "All" includes bonds with no known peril.</p>
+</section>
+
+<section>
+  <h2>Newest bonds, {{ latest }}</h2>
+  <div class="scroll"><table class="tbl">
+  <thead><tr><th>Bond</th><th>Region · peril</th><th>Maturity</th><th class="r">Coupon margin</th></tr></thead>
+  <tbody>
+  {% for r in newest %}
+  <tr><td><a href="bonds/{{ r.bond_key }}.html">{{ r.label }}</a></td><td>{{ r.region }} · {{ r.peril }}</td><td>{{ r.maturity_date | day }}</td><td class="r">{{ r.issue_margin_pct | num('{:.2f}%') }}</td></tr>
+  {% else %}
+  <tr><td colspan="4">No new bonds with a margin this quarter.</td></tr>
+  {% endfor %}
+  </tbody></table></div>
+</section>
+
+<section>
+  <h2>What this does and doesn't show</h2>
+  <ul>
+    <li><strong>No adjustment for risk.</strong> SEC filings don't give expected loss, so a higher spread can mean better pay or simply riskier bonds.
+    A change over time can also come from a different mix of bonds.</li>
+    <li><strong>Fund prices, not trades.</strong> Prices are the funds' own quarter-end marks.</li>
+    <li><strong>Estimates.</strong> Filings give the total coupon rate, not the margin; the T-bill rate is subtracted here. For Stone Ridge's bonds,
+    whose margins are printed, 95% of estimates are within half a point. A single bond can be further off when funds report different rates for it.</li>
+    <li><strong>Left out:</strong> bonds not in US dollars, fixed coupons, margins under 1 point{% if excluded %}, and {{ excluded | join(', ') }}, which reports the margin alone as its rate{% endif %}.</li>
+  </ul>
+  <p><a href="methodology.html">Full method</a> (section 11.9).</p>
+</section>
+{% endblock %}

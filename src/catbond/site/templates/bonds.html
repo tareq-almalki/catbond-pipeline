@@ -4,7 +4,8 @@
 <h1>Bonds</h1>
 <p class="lede">{{ n }} cat bonds held by US registered funds since 2019. Filters are kept in the address, so a view can be shared.
 Region and peril come from one fund's printed schedules (Stone Ridge); a bond it never held is Unclassified.
-Maturity is the scheduled year; a bond's page also gives the final date if it can be extended.</p>
+Maturity is the scheduled year; a bond's page also gives the final date if it can be extended.
+Margin is the latest coupon margin over Treasury bills, <a href="pricing.html">estimated</a> for US dollar floaters.</p>
 <form id="filters" class="filters" aria-label="Filter bonds">
   <label>Region <select name="region"><option value="">All</option>{% for r in regions %}<option>{{ r }}</option>{% endfor %}</select></label>
   <label>Peril <select name="peril"><option value="">All</option>{% for p in perils %}<option>{{ p }}</option>{% endfor %}</select></label>
@@ -22,6 +23,7 @@ Maturity is the scheduled year; a bond's page also gives the final date if it ca
     <th><button data-sort="r">Region</button></th>
     <th><button data-sort="p">Peril</button></th>
     <th><button data-sort="m">Maturity</button></th>
+    <th class="r"><button data-sort="c">Margin</button></th>
     <th class="r"><button data-sort="f">Funds, ever</button></th>
     <th class="r"><button data-sort="fn">Funds, {{ latest }}</button></th>
     <th class="r"><button data-sort="v">Held, {{ latest }}</button></th>

@@ -6,8 +6,9 @@ METHODOLOGY.md. It writes plain HTML, CSS, a little JavaScript and JSON; links a
 from any folder or a GitHub Pages project path, and needs no server or network.
 
 Pages: home, browse (bond table with filters kept in URL parameters), one page per bond and per fund,
-compare (two to four funds), alerts, methodology (from METHODOLOGY.md) and sources (every data set and
-filing used). Deal metadata appears only from ``deal_metadata.csv`` rows with ``verified=true``.
+pricing (margins and spreads over time), compare (two to four funds), alerts, methodology (from
+METHODOLOGY.md) and sources (every data set and filing used). Deal metadata appears only from
+``deal_metadata.csv`` rows with ``verified=true``.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from catbond import config
 from catbond.market import analytics, ingest
 from catbond.market.marts import PAR_PRICE_MAX
+from catbond.market.pricing import MIN_BONDS
 from catbond.site import charts
 from catbond.site.markdown import to_html
 
@@ -35,6 +37,8 @@ HERE = Path(__file__).resolve().parent
 SITE_DIR = config.ROOT / "site"
 MARKET_DIR = config.DATA_DIR / "market"
 UNCLASSIFIED = "Unclassified"
+PRICING_PERILS = ("Windstorm", "Multiperil", "Earthquake")  # the perils with enough bonds for a median
+PERIL_COLORS = ("#2563a6", "#d97706", "#9333ea")
 FIRST_QUARTER = "2019q4"  # the first N-PORT data set (METHODOLOGY §11, fact F1)
 EDGAR_FILING = "https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/"
 SEC_DATASETS_PAGE = "https://www.sec.gov/data-research/sec-markets-data/form-n-port-data-sets"
@@ -116,6 +120,11 @@ class Data:
         self.flows = read_a("fund_flows")
         self.market_flows = read_a("market_flows")
         self.alerts = read_a("alerts")
+        self.price_bond = read_a("pricing_bond_period")
+        self.price_period = read_a("pricing_by_period")
+        self.price_new = read_a("pricing_new_bond")
+        self.price_year = read_a("pricing_new_by_year")
+        self.price_excluded = read_a("pricing_spread_only_fund")
         self.summary = json.loads(
             (Path(market_dir) / "analytics" / "summary.json").read_text(encoding="utf-8")
         )
@@ -182,6 +191,13 @@ class Site:
     def write_json(self, name: str, obj) -> None:
         (self.out / name).write_text(json.dumps(obj, separators=(",", ":"), default=str), encoding="utf-8")
 
+    def market_prices(self) -> tuple[pd.DataFrame, dict, dict]:
+        """All-bond price medians for complete periods, then the latest and the widest-spread one."""
+        pp = self.d.price_period
+        allb = pp[pp.complete & (pp.peril == "All")].sort_values("period", ignore_index=True)
+        peak = allb.loc[allb.median_spread_at_mark_pct.idxmax()]
+        return allb, allb.iloc[-1].to_dict(), peak.to_dict()
+
     # -- home
     def home(self) -> None:
         d, s = self.d, self.d.summary
@@ -222,6 +238,8 @@ class Site:
             ian=s["ian_market"],
             ian_groups=d.ian_groups.set_index("group").to_dict("index"),
             latest_alerts=latest_alerts,
+            price_now=self.market_prices()[1],
+            price_peak=self.market_prices()[2],
             first_period=p.period.iloc[0],
         )
 
@@ -231,6 +249,7 @@ class Site:
         cur = d.h[(d.h.period == d.latest) & d.h.latest_in_period]
         now = cur.groupby("bond_key").agg(n_now=("fund_key", "nunique"), usd_now=("value_usd", "sum"))
         b = d.b.merge(now, left_on="bond_key", right_index=True, how="left")
+        margin = d.price_bond.sort_values("period").groupby("bond_key").margin_pct.last().to_dict()
         rows = []
         for r in b.itertuples():
             rows.append(
@@ -241,6 +260,7 @@ class Site:
                     "r": r.region,
                     "p": r.peril,
                     "m": "" if pd.isna(r.maturity_date) else str(pd.Timestamp(r.maturity_date).year),
+                    "c": None if r.bond_key not in margin else round(float(margin[r.bond_key]), 2),
                     "f": int(r.n_funds),
                     "fn": 0 if pd.isna(r.n_now) else int(r.n_now),
                     "v": 0.0 if pd.isna(r.usd_now) else round(float(r.usd_now), 2),
@@ -271,6 +291,8 @@ class Site:
         hold = d.h.sort_values("report_date")
         by_bond = dict(tuple(hold.groupby("bond_key")))
         disp = dict(tuple(d.disp.groupby("bond_key")))
+        price = d.price_bond.sort_values("period").drop_duplicates("bond_key", keep="last")
+        price = {r["bond_key"]: _clean(r) for r in price.to_dict("records")}
         for r in d.b.itertuples():
             hb = by_bond.get(r.bond_key, hold.iloc[0:0])
             holders = (
@@ -332,7 +354,94 @@ class Site:
                 else dd.sort_values("mark_month", ascending=False).to_dict("records"),
                 spread_chart=spread_chart,
                 metadata=meta.to_dict("records"),
+                price=price.get(r.bond_key),
             )
+
+    # -- pricing
+    def pricing(self) -> None:
+        d = self.d
+        allb, now, peak = self.market_prices()
+        periods = list(allb.period)
+        pp = d.price_period[d.price_period.n_bonds >= MIN_BONDS]
+        spread = {
+            p: pp[pp.peril == p].set_index("period").median_spread_at_mark_pct.to_dict()
+            for p in PRICING_PERILS
+        }
+        pct = lambda v: f"{v:g}%"  # noqa: E731
+        chart_market = charts.line_chart(
+            periods,
+            {
+                "Spread at funds' prices": list(allb.median_spread_at_mark_pct),
+                "Coupon margin": list(allb.median_margin_pct),
+            },
+            "Median coupon margin and spread at funds' prices, % over the 3-month T-bill",
+            y_fmt=pct,
+            colors=("#2563a6", "#d97706"),
+        )
+        chart_peril = charts.line_chart(
+            periods,
+            {p: [spread[p].get(q) for q in periods] for p in PRICING_PERILS},
+            "Median spread at funds' prices by peril, % over the 3-month T-bill",
+            y_fmt=pct,
+            colors=PERIL_COLORS,
+        )
+        uncl = d.price_period[
+            (d.price_period.period == now["period"]) & (d.price_period.peril == UNCLASSIFIED)
+        ]
+        years = []
+        for y, g in d.price_year.groupby("year"):
+            rows = g.set_index("peril").to_dict("index")
+            a = rows["All"]
+            part = "" if a["last_period"].endswith("Q4") else f" to {a['last_period'][4:]}"
+            years.append(
+                {
+                    "label": f"{y}{part}",
+                    "n": a["n_bonds"],
+                    "median": a["median_margin_pct"],
+                    "p25": a["p25_margin_pct"],
+                    "p75": a["p75_margin_pct"],
+                    "perils": [
+                        {"n": rows[p]["n_bonds"], "median": rows[p]["median_margin_pct"]}
+                        if p in rows and rows[p]["n_bonds"] >= MIN_BONDS
+                        else None
+                        for p in PRICING_PERILS
+                    ],
+                }
+            )
+        newest = d.price_new[d.price_new.period == d.latest].drop(columns=["peril", "maturity_date"])
+        newest = newest.merge(d.b[["bond_key", "label", "region", "peril", "maturity_date"]], on="bond_key")
+        names = d.f.set_index("fund_key").name
+        self.render(
+            "pricing.html",
+            "pricing.html",
+            now=now,
+            peak=peak,
+            new_last=None
+            if not years
+            else {
+                "label": years[-1]["label"],
+                "median_margin_pct": years[-1]["median"],
+                "n_bonds": years[-1]["n"],
+            },
+            chart_market=chart_market,
+            chart_peril=chart_peril,
+            n_unclassified=int(uncl.n_bonds.sum()),
+            perils=PRICING_PERILS,
+            quarters=[
+                {
+                    "period": r.period,
+                    "n_bonds": r.n_bonds,
+                    "margin": r.median_margin_pct,
+                    "spread": r.median_spread_at_mark_pct,
+                    "perils": [spread[p].get(r.period) for p in PRICING_PERILS],
+                }
+                for r in allb.iloc[::-1].itertuples()
+            ],
+            years=years[::-1],
+            newest=newest.sort_values("issue_margin_pct", ascending=False).to_dict("records"),
+            excluded=[names.get(k, k) for k in d.price_excluded.fund_key],
+            min_bonds=MIN_BONDS,
+        )
 
     # -- funds
     def fund_list(self) -> None:
@@ -591,6 +700,7 @@ def build(out: Path = SITE_DIR, market_dir: Path = MARKET_DIR, with_funds: bool 
     site.bond_pages()
     site.fund_list()
     site.fund_pages()
+    site.pricing()
     site.compare()
     site.alerts_page()
     site.methodology()

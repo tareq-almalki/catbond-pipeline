@@ -67,6 +67,7 @@ table.tbl{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeri
 .bl-val{text-align:right;font-variant-numeric:tabular-nums}
 .tag{background:var(--accent-soft);color:var(--accent);padding:1px 6px;border-radius:10px;font-size:12px;white-space:nowrap}
 .links li{margin:4px 0}
+details summary{cursor:pointer;color:var(--accent);margin:8px 0}
 .cols-list{columns:4 120px;padding-left:18px}
 .doc{display:grid;grid-template-columns:240px minmax(0,1fr);gap:32px}
 .toc{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 96px);overflow:auto;font-size:14px}

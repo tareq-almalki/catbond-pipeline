@@ -14,6 +14,7 @@ METHODOLOGY.md §11.4 (screener) and §11.5 (marts).
 | `mart_fund_period.parquet` | such a fund × each period it reported: net assets and cat bond value (0 when it held none) |
 | `mart_period.parquet` | period: funds reporting and holding, bonds, holdings, value, and whether the period is complete |
 
+- `analytics/`: tables derived from these by `market-analytics` (METHODOLOGY.md §11.7 and, for `pricing_*`, §11.9).
 - **Period** is the calendar quarter of the report date (`2026Q3`). A period is partial when the zip for
   it or the next quarter is not loaded yet, so some funds' reports for it are missing. Period totals add
   each fund's latest report in the quarter, so they blend report dates (2026Q2: Stone Ridge's interval

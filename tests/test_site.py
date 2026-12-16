@@ -41,7 +41,7 @@ def test_every_bond_and_fund_has_a_page(site):
     assert counts["bonds"] == len(bonds) and counts["funds"] == len(funds) == 4
     assert all((out / "bonds" / f"{k}.html").is_file() for k in bonds)
     assert all((out / "funds" / f"{k}.html").is_file() for k in funds)
-    for page in ("index", "bonds", "funds", "compare", "alerts", "methodology", "sources"):
+    for page in ("index", "bonds", "funds", "pricing", "compare", "alerts", "methodology", "sources"):
         assert (out / f"{page}.html").is_file(), page
     assert (out / ".nojekyll").is_file() and (out / "assets" / "site.css").is_file()
 
@@ -167,3 +167,13 @@ def test_header_has_the_title_and_last_updated_date(site):
     assert re.search(stamp, home)
     funds = (out / "funds.html").read_text(encoding="utf-8")
     assert "<title>Funds · A Cat Bond Directory</title>" in funds and "Last updated" in funds
+
+
+def test_pricing_page_ties_to_its_table(site):
+    out, _ = site
+    html = (out / "pricing.html").read_text(encoding="utf-8")
+    table = pd.read_parquet(out.parent / "market" / "analytics" / "pricing_by_period.parquet")
+    last = table[(table.peril == "All") & table.complete].sort_values("period").iloc[-1]
+    assert f"{last.median_spread_at_mark_pct:.2f}%" in html and last.period in html
+    assert html.count("<svg") == 2 and "nan" not in html.lower()
+    assert "No adjustment for risk" in html

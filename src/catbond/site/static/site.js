@@ -86,7 +86,7 @@ var CB = (function () {
       count.textContent = out.length + " of " + rows.length + " bonds";
       body.innerHTML = out.map(function (r) {
         return '<tr><td><a href="bonds/' + encodeURIComponent(r.k) + '.html">' + esc(r.n) + "</a></td><td>" + esc(r.r) +
-          "</td><td>" + esc(r.p) + "</td><td>" + esc(r.m || "—") + '</td><td class="r">' + r.f + '</td><td class="r">' +
+          "</td><td>" + esc(r.p) + "</td><td>" + esc(r.m || "—") + '</td><td class="r">' + (r.c == null ? "—" : r.c.toFixed(1) + "%") + '</td><td class="r">' + r.f + '</td><td class="r">' +
           r.fn + '</td><td class="r">' + (r.v ? usd(r.v) : "—") + "</td><td>" + esc(r.a) + "</td></tr>";
       }).join("");
     }

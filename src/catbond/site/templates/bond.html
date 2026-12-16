@@ -19,6 +19,12 @@
   <dt>Maturity</dt><dd>{{ b.maturity_date | day }}</dd>
 {% endif %}
   <dt>Currency · coupon</dt><dd>{{ b.currency_code or '—' }} · {{ b.coupon_type or '—' }}</dd>
+{% if price %}
+  <dt>Coupon margin</dt><dd>{{ price.margin_pct | num('{:.2f}%') }} <span class="note">over the 3-month T-bill, {{ price.period }} (<a href="{{ root }}pricing.html">estimate</a>{% if price.max_margin_pct - price.min_margin_pct > 0.5 %}; managers' reported rates give {{ price.min_margin_pct | num('{:.1f}') }} to {{ price.max_margin_pct | num('{:.1f}%') }}{% endif %})</span></dd>
+{% if price.spread_at_mark_pct is not none %}
+  <dt>Spread at funds' prices</dt><dd>{{ price.spread_at_mark_pct | num('{:.2f}%') }} <span class="note">at {{ price.price_pct | num }}</span></dd>
+{% endif %}
+{% endif %}
   <dt>Region · peril</dt><dd>{{ b.region }} · {{ b.peril }}{% if b.region == 'Unclassified' %} <span class="note">(not in Stone Ridge's schedules)</span>{% endif %}</dd>
   <dt>Held</dt><dd>{{ b.first_period }} to {{ b.last_period }} · {{ b.n_funds }} funds · {{ b.n_fund_reports }} fund reports</dd>
 </dl>

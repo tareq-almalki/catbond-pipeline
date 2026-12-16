@@ -1,6 +1,6 @@
 """Market analytics over the marts (Phase 13; METHODOLOGY.md §11.7). ``market-analytics`` stage.
 
-Reads the committed marts in ``data/market/`` (no warehouse needed) and writes four results:
+Reads the committed marts in ``data/market/`` (no warehouse needed) and writes five results:
 
 * **Mark dispersion**: for a bond marked by two or more funds on the same report date, the spread of their
   prices, overall and between managers; by period and Ian group, and whether it widened after Ian.
@@ -8,6 +8,7 @@ Reads the committed marts in ``data/market/`` (no warehouse needed) and writes f
   reported either side of landfall, on each fund's own report dates, with v1's pre-event price >= 80 rule.
 * **Fund flows**: each fund's net assets and cat bond holdings report to report, with entries and exits,
   and the market's change per period split into entries, exits and funds that held on both dates.
+* **Pricing** (``market/pricing.py``): coupon margins, spreads at the funds' marks and new bonds' margins.
 * **Alerts**: a quarterly diff (new bonds, bonds marked down >= 10 points, funds entering or leaving),
   written as a markdown digest.
 
@@ -37,6 +38,7 @@ from catbond.analytics.event_study import (
     fund_windows,
 )
 from catbond.market.marts import PAR_PRICE_MAX
+from catbond.market.pricing import pricing
 
 log = logging.getLogger(__name__)
 
@@ -556,6 +558,7 @@ def run(market_dir: Path = MARKET_DIR, windows_for=fund_windows) -> Results:
             "fund_exits": fl["exits"],
             "alerts": pd.DataFrame(all_alerts),
             "fund_manager": con.execute("SELECT * FROM fund_manager ORDER BY 1").df(),
+            **pricing(con),
         }
         summary = {
             "par_price_max": PAR_PRICE_MAX,
