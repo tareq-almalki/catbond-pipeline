@@ -77,11 +77,14 @@ def test_a_fund_reporting_the_margin_as_its_rate_is_left_out():
 
 def test_a_new_bonds_margin_steps_over_an_unset_first_coupon():
     rows = [
-        ("B", "s1", "2025Q1", "2025-03-31", 4.2, 4.0, 100.0),
+        ("B", "s1", "2025Q1", "2025-03-31", 4.2, 4.0, 100.0),  # 0.2-point first coupon: left out
         ("B", "s1", "2025Q2", "2025-06-30", 9.0, 4.0, 100.0),
+        ("B", "s1", "2025Q3", "2025-09-30", 11.0, 4.0, 100.0),
+        ("B", "s1", "2025Q4", "2025-12-31", 13.0, 4.0, 100.0),
     ]
     new = _run(rows, [("B", "2028-03-31", "2025Q1")])["pricing_new_bond"].iloc[0]
-    assert new.period == "2025Q1" and new.issue_margin_pct == 5
+    # the median of the first periods with a coupon set (5, 7, 9), not the first one alone
+    assert new.period == "2025Q1" and new.issue_margin_pct == 7 and new.n_periods_used == 3
 
 
 def test_on_real_marts_the_margin_matches_the_printed_spread():
@@ -90,6 +93,6 @@ def test_on_real_marts_the_margin_matches_the_printed_spread():
     # Cape Lookout Re 2025-1 Class A: T-bill + 690 bps in Stone Ridge's schedule
     x = t["pricing_bond_period"]
     cape = x[(x.bond_key == "13947LAG7") & (x.period == "2026Q1")].iloc[0]
-    assert cape.margin_pct == pytest.approx(6.9, abs=0.6)
+    assert cape.margin_pct == pytest.approx(6.9, abs=0.25)
     assert set(x.period) <= {"2022Q2", "2022Q3", "2022Q4", "2026Q1", "2026Q2"}
     assert t["pricing_by_period"].query("peril == 'All'").n_bonds.min() >= 1

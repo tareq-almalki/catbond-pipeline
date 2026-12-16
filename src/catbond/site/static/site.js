@@ -126,7 +126,7 @@ var CB = (function () {
     var yt = [];
     periods.forEach(function (p, i) { if (!i || p.slice(0, 4) !== periods[i - 1].slice(0, 4)) yt.push([i, p.slice(0, 4)]); });
     if (yt.length > 1 && px(yt[1][0]) - px(yt[0][0]) < 50) yt[0][1] = null;
-    if (yt.length > 9) yt.forEach(function (tk, k) { if (k % 2 !== yt.length % 2) tk[1] = null; });
+    if (yt.length > 9) yt.forEach(function (tk, k) { if ((yt.length - 1 - k) % 2) tk[1] = null; });  // label back from the latest year
     yt.forEach(function (tk) {
       var x = f1(px(tk[0]));
       out.push('<line x1="' + x + '" x2="' + x + '" y1="' + (T + h) + '" y2="' + (T + h + 4) + '" class="tick"/>');
