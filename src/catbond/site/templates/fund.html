@@ -18,7 +18,7 @@
 <section>
 <h2>Cat bond holdings over time</h2>
 <figure>{{ chart_usd | safe }}</figure>
-<figure>{{ chart_nav | safe }}<figcaption>Zero where the fund reported and held none.</figcaption></figure>
+<figure>{{ chart_nav | safe }}<figcaption>Zero means the fund reported no cat bonds.</figcaption></figure>
 </section>
 
 {% if last_period %}
@@ -26,8 +26,7 @@
 <div><h2>Peril mix, {{ last_period }}</h2>{{ peril | safe }}</div>
 <div><h2>Region mix, {{ last_period }}</h2>{{ region | safe }}</div>
 </section>
-<p class="note">Share of the fund's cat bond value. Region and peril come from Stone Ridge's printed schedules where it held the bond;
-{{ classified | num('{:.0f}%') }} of this fund's value is classified, the rest Unclassified.</p>
+<p class="note">Share of the fund's cat bond value. Region and peril are known for {{ classified | num('{:.0f}%') }} of it.</p>
 
 <section>
 <h2>Largest holdings, {{ last_period }}</h2>
@@ -64,7 +63,7 @@ Their marks changed the value of the positions held before the storm by {{ ian.d
 <td>{% for a, url in r.filings %}<a href="{{ url }}" rel="noopener">{{ a }}</a> {% endfor %}</td></tr>
 {% endfor %}
 </tbody></table></div>
-<p class="note">Changes mix purchases, sales and price moves: N-PORT reports positions, not trades.</p>
+<p class="note">Changes include purchases, sales and price moves.</p>
 </section>
-{% if fund_meta and fund_meta.n_price_not_par %}<p class="note">{{ fund_meta.n_price_not_par }} holdings report a balance that is not their par (sidecar notes) and have no price here.</p>{% endif %}
+{% if fund_meta and fund_meta.n_price_not_par %}<p class="note">Holdings without a price per 100 of par show a dash.</p>{% endif %}
 {% endblock %}

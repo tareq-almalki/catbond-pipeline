@@ -17,14 +17,12 @@ Estimated from the rates and prices funds report to the SEC.</p>
   <p>A bond's coupon margin is mostly set when it is sold, so it is slow to show a change in the market. The spread at funds'
   prices adds the discount, or subtracts the premium, spread over the years left to scheduled maturity.
   When investors ask for more, prices fall and this line rises first.</p>
-  <figure>{{ chart_market | safe }}<figcaption>Median bond, % a year over the 3-month T-bill. Both lines use the same bonds: US dollar floaters
-  priced at 80 or more with at least a year to scheduled maturity ({{ now.n_bonds }} in {{ latest }}).</figcaption></figure>
+  <figure>{{ chart_market | safe }}<figcaption>Median bond, % a year over the 3-month T-bill. Both lines use the same bonds ({{ now.n_bonds }} in {{ latest }}).</figcaption></figure>
 </section>
 
 <section>
   <h2>By peril</h2>
-  <figure>{{ chart_peril | safe }}<figcaption>Median spread at funds' prices. Quarters with fewer than {{ min_bonds }} bonds are left out. Perils come from Stone Ridge's
-  schedules; bonds it never held ({{ n_unclassified }} of {{ now.n_bonds }} in {{ latest }}) count in the market line above but not here.</figcaption></figure>
+  <figure>{{ chart_peril | safe }}<figcaption>Median spread at funds' prices. Only bonds with a known peril; quarters with fewer than {{ min_bonds }} bonds are left out.</figcaption></figure>
 </section>
 
 <section>
@@ -55,15 +53,13 @@ Estimated from the rates and prices funds report to the SEC.</p>
 </section>
 
 <section>
-  <h2>What this does and doesn't show</h2>
+  <h2>Reading these numbers</h2>
   <ul>
-    <li><strong>No adjustment for risk.</strong> SEC filings don't give expected loss, so a higher spread can mean better pay or simply riskier bonds.
-    A change over time can also come from a different mix of bonds.</li>
-    <li><strong>Fund prices, not trades.</strong> Prices are the funds' own quarter-end marks.</li>
-    <li><strong>Estimates.</strong> Filings give the total coupon rate, not the margin; the T-bill rate is subtracted here. For Stone Ridge's bonds,
-    whose margins are printed, 95% of estimates are within half a point. A single bond can be further off when funds report different rates for it.</li>
-    <li><strong>Left out:</strong> bonds not in US dollars, fixed coupons, margins under 1 point{% if excluded %}, and {{ excluded | join(', ') }}, which reports the margin alone as its rate{% endif %}.</li>
+    <li><strong>No adjustment for risk.</strong> Filings don't give expected loss, so a higher spread can mean better pay or simply riskier bonds.
+    The mix of bonds also changes over time.</li>
+    <li><strong>Fund prices, not trades.</strong> Prices are the funds' own valuations.</li>
+    <li><strong>Estimates.</strong> Margins are the reported coupon rate minus the T-bill rate, for US dollar floating-rate bonds.</li>
   </ul>
-  <p><a href="methodology.html">Full method</a> (section 11.9).</p>
+  <p><a href="methodology.html#pricing">How these are calculated</a></p>
 </section>
 {% endblock %}

@@ -1,15 +1,51 @@
 {% extends "base.html" %}
 {% block title %}Methodology{% endblock %}
 {% block main %}
-<div class="doc">
-<nav class="toc" aria-label="Contents">
-  <p class="toc-h">Contents</p>
-  <ul>{% for level, anchor, title in toc %}<li class="l{{ level }}"><a href="#{{ anchor }}">{{ title }}</a></li>{% endfor %}</ul>
-</nav>
-<article class="prose">
-<p class="note">This page is the project's METHODOLOGY.md, rendered when the site is built. Sections 1 to 10 cover one
-fund (Stone Ridge) from its own filings; section 11 covers the market data behind this site.</p>
-{{ body | safe }}
-</article>
+<h1>Methodology</h1>
+<p class="lede">Where the numbers come from and how to read them.</p>
+<div class="prose">
+
+<h2 id="data">Data</h2>
+<p>Holdings come from Form N-PORT, the portfolio report US registered funds file with the SEC. One report per fiscal quarter
+is public. When a fund amends a report, the latest version is used.</p>
+<p>Periods are calendar quarters. Funds' fiscal quarters end in different months, so a period's total combines reports from
+different dates within the quarter. Market totals run to the last complete quarter; fund and bond pages can show newer reports.</p>
+
+<h2 id="bonds">Which bonds are included</h2>
+<p>Filings don't label cat bonds. They are identified by issuer name, security type, coupon and maturity, and by whether funds
+that specialize in cat bonds hold the same security. These rules find about 99% of the cat bond holdings that Stone Ridge, a large
+holder, lists in its own schedules, which were also used to set the rules. A bond with an unusual name could still be missed.</p>
+
+<h2 id="region-peril">Region and peril</h2>
+<p>These come from the schedules of Stone Ridge's reinsurance fund, which group cat bonds by region and peril. Bonds that fund has not
+held are shown as Unclassified.</p>
+
+<h2 id="maturity">Maturity</h2>
+<p>The scheduled maturity is when a bond is due to be repaid. The final maturity, where shown, is the latest date funds report
+for a bond that can be extended.</p>
+
+<h2 id="prices">Prices</h2>
+<p>Prices are per 100 of par and are each fund's own fair value on its report date, not trades. The fair-value level is the
+fund's classification of its inputs: Level 1 is quoted prices in active markets, Level 2 other observable inputs, Level 3
+unobservable inputs.</p>
+<p>Funds with the same manager usually price a bond alike, so gaps between managers compare each manager's average price
+for the same bond in the same month.</p>
+
+<h2 id="pricing">Coupon margin and spread</h2>
+<ul>
+  <li><strong>Coupon margin</strong> is the coupon rate funds report minus the 3-month Treasury bill rate on the report date. It is an
+  estimate, for US dollar floating-rate bonds with a margin of 1 to 30 points. Where Stone Ridge publishes the actual margin, 95% of estimates are
+  within half a point.{% if excluded %} Rates from {{ excluded | join(', ') }} are not used, because they already exclude the Treasury bill rate.{% endif %}</li>
+  <li><strong>Spread at funds' prices</strong> is the coupon margin plus the price discount (or minus the premium) divided by the years to
+  scheduled maturity. It covers bonds priced at 80 or more with at least a year left.</li>
+  <li><strong>New bonds</strong> are those first reported by any fund in the period. Some were issued earlier.</li>
+</ul>
+<p>Neither measure adjusts for expected loss, which filings don't report.</p>
+
+<h2 id="ian">Hurricane Ian</h2>
+<p>The impact compares prices of bonds a fund held in both its last report before landfall (2022-09-28) and its first report after,
+applied to the amount held before. Average price changes leave out bonds already priced below 80; dollar totals include them.</p>
+
+<p class="note">Full technical detail is in the <a href="{{ docs_url }}" rel="noopener">project documentation</a>.</p>
 </div>
 {% endblock %}

@@ -35,10 +35,8 @@
 {% block main %}{% endblock %}
 </main>
 <footer class="wrap foot">
-  <p>Built {{ generated }} from SEC Form N-PORT data sets (holdings of US registered funds), latest complete period
-  {{ latest }}. Cat bonds are found by a rule-based screener checked against one fund's printed schedules; see
-  <a href="{{ root }}methodology.html">Methodology</a> and <a href="{{ root }}sources.html">Sources</a>.
-  Not investment advice. Prices are funds' own fair-value marks.</p>
+  <p>Data from SEC Form N-PORT filings; latest complete quarter {{ latest }}. Prices are funds' own valuations, not trades. Not investment advice.
+  <a href="{{ root }}methodology.html">Methodology</a> · <a href="{{ root }}sources.html">Sources</a></p>
 </footer>
 {% if inline_js %}<script>{{ inline_js | safe }}</script>{% else %}<script src="{{ root }}assets/site.js"></script>{% endif %}
 {% block scripts %}{% endblock %}

@@ -430,13 +430,11 @@ def digest(a: dict, market: pd.DataFrame) -> str:
     lines = [
         f"# Cat bond market alerts: {per} against {before}",
         "",
-        "Source: SEC Form N-PORT data sets, cat bonds found by the screener (data/market/). Each fund",
-        "reports the last month of its fiscal quarter, so a period mixes report dates. Prices are per 100",
-        "of par.",
+        f"Changes in funds' SEC reports since {before}. Prices are per 100 of par.",
         "",
         f"- Funds holding cat bonds: {int(row.n_funds_holding)}; holdings {_usd(row.catbond_usd)}.",
         f"- New bonds: {len(a['new_bonds'])}. Marks down {MARKDOWN_PTS:.0f}+ points: {len(a['markdowns'])}"
-        f" (fund × bond). Funds entering: {len(a['entering'])}; leaving: {len(a['leaving'])}.",
+        f" (each fund counted). Funds entering: {len(a['entering'])}; leaving: {len(a['leaving'])}.",
         "",
         f"## New bonds (first held by any fund in {per})",
         "",
@@ -445,7 +443,7 @@ def digest(a: dict, market: pd.DataFrame) -> str:
         lines.append("None.")
     else:
         lines += [
-            "| Bond | Bond key | Region / peril | Maturity | Funds | Value |",
+            "| Bond | CUSIP or ID | Region / peril | Maturity | Funds | Value |",
             "|---|---|---|---|---|---|",
         ]
         for r in a["new_bonds"].itertuples():

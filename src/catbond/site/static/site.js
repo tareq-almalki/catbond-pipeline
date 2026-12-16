@@ -38,7 +38,7 @@ var CB = (function () {
   if (box) {
     box.addEventListener("focus", function () {
       if (!index) get("search.json").then(function (d) { index = d; showResults(); }, function () {
-        list.innerHTML = '<li class="note" style="padding:6px 10px">Search needs the site served over http (python -m http.server)</li>';
+        list.innerHTML = '<li class="note" style="padding:6px 10px">Search is unavailable right now</li>';
         list.hidden = false;
       });
     });
@@ -191,7 +191,7 @@ var CB = (function () {
         rows.push(row(esc(k) + " (% of book)", function (f) { return f.mix[k] == null ? "—" : f.mix[k].toFixed(1); }));
       });
       out.innerHTML = '<div class="scroll"><table class="tbl"><thead>' + head + "</thead><tbody>" + rows.join("") + "</tbody></table></div>" +
-        '<p class="note">Peril mix at each fund\'s latest report; region and peril come from Stone Ridge\'s schedules, else Unclassified. ' +
+        '<p class="note">Peril mix at each fund\'s latest report. ' +
         shared.length + " bonds are held by all of these funds at their latest reports.</p>" +
         lines(data.periods, funds.map(function (f) { return {n: f.n, v: f.usd.map(function (v) { return v == null ? null : v / 1e6; })}; }), "Cat bonds held, $m", function (v) { return "$" + v.toLocaleString("en-US", {maximumFractionDigits: 1}) + "m"; }) +
         lines(data.periods, funds.map(function (f) { return {n: f.n, v: f.nav}; }), "Cat bonds as % of net assets", function (v) { return +v.toFixed(2) + "%"; });

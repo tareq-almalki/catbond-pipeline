@@ -1,14 +1,17 @@
 """Build the static cat bond directory in ``site/`` (Phase 12; METHODOLOGY.md §11.8).
 
 ``python -m catbond.pipeline site`` reads only committed files: the market marts and Phase 13's analytics in
-``data/market/``, Phase 11's fund pipeline (run per fund on the same marts), ``data/reference/`` and
-METHODOLOGY.md. It writes plain HTML, CSS, a little JavaScript and JSON; links are relative, so the site works
-from any folder or a GitHub Pages project path, and needs no server or network.
+``data/market/``, Phase 11's fund pipeline (run per fund on the same marts) and ``data/reference/``. It writes
+plain HTML, CSS, a little JavaScript and JSON; links are relative, so the site works from any folder or a
+GitHub Pages project path, and needs no server or network.
 
 Pages: home, browse (bond table with filters kept in URL parameters), one page per bond and per fund,
-pricing (margins and spreads over time), compare (two to four funds), alerts, methodology (from
-METHODOLOGY.md) and sources (every data set and filing used). Deal metadata appears only from
+pricing (margins and spreads over time), compare (two to four funds), alerts, methodology (a short public
+summary of METHODOLOGY.md) and sources (every data set and filing used). Deal metadata appears only from
 ``deal_metadata.csv`` rows with ``verified=true``.
+
+The site is for the public: its text says what a reader needs to use it. Build notes, review status and
+pipeline terms belong in METHODOLOGY.md.
 """
 
 from __future__ import annotations
@@ -42,6 +45,7 @@ PRICING_COLORS = ("#2563a6", "#d97706", "#9333ea")
 FIRST_QUARTER = "2019q4"  # the first N-PORT data set (METHODOLOGY §11, fact F1)
 EDGAR_FILING = "https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/"
 SEC_DATASETS_PAGE = "https://www.sec.gov/data-research/sec-markets-data/form-n-port-data-sets"
+DOCS_URL = "https://github.com/tareq-almalki/catbond-pipeline/blob/master/METHODOLOGY.md"
 
 
 # ---- formatting ----------------------------------------------------------------------------------
@@ -394,9 +398,6 @@ class Site:
             "Median spread at funds' prices by peril, % over the 3-month T-bill",
             **style,
         )
-        uncl = d.price_period[
-            (d.price_period.period == now["period"]) & (d.price_period.peril == UNCLASSIFIED)
-        ]
         years = []
         for y, g in d.price_year.groupby("year"):
             rows = g.set_index("peril").to_dict("index")
@@ -419,7 +420,6 @@ class Site:
             )
         newest = d.price_new[d.price_new.period == d.latest].drop(columns=["peril", "maturity_date"])
         newest = newest.merge(d.b[["bond_key", "label", "region", "peril", "maturity_date"]], on="bond_key")
-        names = d.f.set_index("fund_key").name
         self.render(
             "pricing.html",
             "pricing.html",
@@ -434,11 +434,9 @@ class Site:
             },
             chart_market=chart_market,
             chart_peril=chart_peril,
-            n_unclassified=int(uncl.n_bonds.sum()),
             perils=PRICING_PERILS,
             years=years[::-1],
             newest=newest.sort_values("issue_margin_pct", ascending=False).to_dict("records"),
-            excluded=[names.get(k, k) for k in d.price_excluded.fund_key],
             min_bonds=MIN_BONDS,
         )
 
@@ -581,9 +579,14 @@ class Site:
         )
 
     # -- methodology and sources
-    def methodology(self, md_path: Path | None = None) -> None:
-        html, toc = to_html((md_path or config.ROOT / "METHODOLOGY.md").read_text(encoding="utf-8"))
-        self.render("methodology.html", "methodology.html", body=html, toc=toc)
+    def methodology(self) -> None:
+        names = self.d.f.set_index("fund_key").name
+        self.render(
+            "methodology.html",
+            "methodology.html",
+            excluded=[names.get(k, k) for k in self.d.price_excluded.fund_key],
+            docs_url=DOCS_URL,
+        )
 
     def sources(self) -> None:
         d = self.d
