@@ -155,3 +155,12 @@ def test_last_report_keeps_a_blank_price_blank():
     )
     row = build.last_report(hb).loc["F"]
     assert row.value_usd == 2.0 and pd.isna(row.par_price) and pd.isna(row.fair_value_level)
+
+
+def test_trend_chart():
+    x = ["2019Q4", "2020Q1", "2020Q2"]
+    svg = charts.trend_chart(x, [1.0, None, 3.0], "t", events=[("2020Q1", "Storm")])
+    assert svg.startswith("<svg") and "<title>t</title>" in svg
+    assert ">2020<" in svg and "Storm" in svg and 'class="chart-data"' in svg
+    assert svg.count("<polyline") == 2  # the gap splits the line
+    assert charts.trend_chart([], [], "t").startswith('<p class="note">')

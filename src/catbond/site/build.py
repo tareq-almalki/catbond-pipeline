@@ -180,11 +180,13 @@ class Site:
         d, s = self.d, self.d.summary
         p = self.period_series()
         last = p.iloc[-1]
-        chart_size = charts.line_chart(
+        chart_size = charts.trend_chart(
             list(p.period),
-            {"Cat bonds held by US funds": list(p.bn)},
+            [round(v, 2) for v in p.bn],
             "Cat bonds held by US registered funds, $bn",
-            y_fmt=lambda v: f"${v:g}bn",
+            y_fmt=lambda v: f"${v:.1f}bn" if v else "$0",
+            events=[("2022Q3", "Hurricane Ian")],
+            tick_fmt=lambda v: f"${v:g}bn" if v else "$0",
         )
         chart_funds = charts.line_chart(
             list(p.period),

@@ -179,3 +179,41 @@ var CB = (function () {
   }
   return {browse: browse, compare: compare, setIndex: function (d) { index = d; }};
 })();
+
+/* Trend charts: a crosshair and value readout that follow the pointer (charts.trend_chart). */
+(function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("svg.trend[data-hover]"), function (svg) {
+    var hits = svg.querySelector(".hits"), top = +hits.getAttribute("data-top"), bot = +hits.getAttribute("data-bottom");
+    var vb = svg.viewBox.baseVal, g = el("g", {"class": "hover", visibility: "hidden", "pointer-events": "none"}, svg);
+    var line = el("line", {"class": "hx", y1: top, y2: bot}, g);
+    var dot = el("circle", {r: 4.5, fill: hits.getAttribute("data-color"), stroke: "#fff", "stroke-width": 2}, g);
+    var tip = el("g", {"class": "tip"}, g), box = el("rect", {rx: 4, height: 38}, tip);
+    var t1 = el("text", {"class": "tv"}, tip), t2 = el("text", {}, tip);
+    function show(r) {
+      var x = +r.getAttribute("data-x"), y = +r.getAttribute("data-y");
+      line.setAttribute("x1", x); line.setAttribute("x2", x);
+      dot.setAttribute("visibility", y < 0 ? "hidden" : "visible");
+      dot.setAttribute("cx", x); dot.setAttribute("cy", y);
+      t1.textContent = r.getAttribute("data-value"); t2.textContent = r.getAttribute("data-label");
+      var bw = Math.max(t1.getComputedTextLength(), t2.getComputedTextLength()) + 16;
+      var bx = x + 10 + bw > vb.width - 4 ? x - 10 - bw : x + 10, by = Math.max(top, Math.min((y < 0 ? top : y) - 44, bot - 38));
+      box.setAttribute("x", bx); box.setAttribute("y", by); box.setAttribute("width", bw);
+      t1.setAttribute("x", bx + 8); t1.setAttribute("y", by + 16);
+      t2.setAttribute("x", bx + 8); t2.setAttribute("y", by + 31);
+      g.setAttribute("visibility", "visible");
+    }
+    Array.prototype.forEach.call(hits.querySelectorAll("rect"), function (r) {
+      r.addEventListener("pointerenter", function () { show(r); });
+      r.removeChild(r.querySelector("title"));  // the readout replaces the native tooltip
+    });
+    svg.addEventListener("pointerleave", function () { g.setAttribute("visibility", "hidden"); });
+  });
+})();
