@@ -15,8 +15,8 @@ def _run(holdings, bonds) -> dict:
     con = duckdb.connect()
     con.execute(
         "CREATE TABLE h (bond_key VARCHAR, fund_key VARCHAR, period VARCHAR, report_date DATE, "
-        "value_usd DOUBLE, annualized_rate_pct DOUBLE, margin_pct DOUBLE, price_pct DOUBLE, currency_code VARCHAR, "
-        "latest_in_period BOOLEAN)"
+        "value_usd DOUBLE, annualized_rate_pct DOUBLE, margin_pct DOUBLE, price_pct DOUBLE, "
+        "currency_code VARCHAR, latest_in_period BOOLEAN)"
     )
     con.executemany(
         "INSERT INTO h VALUES (?, ?, ?, ?, 1e6, ?, ?, ?, 'USD', TRUE)",

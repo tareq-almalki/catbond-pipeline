@@ -1149,11 +1149,11 @@ the median of each manager's funds, then the median of managers, so PIMCO's 50 f
 Funds that report the margin alone as the rate are left out, since subtracting the T-bill again makes their
 margin too low. They are found from the data (`pricing_spread_only_fund`): over bond-quarters other managers
 also report, with the T-bill above 1%, the fund's whole rate is within 0.3 points of the others' median margin more than
-half the time, over at least 20 comparisons. One fund qualifies: The Ambassador Fund (87% of 1,349).
+half the time, over at least 20 comparisons. One fund qualifies: The Ambassador Fund (87% of 1,351).
 
-**Check against printed spreads.** On 3,852 bond-quarters where Stone Ridge's schedule prints a spread of 1
+**Check against printed spreads.** On 3,853 bond-quarters where Stone Ridge's schedule prints a spread of 1
 point or more, the estimate is within 0.25 points in 91% and 0.5 in 95% (median difference −0.01). It is
-weakest in 2020Q2 (58% within 0.5), when T-bill rates fell faster than coupons reset. This is not an independent sample: Stone
+weakest in 2020Q2 (59% within 0.5), when T-bill rates fell faster than coupons reset. This is not an independent sample: Stone
 Ridge's own rates are among the inputs. One bond can be further off, because funds sometimes report different
 rates for it (Cape Lookout Re 2025-1 A in 2026Q2: 5.4 to 6.7 against 6.9 printed); bond pages show the range when
 it is over 0.5 points. Averaging over a bond's life was tried and is less accurate (94% within 0.5), as printed
@@ -1171,9 +1171,9 @@ complete period, looks new), at least 300 days before scheduled maturity. The ma
 four quarters with one; it is within 0.5 points of the first printed spread for 92% of 389 bonds. "New" means new to US funds,
 so a bond issued earlier and bought later counts in the year bought.
 
-**Results** (complete periods to 2026Q2). The median spread at funds' prices was 4.9% in 2021Q4, rose to 6.2% by 2022Q2,
-before Hurricane Ian, and to 10.1% in 2023Q1, then fell to 5.4% in 2026Q2 (293 bonds). Over the same quarters the median
+**Results** (complete periods to 2026Q2). The median spread at funds' prices was 4.9% in 2021Q4, rose to 6.3% by 2022Q2,
+before Hurricane Ian, and to 10.1% in 2023Q1, then fell to 5.4% in 2026Q2 (292 bonds). Over the same quarters the median
 coupon margin moved from 5.7% to 6.3% and 6.0%, with its highest value, 7.8%, only in 2024Q4. The 2023Q1 peak is 9.0 to
 10.3% if the rules change (6 months or 2 years to maturity, or price of at least 90). Windstorm peaked at 12.0%, multiperil at
-9.2% and earthquake at 6.7%, all in 2023Q1. New bonds' median margin went from 5.2% (2021) to 7.7% (2024) and 5.2% (2026 to Q2).
+9.2% and earthquake at 6.7%, all in 2023Q1. New bonds' median margin went from 5.2% (2021) to 7.8% (2024) and 5.2% (2026 to Q2).
 None of this adjusts for risk: N-PORT has no expected loss, and the mix of bonds changes.
