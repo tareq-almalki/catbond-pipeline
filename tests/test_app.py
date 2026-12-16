@@ -57,3 +57,30 @@ def test_fund_picker_shows_other_funds(fund):
     assert not at.exception, [e.value for e in at.exception]
     assert at.title and at.title[0].value != "Cat bond holdings monitor"
     assert any(m.label == "Cat bond book" for m in at.metric)
+
+
+def test_a_refreshed_snapshot_is_read_again(tmp_path, monkeypatch):
+    """Streamlit Cloud pulls new files into the running app: a cached table must not outlive its file."""
+    import pandas as pd
+
+    monkeypatch.syspath_prepend(str(config.ROOT / "app"))
+    import snapshot_data as sd
+
+    monkeypatch.setattr(sd, "SNAPSHOT", tmp_path)
+    for day, rows in (("2026-12-13", 1), ("2026-12-15", 2)):
+        (tmp_path / "meta.json").write_text(f'{{"generated_at": "{day}"}}', encoding="utf-8")
+        pd.DataFrame({"x": range(rows)}).to_parquet(tmp_path / "periods.parquet")
+        assert sd.meta()["generated_at"] == day
+        assert len(sd.table("periods")) == rows
+
+
+@pytest.mark.skipif(not (config.ROOT / "app" / "snapshot" / "meta.json").is_file(), reason="no snapshot")
+def test_optimizer_explains_an_infeasible_choice():
+    at = AppTest.from_file(str(APP), default_timeout=120)
+    at.run()
+    at.switch_page("app_pages/optimizer.py").run()
+    at.slider[0].set_value(0.5)  # 0.5% per bond cannot fill a book of the few bonds with a published EL
+    at.toggle[1].set_value(False)
+    at.button[0].click().run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert any("No feasible portfolio" in e.value for e in at.error)

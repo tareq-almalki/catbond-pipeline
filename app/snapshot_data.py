@@ -25,14 +25,37 @@ FUNDS = SNAPSHOT / "funds"  # other funds, from the market marts (python -m catb
 STONE_RIDGE = "CIK1581005"
 
 
-@st.cache_data
+# Streamlit Cloud pulls new snapshots into the running app without restarting it, so caches are keyed on the
+# file's modification time and size as well as its path: a refreshed file is read again.
+def stamp(path: Path) -> tuple[int, int]:
+    s = path.stat()
+    return s.st_mtime_ns, s.st_size
+
+
+@st.cache_data(max_entries=200, show_spinner=False)
+def _parquet(path: str, version: tuple[int, int]) -> pd.DataFrame:
+    return pd.read_parquet(path)
+
+
+@st.cache_data(max_entries=50, show_spinner=False)
+def _json(path: str, version: tuple[int, int]) -> dict:
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def read_parquet(path: Path) -> pd.DataFrame:
+    return _parquet(str(path), stamp(path))
+
+
+def read_json(path: Path) -> dict:
+    return _json(str(path), stamp(path))
+
+
 def table(name: str) -> pd.DataFrame:
-    return pd.read_parquet(SNAPSHOT / f"{name}.parquet")
+    return read_parquet(SNAPSHOT / f"{name}.parquet")
 
 
-@st.cache_data
 def meta() -> dict:
-    return json.loads((SNAPSHOT / "meta.json").read_text(encoding="utf-8"))
+    return read_json(SNAPSHOT / "meta.json")
 
 
 def qlabel(ts) -> str:
@@ -100,20 +123,17 @@ def stacked_share_spec(long: pd.DataFrame, cat: str, value: str, top_n: int, y_n
     }
 
 
-@st.cache_data
 def fund_names() -> dict[str, str]:
     """Fund key -> name: Stone Ridge (v1's snapshot) first, then every fund in app/snapshot/funds/."""
     names = {STONE_RIDGE: "Stone Ridge Reinsurance Risk Premium Interval Fund"}
     for path in sorted(FUNDS.glob("*/meta.json")) if FUNDS.is_dir() else []:
-        names[path.parent.name] = json.loads(path.read_text(encoding="utf-8"))["name"]
+        names[path.parent.name] = read_json(path)["name"]
     return names
 
 
-@st.cache_data
 def fund_table(key: str, name: str) -> pd.DataFrame:
-    return pd.read_parquet(FUNDS / key / f"{name}.parquet")
+    return read_parquet(FUNDS / key / f"{name}.parquet")
 
 
-@st.cache_data
 def fund_meta(key: str) -> dict:
-    return json.loads((FUNDS / key / "meta.json").read_text(encoding="utf-8"))
+    return read_json(FUNDS / key / "meta.json")

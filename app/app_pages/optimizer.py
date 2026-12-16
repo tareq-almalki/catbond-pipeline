@@ -6,8 +6,9 @@ import streamlit as st
 from catbond.analytics.optimize import compare, portfolio_cvar, simulate_losses, solve, weight_table
 
 
-@st.cache_resource(show_spinner=False)
-def universe(include_proxy: bool) -> tuple[pd.DataFrame, object]:
+# version: the snapshot file's stamp, so a refreshed snapshot is optimised again (see snapshot_data.stamp)
+@st.cache_resource(show_spinner=False, max_entries=4)
+def universe(include_proxy: bool, version: tuple[int, int]) -> tuple[pd.DataFrame, object]:
     u = sd.table("opt_universe")
     if not include_proxy:
         u = u[u.el_source.str.startswith("published")].reset_index(drop=True)
@@ -15,9 +16,16 @@ def universe(include_proxy: bool) -> tuple[pd.DataFrame, object]:
     return u, simulate_losses(u)
 
 
-@st.cache_data(show_spinner=False)
-def optimise(include_proxy: bool, max_w: float, cap: float, el_mult: float, cvar_mult: float | None):
-    u, losses = universe(include_proxy)
+@st.cache_data(show_spinner=False, max_entries=100)
+def optimise(
+    include_proxy: bool,
+    max_w: float,
+    cap: float,
+    el_mult: float,
+    cvar_mult: float | None,
+    version: tuple[int, int],
+):
+    u, losses = universe(include_proxy, version)
     a = u.actual_w.to_numpy()
     el_budget = el_mult * float(u.el.to_numpy() @ a)
     cvar_budget = None if cvar_mult is None else cvar_mult * portfolio_cvar(losses, a)
@@ -41,7 +49,8 @@ st.caption(
     "earning that maximum. It shows what the constraints imply; it is not a recommendation."
 )
 
-u_all, _ = universe(True)
+version = sd.stamp(sd.SNAPSHOT / "opt_universe.parquet")
+u_all, _ = universe(True, version)
 n_pub = int(u_all.el_source.str.startswith("published").sum())
 with st.form("opt"):
     c1, c2, c3 = st.columns(3)
@@ -60,10 +69,10 @@ with st.form("opt"):
 
 with st.spinner("Solving…"):
     status, res, weights, buckets = optimise(
-        include_proxy, max_w / 100, cap / 100, el_mult, cvar_mult if use_cvar else None
+        include_proxy, max_w / 100, cap / 100, el_mult, cvar_mult if use_cvar else None, version
     )
 if res is None:
-    u, _ = universe(include_proxy)
+    u, _ = universe(include_proxy, version)
     st.error(
         f"No feasible portfolio ({status}). With {len(u)} bonds the weight cap must be at least "
         f"{100 / len(u):.1f}% per bond; also try a looser bucket cap or risk budget.",
