@@ -18,7 +18,7 @@ import duckdb
 from catbond import config
 
 FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
-# (quarter, holding_id) -> what the row tests (screener v4 rules, METHODOLOGY.md §11.4)
+# (quarter, holding_id) -> what the row tests (screener v5 rules, METHODOLOGY.md §11.4)
 RULE_CASES = {
     ("2020q1", 22496418): "Atlas Capital UK 2018 PLC, held only by a Stone Ridge fund: Capital vehicle, high",
     ("2021q2", 42671006): "Indika Energy Capital IV Pte Ltd, fixed 8.25%: Capital name, fixed, not flagged",
@@ -52,6 +52,9 @@ RULE_CASES = {
     ("2021q2", 45140575): "Greenlight Capital Re's convertible notes: R5 issuer, not flagged",
     ("2025q4", 161024600): "Peak Re BVI Holding (reinsurer's own debt): R5 issuer, not flagged",
     ("2024q2", 122204978): "Sector Re V (Swiss Re sidecar): R5 issuer, not flagged",
+    ("2023q3", 98624095): "Gateway Re, floating, in Pioneer Bond Fund: high (the R8 evidence)",
+    ("2023q3", 101416305): "Gateway Re 2023-2 Class C at 0% in The Ambassador Fund: R8, medium",
+    ("2023q3", 98621030): "Eden Re II (a sidecar) at 0%: no flagged note from the issuer, not flagged",
 }
 
 

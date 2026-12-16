@@ -169,12 +169,22 @@ peer AS (
         UNION ALL SELECT isin FROM c WHERE rule_confidence = 'high'
     ) WHERE id IS NOT NULL GROUP BY id
 ),
+-- R8 evidence (v5): issuers with a floating note flagged high, by the issuer's name up to "Re" or
+-- "Reinsurance" ("Matterhorn Re", "Residential Reinsurance" = "Residential Re").
+s AS (
+    SELECT c.*, NULLIF(regexp_replace(regexp_extract(
+        trim(regexp_replace(lower(COALESCE(c.issuer_name, '')), '[^a-z0-9]+', ' ', 'g')),
+        '^(.+? (re|reinsurance))\b', 1), ' reinsurance$', ' re'), '') AS vehicle
+    FROM c
+),
+vehicles AS (SELECT DISTINCT vehicle FROM s WHERE rule_confidence = 'high' AND r1_name AND vehicle IS NOT NULL),
 p AS (
     SELECT
         c.*,
+        c.r5_no_coupon AND c.vehicle IN (SELECT vehicle FROM vehicles) AS r8_issuer,
         GREATEST(COALESCE(pc.n_high, 0), COALESCE(pi.n_high, 0))
             - CASE WHEN c.rule_confidence = 'high' THEN 1 ELSE 0 END > 0 AS r6_peer
-    FROM c
+    FROM s c
     LEFT JOIN peer pc ON pc.id = c.cusip
     LEFT JOIN peer pi ON pi.id = c.isin
 )
@@ -186,13 +196,17 @@ SELECT
     p.coupon_type, p.annualized_rate_pct, p.tbill_pct, p.margin_pct,
     p.r1_name, p.r1_vehicle, p.r2_debt, p.r3_term, p.r3_rate, p.r4_known, p.r5_issuer, p.r5_no_coupon,
     p.r6_peer, p.r7_held, p.debt_like,
+    COALESCE(p.r8_issuer, FALSE) AS r8_issuer,
     -- High: an R1 name or R7 holder, debt, term and rate, not R5. Medium: a vehicle name, debt and term,
     -- not R5 (the rate test failed); or (R6) any debt-like security whose identifier is flagged high in
     -- another holding. It is the same bond, so one fund's category, maturity (some give the final date),
-    -- title or missing coupon does not decide whether it counts (v4; v3 only lifted the no-coupon test).
+    -- title or missing coupon does not decide whether it counts (v4; v3 only lifted the no-coupon test);
+    -- or (R8, v5) a note with no coupon from an issuer whose other notes are flagged high: a cat bond sold at a
+    -- discount (Gateway Re 2023-2 Class C, Matterhorn Re, Residential Re Class 1). Sidecars issue no such notes.
     CASE
         WHEN p.rule_confidence IS NOT NULL THEN p.rule_confidence
         WHEN p.r6_peer AND p.debt_like AND NOT p.r5_issuer THEN 'medium'
+        WHEN p.r8_issuer AND p.r1_name AND p.r2_debt AND p.r3_term AND NOT p.r5_issuer THEN 'medium'
     END AS confidence,
     list_filter([
         CASE WHEN p.r1_name THEN 'R1' END, CASE WHEN p.r1_vehicle THEN 'R1vehicle' END,
@@ -200,13 +214,14 @@ SELECT
         CASE WHEN p.r3_term THEN 'R3term' END, CASE WHEN p.r3_rate THEN 'R3rate' END,
         CASE WHEN p.r4_known THEN 'R4' END, CASE WHEN p.r5_issuer THEN 'R5issuer' END,
         CASE WHEN p.r5_no_coupon THEN 'R5nocoupon' END, CASE WHEN p.r6_peer THEN 'R6' END,
-        CASE WHEN p.r7_held THEN 'R7' END
+        CASE WHEN p.r7_held THEN 'R7' END,
+        CASE WHEN p.r8_issuer THEN 'R8' END
     ], lambda x: x IS NOT NULL) AS rules
 FROM p;
 
 -- flag_rules: what the rules alone say (scored for recall); flag: rules or an already-known identifier.
 ALTER TABLE mart_screen ADD COLUMN flag_rules BOOLEAN;
 ALTER TABLE mart_screen ADD COLUMN flag BOOLEAN;
--- R4 counts only on a debt-like security (v4: in any of R6's categories): one fund reports four cat bond ISINs against private-equity
--- partnership interests (asset category OTHER, issuer type PF).
+-- R4 counts only on a debt-like security (v4: in any of R6's categories): one fund reports four cat bond
+-- ISINs against private-equity partnership interests (asset category OTHER, issuer type PF).
 UPDATE mart_screen SET flag_rules = confidence IS NOT NULL, flag = confidence IS NOT NULL OR (r4_known AND debt_like);

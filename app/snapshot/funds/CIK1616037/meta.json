@@ -3,7 +3,7 @@
   "name": "Pioneer ILS Interval Fund",
   "cik": "1616037",
   "series_id": null,
-  "source": "SEC Form N-PORT data sets (screener v4), data/market/",
+  "source": "SEC Form N-PORT data sets (screener v5), data/market/",
   "first_period": "2019-10-31",
   "latest_period": "2026-07-31",
   "n_periods": 28,
@@ -24,8 +24,8 @@
     "constant_set_n": 46,
     "constant_set_n_impaired_pre": 1,
     "constant_set_pre_usd": 152531187.6,
-    "constant_set_d_value_usd": -17798390.8,
-    "constant_set_d_value_pct_nav": -2.0663629630554454,
+    "constant_set_d_value_usd": -17798390.800000004,
+    "constant_set_d_value_pct_nav": -2.066362963055446,
     "treated_d_value_usd": -1516557.800000001,
     "treated_d_value_pct_nav": -0.17606978655917868,
     "book_par_price_pre": 95.53680405052351,
@@ -38,7 +38,7 @@
       "treated_minus_control_mean": -6.5083333333333355,
       "treated_minus_control_median": 0.7149999999999963,
       "welch_t": -1.2989059386982906,
-      "welch_p": 0.21927762775134507,
+      "welch_p": 0.21927762775134496,
       "mann_whitney_p_one_sided": 0.5307601007981634,
       "all_bonds_n_treated": 13,
       "all_bonds_n_control": 8,
@@ -64,7 +64,7 @@
       "2023-04-28"
     ]
   },
-  "generated_at": "2026-12-16T02:06:30+00:00",
+  "generated_at": "2026-12-16T04:14:37+00:00",
   "tables": [
     "book_summary",
     "concentration",

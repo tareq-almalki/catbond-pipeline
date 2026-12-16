@@ -1,6 +1,6 @@
-"""Screener v4 rules on the real holdings that made each one necessary (METHODOLOGY.md §11.4).
+"""Screener v5 rules on the real holdings that made each one necessary (METHODOLOGY.md §11.4).
 
-tests/fixtures/screen_rule_cases.parquet holds 26 staged holdings copied from the market warehouse, and
+tests/fixtures/screen_rule_cases.parquet holds 29 staged holdings copied from the market warehouse, and
 screen_rule_cases_funds.parquet their funds (scripts/make_rule_cases_fixture.py lists why each row is
 there). The screener runs on them alone, with no v1 warehouse, so R4 is empty and every flag is the rules'.
 """
@@ -37,7 +37,7 @@ def _row(con, holding_id: int):
 def test_every_case_row_is_screened_except_the_bank_trust(cases):
     ids = {r[0] for r in cases.execute("SELECT holding_id FROM mart_screen").fetchall()}
     assert 42614831 not in ids  # USB Capital IX: "Capital IX" with no Ltd, DAC or plc is not a vehicle
-    assert len(ids) == 25
+    assert len(ids) == 28
 
 
 def test_capital_vehicles(cases):
@@ -102,6 +102,14 @@ def test_company_debt_and_sidecars_are_not_cat_bonds(cases):
         assert (conf, flag) == (None, False) and "R5issuer" in rules
 
 
-def test_v4_is_the_version_recorded(cases):
-    assert cases.execute("SELECT DISTINCT screener_version FROM mart_screen").fetchall() == [("4",)]
-    assert screen.sample_path().name == "screener_precision_sample_all_v4.csv"
+def test_no_coupon_note_of_a_cat_bond_issuer(cases):
+    assert _row(cases, 98624095)[0] == "high"  # Gateway Re, floating
+    conf, rules, _ = _row(cases, 101416305)  # its 2023-2 Class C, sold at a discount with a 0% coupon
+    assert conf == "medium" and {"R5nocoupon", "R8"} <= set(rules) and "R6" not in rules
+    conf, rules, flag = _row(cases, 98621030)  # Eden Re II, a sidecar: every note is at 0%
+    assert (conf, flag) == (None, False) and "R8" not in rules
+
+
+def test_v5_is_the_version_recorded(cases):
+    assert cases.execute("SELECT DISTINCT screener_version FROM mart_screen").fetchall() == [("5",)]
+    assert screen.sample_path().name == "screener_precision_sample_all_v5.csv"

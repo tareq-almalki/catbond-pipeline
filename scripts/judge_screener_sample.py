@@ -1,7 +1,7 @@
 """Judge a screener precision sample: filing evidence first, then the results of a hand review.
 
-    python scripts/judge_screener_sample.py output/market/screener_sample_all_v4.csv \
-        data/reference/screener_precision_sample_all_v4.csv
+    python scripts/judge_screener_sample.py output/market/screener_sample_all_v5.csv \
+        data/reference/screener_precision_sample_all_v5.csv
 
 Judgement, in order:
 1. HAND_REVIEWED: rows the filing evidence left unsure, settled by a second review that read one public
@@ -34,7 +34,7 @@ from catbond.market.screen import DEDICATED_FUND
 BY_SCRIPT = "Claude, from filing fields and v1 (script)"
 BY_REVIEW = "second review requested by the repo owner (one public page per issuer, read by hand)"
 
-BY_V4 = "Claude, from Stone Ridge's filings or a web search of public sources (v4 review)"
+BY_V4 = "Claude, from Stone Ridge's filings or a web search of public sources (v4 and v5 reviews)"
 
 # issuer pattern -> (judgement, reason with its source)
 HAND_REVIEWED = {
@@ -65,7 +65,7 @@ HAND_REVIEWED = {
         "floating about 7 points over the T-bill",
     ),
 }
-# v4 sample: cat bonds the filing evidence left unsure
+# v4 and v5 samples: cat bonds the filing evidence left unsure
 V4_REVIEWED = {
     r"hexagon reinsurance dac": "Hexagon Reinsurance DAC 2017-1: Covea's windstorm cat bond, EUR 90m, "
     "four years from 1 January 2018 (Willis Towers Watson release, December 2017, "
@@ -75,6 +75,12 @@ V4_REVIEWED = {
     "EVENT LINKED BONDS (same ISIN): XS1761694949 is IBRD CAR 116 (Chile earthquake, World Bank, "
     "February 2018), "
     "XS1641101172 is IBRD CAR 111",
+    r"\| xs1761706891$": "IBRD CAR 119 Class B (Mexico earthquake, World Bank, February 2018), which "
+    "Stone Ridge Trust's shareholder reports print under EVENT LINKED BONDS (accession 0001193125-18-213711)",
+    r"frontline re": "Frontline Re 2018-1: Stone Ridge Trust's shareholder reports print Class A of the "
+    "same deal under EVENT LINKED BONDS (accession 0001133228-25-000399)",
+    r"meadows ltd": "Meadows Ltd. 2025-1: One William Street's US named storm bond, USD 135m, November 2025 "
+    "(Bermuda Stock Exchange listing notice, https://www.bsx.com/article/1100806188; Artemis deal directory)",
     r"vitality re x\b": "Vitality Re X 2019: Aetna's health insurance-linked notes (CVS Health announcement, "
     "https://insurancenewsnet.com/oarticle/cvs-health-announces-transaction-with-vitality-re-x); Stone Ridge "
     "files Vitality Re notes under EVENT LINKED BONDS",

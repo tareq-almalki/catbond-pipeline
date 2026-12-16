@@ -2,19 +2,19 @@
   "par_price_max": 150.0,
   "latest_complete_period": "2026Q2",
   "dispersion_all": {
-    "n_bond_months": 7992,
-    "n_bonds": 799,
+    "n_bond_months": 7998,
+    "n_bonds": 802,
     "median_range_pts": 0.0,
-    "mean_range_pts": 0.233791,
-    "p90_range_pts": 0.501125,
+    "mean_range_pts": 0.233746,
+    "p90_range_pts": 0.501535,
     "p95_range_pts": 0.955,
     "max_range_pts": 54.01,
-    "share_wide": 0.046922,
-    "n_cross_manager": 4699,
-    "median_manager_range_pts": 0.1099,
-    "mean_manager_range_pts": 0.397629,
-    "p95_manager_range_pts": 1.43017,
-    "share_manager_wide": 0.079804
+    "share_wide": 0.046887,
+    "n_cross_manager": 4703,
+    "median_manager_range_pts": 0.1098,
+    "mean_manager_range_pts": 0.397512,
+    "p95_manager_range_pts": 1.429,
+    "share_manager_wide": 0.079736
   },
   "dispersion_ian": {
     "pre_window": [
@@ -76,14 +76,14 @@
     },
     "all_bond_months": {
       "pre": {
-        "n_bond_months": 173,
-        "n_bonds": 129,
+        "n_bond_months": 174,
+        "n_bonds": 130,
         "median_range_pts": 0.0,
-        "mean_range_pts": 0.250903,
-        "p90_range_pts": 0.582,
-        "p95_range_pts": 1.048,
+        "mean_range_pts": 0.249461,
+        "p90_range_pts": 0.5805,
+        "p95_range_pts": 1.042,
         "max_range_pts": 10.03,
-        "share_wide": 0.052023,
+        "share_wide": 0.051724,
         "n_cross_manager": 95,
         "median_manager_range_pts": 0.18,
         "mean_manager_range_pts": 0.456907,
@@ -91,14 +91,14 @@
         "share_manager_wide": 0.094737
       },
       "post": {
-        "n_bond_months": 176,
-        "n_bonds": 132,
+        "n_bond_months": 177,
+        "n_bonds": 133,
         "median_range_pts": 0.0,
-        "mean_range_pts": 0.894687,
-        "p90_range_pts": 2.375,
-        "p95_range_pts": 5.2725,
+        "mean_range_pts": 0.889633,
+        "p90_range_pts": 2.35,
+        "p95_range_pts": 5.218,
         "max_range_pts": 19.99999,
-        "share_wide": 0.1875,
+        "share_wide": 0.186441,
         "n_cross_manager": 93,
         "median_manager_range_pts": 0.495,
         "mean_manager_range_pts": 1.693172,
@@ -118,8 +118,8 @@
     "mann_whitney_p_one_sided": 0.198409,
     "landfall": "2022-09-28",
     "n_funds": 44,
-    "n_pairs": 682,
-    "d_value_usd": -218376434.025778
+    "n_pairs": 686,
+    "d_value_usd": -218196922.025778
   },
   "markdown_alert_pts": 10.0
 }
