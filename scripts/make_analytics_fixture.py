@@ -1,6 +1,6 @@
 """Build tests/fixtures/analytics_marts/: a slice of the real market marts for tests/test_market_analytics.py.
 
-Rows are copied unchanged from data/market/*.parquet (screener v4), for four funds: Stone Ridge's interval
+Rows are copied unchanged from data/market/*.parquet (screener v5), for four funds: Stone Ridge's interval
 fund (CIK1581005) and high-yield fund (S000039565), Pioneer ILS Interval Fund (CIK1616037) and Victory
 Pioneer CAT Bond Fund (S000089751). Holdings are kept for report dates from 2022-06-01 to 2022-12-31
 (Hurricane Ian) and

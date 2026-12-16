@@ -81,7 +81,7 @@ def test_market_ian_matches_v1_and_the_fund_pipeline(con):
     assert str(f.loc["CIK1616037", "pre_date"]) == "2022-07-29"  # Pioneer: last business day
     # without Sector Re V's sidecar notes, which screener v4 drops
     assert f.loc["CIK1616037", "d_value_pct_nav"] == pytest.approx(-2.0664, abs=1e-4)
-    assert f.loc["S000039565", "d_value_pct_nav"] == pytest.approx(-7.4290, abs=1e-4)
+    assert f.loc["S000039565", "d_value_pct_nav"] == pytest.approx(-7.4237, abs=1e-4)
     assert "S000089751" not in f.index  # Victory Pioneer CAT Bond Fund starts in 2025
     p = ian.pairs
     assert (p.impaired_pre == (p.price_pct_pre < 80)).all()

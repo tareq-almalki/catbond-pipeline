@@ -79,11 +79,16 @@ def test_recall_and_precision_on_stone_ridge(screened):
     con, v1 = screened
     (score,) = screen.evaluate(con, v1_path=v1)
     assert (score.accession, score.answer_key_bonds) == (SR_ACC, 273)
-    assert score.found_by_rules == 272 and score.recall_usd > 0.998
-    assert score.flagged_by_rules == score.flagged_true == 272  # nothing else in the filing is flagged
-    # the one miss: a new bond reported at a 0% coupon, which R5 treats like a collateral note
-    assert score.misses.issuer_title.tolist() == ["Sanders Re III 2026-3 Class A"]
-    assert "R5nocoupon" in score.misses.rules.iloc[0]
+    assert score.found_by_rules == 273 and score.recall_usd > 0.998
+    assert score.flagged_by_rules == score.flagged_true == 273  # nothing else in the filing is flagged
+    assert score.misses.empty
+    # v4's one miss: a new bond reported at a 0% coupon, found by its issuer's other notes (R8, v5)
+    rules = con.execute(
+        "SELECT rules FROM mart_screen WHERE accession = ? "
+        "AND issuer_title = 'Sanders Re III 2026-3 Class A'",
+        [SR_ACC],
+    ).fetchone()[0]
+    assert {"R5nocoupon", "R8"} <= set(rules)
 
 
 def test_flagged_row_carries_its_features_and_rules(screened):
@@ -124,7 +129,7 @@ def test_known_identifier_on_a_non_debt_holding_is_not_flagged(staged, tmp_path)
 def test_without_v1_the_rules_still_run(staged, tmp_path):
     counts = screen.build_screen(staged, v1_path=tmp_path / "missing.duckdb")
     assert counts["known_identifiers"] == 0
-    assert counts["flagged_by_rules"] == counts["flagged"] == 272
+    assert counts["flagged_by_rules"] == counts["flagged"] == 273
     assert screen.evaluate(staged, v1_path=tmp_path / "missing.duckdb") == []
 
 

@@ -19,9 +19,9 @@ from catbond.market import checks
 from tests.test_screen import FIXTURES
 
 REPORTS = {  # report date: (accession, found by rules here, v1 event-linked bonds); full warehouse in comment
-    "2019-10-31": ("0001145549-19-054218", 106, 112),  # 107 (v2: 100)
+    "2019-10-31": ("0001145549-19-054218", 107, 112),  # 108 (v2: 100)
     "2022-10-31": ("0001145549-22-080383", 80, 85),  # 83 (v2: 79)
-    "2026-07-31": ("0001193125-26-407010", 272, 273),  # 272 (v2: 272)
+    "2026-07-31": ("0001193125-26-407010", 273, 273),  # 273 (v2: 272)
 }
 
 

@@ -330,3 +330,26 @@ def test_terms_appended_to_a_name_do_not_split_a_bond():
     assert marts._alias("KING MAX RE DAC CAT BOND 01/05/27   /", None, when) == plain
     assert marts._alias("KING MAX RE DAC CAT VAR RT 01/05/27", None, when) == plain
     assert marts._alias("King Max Re DAC Class B", None, when) != plain  # other words still count
+
+
+def test_a_fund_holding_only_zero_value_cat_bonds_is_not_counted_as_holding(history_env):
+    # 2022Q1-Q4 had funds whose only cat bonds were worth $0 (METHODOLOGY §11.5). The history fixture has one
+    # fund per period, so its 2022Q4 holdings are set to $0 for the test and rolled back after.
+    con = history_env["con"]
+    period, fund = "2022Q4", "CIK1581005"
+    sql = next(
+        s for s in stage.statements(marts.SQL_PATH.read_text(encoding="utf-8")) if "TABLE mart_period" in s
+    )
+    count = "SELECT n_funds_holding, n_holdings FROM mart_period WHERE period = ?"
+    before = con.execute(count, [period]).fetchone()
+    con.execute("BEGIN")
+    try:
+        con.execute(
+            "UPDATE mart_catbond_holding SET value_usd = 0 WHERE period = ? AND fund_key = ?", [period, fund]
+        )
+        con.execute(sql)
+        after = con.execute(count, [period]).fetchone()
+    finally:
+        con.execute("ROLLBACK")
+    assert after == (before[0] - 1, before[1])  # the fund drops out; its holdings are still listed
+    assert con.execute(count, [period]).fetchone() == before

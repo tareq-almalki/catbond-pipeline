@@ -3,7 +3,7 @@
   "name": "Victory Pioneer CAT Bond Fund",
   "cik": "2042316",
   "series_id": "S000089751",
-  "source": "SEC Form N-PORT data sets (screener v4), data/market/",
+  "source": "SEC Form N-PORT data sets (screener v5), data/market/",
   "first_period": "2025-04-30",
   "latest_period": "2026-07-31",
   "n_periods": 6,
@@ -16,7 +16,7 @@
   "xml_reports": [],
   "n_price_not_par": 0,
   "ian": null,
-  "generated_at": "2026-12-16T02:06:26+00:00",
+  "generated_at": "2026-12-16T04:14:32+00:00",
   "tables": [
     "book_summary",
     "concentration",

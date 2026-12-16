@@ -235,7 +235,7 @@ WITH rep AS (
 ),
 h AS (
     SELECT h.period,
-           COUNT(DISTINCT h.fund_key) AS n_funds_holding,
+           COUNT(DISTINCT h.fund_key) FILTER (WHERE h.value_usd > 0) AS n_funds_holding,
            COUNT(DISTINCT h.bond_key) AS n_bonds,
            COUNT(*) AS n_holdings,
            ROUND(SUM(h.value_usd), 2) AS catbond_usd,
