@@ -8,6 +8,11 @@ on:
     paths:
       - "data/market/**"
       - "data/reference/deal_metadata.csv"
+      - "data/reference/tbill_3m.json"
+      - "src/catbond/db/**"
+      - "src/catbond/analytics/**"
+      - "src/catbond/enrich/**"
+      - "pyproject.toml"
       - "src/catbond/site/**"
       - "src/catbond/market/**"
       - "METHODOLOGY.md"

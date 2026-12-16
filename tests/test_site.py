@@ -75,6 +75,22 @@ def test_bond_page_shows_scheduled_and_final_maturity(site):
     assert next(r["m"] for r in rows if r["k"] == "33975CAN5") == "2026"
 
 
+def test_fund_pages_show_the_scheduled_maturity_until_it_passes():
+    sched = pd.Series(pd.to_datetime(["2026-03-11", "2026-03-11"]), index=["A", "B"])
+    h = pd.DataFrame(
+        {
+            "bond_key": ["A", "A", "B", "B"],
+            "report_date": pd.to_datetime(["2026-01-31", "2026-07-31", "2026-01-31", "2026-01-31"]),
+            "maturity_date": pd.to_datetime(["2030-03-11", "2030-03-11", "2026-03-13", None]),
+        }
+    )
+    shown = build.shown_maturity(h, sched)
+    # before the scheduled date: the scheduled one; after it: the final date the fund reports;
+    # within 31 days of the scheduled date, or missing: as reported
+    assert shown.tolist()[:3] == list(pd.to_datetime(["2026-03-11", "2030-03-11", "2026-03-13"]))
+    assert pd.isna(shown.iloc[3])
+
+
 def test_fund_page_ties_to_the_marts(site):
     out, _ = site
     html = (out / "funds" / "CIK1581005.html").read_text(encoding="utf-8")
@@ -120,3 +136,22 @@ def test_markdown_and_charts():
 
 def test_site_is_not_in_all():
     assert "site" not in pipeline.STAGES and "site" not in pipeline.MARKET_STAGES
+
+
+def test_link_urls_cannot_break_out_of_the_attribute():
+    html, _ = to_html('[x](https://a"onmouseover=alert(1))')
+    assert 'onmouseover=alert(1)">' not in html and "&quot;" in html
+
+
+def test_last_report_keeps_a_blank_price_blank():
+    hb = pd.DataFrame(
+        {
+            "fund_key": ["F", "F"],
+            "report_date": pd.to_datetime(["2023-01-31", "2023-04-30"]),
+            "value_usd": [1.0, 2.0],
+            "par_price": [99.0, None],
+            "fair_value_level": ["2", None],
+        }
+    )
+    row = build.last_report(hb).loc["F"]
+    assert row.value_usd == 2.0 and pd.isna(row.par_price) and pd.isna(row.fair_value_level)
