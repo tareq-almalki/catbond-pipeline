@@ -90,3 +90,13 @@ table.tbl{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeri
   .filters select,.filters input[type=search]{max-width:100%}
   .facts{grid-template-columns:1fr}.facts dt{margin-top:6px}
 }
+.chart .base{stroke:#c8cfd6}.chart .tick{stroke:#c8cfd6}
+.chart .event{stroke:#8a949e;stroke-dasharray:3 3}.chart .event-l{font-size:11.5px;fill:#5b6672}
+.chart .end-v{font-size:15px;font-weight:650;fill:#16202b}.chart .end-l{font-size:11.5px;fill:#5b6672}
+.trend .hits rect{fill:transparent;cursor:crosshair}.trend .hits rect:focus{outline:none}
+.trend .hx{stroke:#16202b;stroke-opacity:.35}.trend .tip rect{fill:#16202b}.trend .tip text{fill:#fff;font-size:12px}
+.trend .tip .tv{font-weight:650;font-size:13px}
+.chart-data{font-size:14px;margin-top:6px}.chart-data summary{cursor:pointer;color:var(--accent)}
+.chart-data .tbl{max-width:420px;margin-top:6px}
+.chart .band{fill-opacity:.12}
+.trend .tip text.tv{font-weight:650;font-size:13px}

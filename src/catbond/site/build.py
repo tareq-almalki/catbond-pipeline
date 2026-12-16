@@ -189,9 +189,11 @@ class Site:
         last = p.iloc[-1]
         chart_size = charts.line_chart(
             list(p.period),
-            {"Cat bonds held by US funds": list(p.bn)},
+            {"Cat bonds held by US funds": [round(v, 2) for v in p.bn]},
             "Cat bonds held by US registered funds, $bn",
-            y_fmt=lambda v: f"${v:g}bn",
+            y_fmt=lambda v: f"${v:.1f}bn" if v else "$0",
+            events=[("2022Q3", "Hurricane Ian")],
+            tick_fmt=lambda v: f"${v:g}bn" if v else "$0",
         )
         chart_funds = charts.line_chart(
             list(p.period),
@@ -203,7 +205,9 @@ class Site:
             list(dp.period),
             {"Mean gap between managers' marks": list(dp.mean_manager_range_pts)},
             "Mean gap between managers' marks for the same bond, price points",
-            y_fmt=lambda v: f"{v:g}",
+            y_fmt=lambda v: f"{v:.2f}",
+            tick_fmt=lambda v: f"{v:g}",
+            events=[("2022Q3", "Hurricane Ian")],
         )
         ian_t = s["dispersion_ian"].get("treated", {})
         latest_alerts = d.alerts[d.alerts.period == d.latest].kind.value_counts().to_dict()
@@ -301,6 +305,7 @@ class Site:
                     f"Price per 100 of par by fund: {r.label}",
                     y_fmt=lambda v: f"{v:g}",
                     y_zero=False,
+                    connect=True,
                 )
                 if any(v is not None for s in series.values() for v in s)
                 else '<p class="note">No price per 100 of par reported for this bond.</p>'
@@ -315,6 +320,7 @@ class Site:
                     f"Highest and lowest fund marks in the same month: {r.label}",
                     y_fmt=lambda v: f"{v:g}",
                     y_zero=False,
+                    band=True,
                 )
             cls = d.b.loc[r.Index, "class"]
             cls = cls if isinstance(cls, str) else ""
@@ -351,13 +357,15 @@ class Site:
                 x,
                 {"Cat bonds": list(fp.catbond_usd / 1e6)},
                 f"{r.name}: cat bonds held, $m",
-                y_fmt=lambda v: f"${v:,.0f}m" if v >= 10 or v == 0 else f"${v:g}m",
+                y_fmt=lambda v: f"${v:,.1f}m",
+                tick_fmt=lambda v: f"${v:,.0f}m" if v >= 10 or v == 0 else f"${v:g}m",
             )
             chart_nav = charts.line_chart(
                 x,
                 {"% of net assets": list(fp.catbond_pct_nav)},
                 f"{r.name}: cat bonds as % of net assets",
-                y_fmt=lambda v: f"{v:g}%",
+                y_fmt=lambda v: f"{v:.2f}%",
+                tick_fmt=lambda v: f"{v:g}%",
             )
             last_period = held.period.max() if len(held) else None
             hl = d.h[(d.h.fund_key == r.fund_key) & (d.h.period == last_period) & d.h.latest_in_period]

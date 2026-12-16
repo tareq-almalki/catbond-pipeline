@@ -74,9 +74,14 @@ left, right = st.columns(2)
 with left, st.container(border=True):
     st.markdown("**Cat bond book value**")
     st.caption("Fair value of event-linked bonds, $ millions")
-    st.echarts_chart(
+    sd.chart(
         sd.line_spec(
-            bs.assign(value_m=bs.catbond_value_usd / 1e6), "quarter", {"value_m": "Book"}, "$m", "%,.0f"
+            bs.assign(value_m=bs.catbond_value_usd / 1e6),
+            "quarter",
+            {"value_m": "Book"},
+            "$m",
+            "%,.0f",
+            events=sd.ian_marker(bs.quarter),
         ),
         height=300,
         alt="Book peaked at 681 million dollars in April 2020, fell to 195 million by January 2023 and was 283 million in July 2026",
@@ -86,7 +91,7 @@ with right, st.container(border=True):
     st.caption(
         "Event-linked bonds as % of NAV; the rest is quota shares, other reinsurance-related securities and cash"
     )
-    st.echarts_chart(
+    sd.chart(
         sd.line_spec(bs, "quarter", {"catbond_pct_nav": "% of NAV"}, "% NAV", "%.1f"),
         height=300,
         alt="Event-linked bonds rose from 11 percent of NAV in 2019 to about 20 percent from April 2020 on",

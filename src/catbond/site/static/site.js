@@ -105,32 +105,60 @@ var CB = (function () {
 
   // ---- compare
   var COLORS = ["#2563a6", "#d97706", "#0f766e", "#9333ea"];
+  // The same chart as charts.line_chart's multi-series form: year ticks, a legend, hover readout, data table.
   function lines(periods, series, title, fmt) {
-    var W = 720, H = 240, L = 64, R = 32, T = 34, B = 34, w = W - L - R, h = H - T - B, all = [];
+    var all = [];
     series.forEach(function (s) { s.v.forEach(function (v) { if (v != null) all.push(v); }); });
     if (!all.length) return "";
+    var rowsL = Math.ceil(series.length / 3), W = 720, H = 280, L = 60, R = 24, T = 14 + 20 * rowsL, B = 30, w = W - L - R, h = H - T - B;
     var max = Math.max.apply(null, all) || 1, lo = 0, raw = max / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
     var stepv = [1, 2, 2.5, 5, 10].map(function (m) { return m * mag; }).filter(function (s) { return s >= raw; })[0];
     var hi = Math.ceil(max / stepv - 1e-9) * stepv, nt = Math.round(hi / stepv);
-    function px(i) { return L + w * i / Math.max(1, periods.length - 1); }
+    function px(i) { return L + (periods.length > 1 ? w * i / (periods.length - 1) : w / 2); }
     function py(v) { return T + h - (v - lo) / (hi - lo) * h; }
-    var out = ['<svg class="chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(title) + '"><title>' + esc(title) + "</title>"];
+    function f1(v) { return v.toFixed(1); }
+    var out = ['<svg class="chart trend" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(title) + '" data-hover="1"><title>' + esc(title) + "</title>"];
     for (var t = 0; t <= nt; t++) {
-      var v = t * stepv, y = py(v);
-      out.push('<line x1="' + L + '" x2="' + (L + w) + '" y1="' + y + '" y2="' + y + '" class="grid"/>');
-      out.push('<text x="' + (L - 6) + '" y="' + (y + 4) + '" class="ytick">' + esc(fmt(v)) + "</text>");
+      var v = t * stepv, y = f1(py(v));
+      out.push('<line x1="' + L + '" x2="' + (L + w) + '" y1="' + y + '" y2="' + y + '" class="' + (t ? "grid" : "base") + '"/>');
+      out.push('<text x="' + (L - 8) + '" y="' + f1(+y + 4) + '" class="ytick">' + esc(fmt(v)) + "</text>");
     }
-    var step = Math.ceil(periods.length / 8);
-    for (var i = 0; i < periods.length; i += step) out.push('<text x="' + px(i) + '" y="' + (H - 12) + '" class="xtick">' + periods[i] + "</text>");
+    var yt = [];
+    periods.forEach(function (p, i) { if (!i || p.slice(0, 4) !== periods[i - 1].slice(0, 4)) yt.push([i, p.slice(0, 4)]); });
+    if (yt.length > 1 && px(yt[1][0]) - px(yt[0][0]) < 50) yt[0][1] = null;
+    if (yt.length > 9) yt.forEach(function (tk, k) { if (k % 2 !== yt.length % 2) tk[1] = null; });
+    yt.forEach(function (tk) {
+      var x = f1(px(tk[0]));
+      out.push('<line x1="' + x + '" x2="' + x + '" y1="' + (T + h) + '" y2="' + (T + h + 4) + '" class="tick"/>');
+      if (tk[1]) out.push('<text x="' + x + '" y="' + (H - 8) + '" class="xtick">' + tk[1] + "</text>");
+    });
     series.forEach(function (s, k) {
       var seg = [];
-      function flush() { if (seg.length) out.push('<polyline fill="none" stroke-width="2" stroke="' + COLORS[k] + '" points="' + seg.join(" ") + '"/>'); seg = []; }
-      s.v.forEach(function (v, i) { if (v == null) flush(); else seg.push(px(i).toFixed(1) + "," + py(v).toFixed(1)); });
+      function flush() {
+        if (seg.length > 1) out.push('<polyline fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke="' + COLORS[k] + '" points="' + seg.join(" ") + '"/>');
+        else if (seg.length) { var c = seg[0].split(","); out.push('<circle cx="' + c[0] + '" cy="' + c[1] + '" r="2.5" fill="' + COLORS[k] + '"/>'); }
+        seg = [];
+      }
+      s.v.forEach(function (v, i) { if (v == null) flush(); else seg.push(f1(px(i)) + "," + f1(py(v))); });
       flush();
-      var lx = L + k * 170;
-      out.push('<rect x="' + lx + '" y="4" width="10" height="10" fill="' + COLORS[k] + '"/><text x="' + (lx + 14) + '" y="13" class="legend">' + esc(s.n.length > 24 ? s.n.slice(0, 23) + "…" : s.n) + "</text>");
+      var lx = L + (k % 3) * 214, ly = 4 + 20 * Math.floor(k / 3);
+      out.push('<line x1="' + lx + '" x2="' + (lx + 16) + '" y1="' + (ly + 6) + '" y2="' + (ly + 6) + '" stroke="' + COLORS[k] + '" stroke-width="3" stroke-linecap="round"/>' +
+        '<text x="' + (lx + 22) + '" y="' + (ly + 10) + '" class="legend">' + esc(s.n.length > 30 ? s.n.slice(0, 29) + "…" : s.n) + "</text>");
     });
-    out.push("</svg>");
+    var stepx = w / Math.max(periods.length - 1, 1), names = series.map(function (s) { return s.n; });
+    out.push('<g class="hits" data-top="' + T + '" data-bottom="' + (T + h) + '" data-colors="' + COLORS.slice(0, series.length).join(",") + '" data-names="' + esc(names.join("|")) + '">');
+    var table = [];
+    periods.forEach(function (p, i) {
+      var cells = series.map(function (s) { return s.v[i]; });
+      var shown = cells.map(function (v) { return v == null ? "—" : fmt(v); });
+      out.push('<rect x="' + f1(px(i) - stepx / 2) + '" y="' + T + '" width="' + f1(stepx) + '" height="' + h + '" data-x="' + f1(px(i)) +
+        '" data-y="' + cells.map(function (v) { return v == null ? -1 : f1(py(v)); }).join(",") + '" data-label="' + esc(p) + '" data-value="' + esc(shown.join("|")) + '"></rect>');
+      if (cells.some(function (v) { return v != null; }))
+        table.unshift("<tr><td>" + esc(p) + "</td>" + shown.map(function (x) { return '<td class="r">' + esc(x) + "</td>"; }).join("") + "</tr>");
+    });
+    out.push("</g></svg>");
+    out.push('<details class="chart-data"><summary>Show the data</summary><div class="scroll"><table class="tbl"><thead><tr><th>Period</th>' +
+      names.map(function (n) { return '<th class="r">' + esc(n) + "</th>"; }).join("") + "</tr></thead><tbody>" + table.join("") + "</tbody></table></div></details>");
     return out.join("");
   }
   function compare() {
@@ -165,8 +193,9 @@ var CB = (function () {
       out.innerHTML = '<div class="scroll"><table class="tbl"><thead>' + head + "</thead><tbody>" + rows.join("") + "</tbody></table></div>" +
         '<p class="note">Peril mix at each fund\'s latest report; region and peril come from Stone Ridge\'s schedules, else Unclassified. ' +
         shared.length + " bonds are held by all of these funds at their latest reports.</p>" +
-        lines(data.periods, funds.map(function (f) { return {n: f.n, v: f.usd.map(function (v) { return v == null ? null : v / 1e6; })}; }), "Cat bonds held, $m", function (v) { return "$" + v.toLocaleString("en-US") + "m"; }) +
+        lines(data.periods, funds.map(function (f) { return {n: f.n, v: f.usd.map(function (v) { return v == null ? null : v / 1e6; })}; }), "Cat bonds held, $m", function (v) { return "$" + v.toLocaleString("en-US", {maximumFractionDigits: 1}) + "m"; }) +
         lines(data.periods, funds.map(function (f) { return {n: f.n, v: f.nav}; }), "Cat bonds as % of net assets", function (v) { return +v.toFixed(2) + "%"; });
+      if (window.CBHover) CBHover.scan(out);
     }
     form.addEventListener("change", render);
     inline().then(function (d) {
@@ -178,4 +207,73 @@ var CB = (function () {
     });
   }
   return {browse: browse, compare: compare, setIndex: function (d) { index = d; }};
+})();
+
+/* Line charts (charts.line_chart, and the compare page's): a crosshair and a readout of every series that
+   follow the pointer. Runs on page load and again whenever the compare page draws new charts. */
+var CBHover = (function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function attach(svg) {
+    if (svg.getAttribute("data-hover") !== "1") return;
+    svg.setAttribute("data-hover", "2");
+    var hits = svg.querySelector(".hits"), top = +hits.getAttribute("data-top"), bot = +hits.getAttribute("data-bottom");
+    var colors = hits.getAttribute("data-colors").split(","), names = hits.getAttribute("data-names").split("|");
+    var single = colors.length === 1, vb = svg.viewBox.baseVal;
+    var g = el("g", {"class": "hover", visibility: "hidden", "pointer-events": "none"}, svg);
+    var line = el("line", {"class": "hx", y1: top, y2: bot}, g);
+    var dots = colors.map(function (c) { return el("circle", {r: 4.5, fill: c, stroke: "#fff", "stroke-width": 2}, g); });
+    var tip = el("g", {"class": "tip"}, g), box = el("rect", {rx: 4}, tip), texts = [], swatches = [];
+    function show(r) {
+      var x = +r.getAttribute("data-x"), ys = r.getAttribute("data-y").split(",").map(Number);
+      var vals = r.getAttribute("data-value").split("|"), label = r.getAttribute("data-label");
+      line.setAttribute("x1", x); line.setAttribute("x2", x);
+      dots.forEach(function (d, k) {
+        d.setAttribute("visibility", ys[k] < 0 ? "hidden" : "visible");
+        d.setAttribute("cx", x); d.setAttribute("cy", ys[k]);
+      });
+      var rows = single ? [[vals[0], "tv", null], [label, "", null]]
+        : [[label, "tv", null]].concat(vals.map(function (v, k) {
+            var n = names[k].length > 28 ? names[k].slice(0, 27) + "…" : names[k];
+            return ys[k] < 0 ? null : [n + ": " + v, "", colors[k]];  // only the series with a value here
+          }).filter(Boolean));
+      while (texts.length < rows.length) { texts.push(el("text", {}, tip)); swatches.push(el("rect", {width: 8, height: 8, rx: 2}, tip)); }
+      var bw = 0;
+      texts.forEach(function (t, k) {
+        var on = k < rows.length;
+        t.setAttribute("visibility", on ? "visible" : "hidden");
+        swatches[k].setAttribute("visibility", on && rows[k][2] ? "visible" : "hidden");
+        if (!on) return;
+        t.textContent = rows[k][0]; t.setAttribute("class", rows[k][1]);
+        bw = Math.max(bw, t.getComputedTextLength() + (rows[k][2] ? 14 : 0));
+      });
+      bw += 16;
+      var bh = 12 + 15 * rows.length, valid = ys.filter(function (y) { return y >= 0; });
+      var anchor = valid.length ? Math.min.apply(null, valid) : top;
+      var bx = x + 12 + bw > vb.width - 4 ? x - 12 - bw : x + 12;
+      var by = Math.max(top, Math.min(anchor - bh - 6, bot - bh));
+      box.setAttribute("x", bx); box.setAttribute("y", by); box.setAttribute("width", bw); box.setAttribute("height", bh);
+      rows.forEach(function (row, k) {
+        var tx = bx + 8 + (row[2] ? 14 : 0), ty = by + 18 + 15 * k;
+        texts[k].setAttribute("x", tx); texts[k].setAttribute("y", ty);
+        if (row[2]) { swatches[k].setAttribute("x", bx + 8); swatches[k].setAttribute("y", ty - 8); swatches[k].style.fill = row[2]; }
+      });
+      g.setAttribute("visibility", "visible");
+    }
+    Array.prototype.forEach.call(hits.querySelectorAll("rect"), function (r) {
+      r.addEventListener("pointerenter", function () { show(r); });
+      var t = r.querySelector("title");
+      if (t) r.removeChild(t);  // the readout replaces the native tooltip
+    });
+    svg.addEventListener("pointerleave", function () { g.setAttribute("visibility", "hidden"); });
+  }
+  function scan(root) { Array.prototype.forEach.call((root || document).querySelectorAll("svg.trend[data-hover]"), attach); }
+  scan();
+  return {scan: scan};
 })();

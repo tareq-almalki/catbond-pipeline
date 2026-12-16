@@ -39,7 +39,7 @@ with m4:
 with st.container(border=True):
     st.markdown(f"**{names[bond]}: price history**")
     st.caption("Fund's fair value as % of principal at each quarter-end (FX-adjusted for non-USD bonds)")
-    st.echarts_chart(
+    sd.chart(
         sd.line_spec(
             hist,
             "quarter",
