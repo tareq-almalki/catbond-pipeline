@@ -7,6 +7,7 @@ analytics are run on them first, as ``market-analytics`` does before ``site`` in
 
 from __future__ import annotations
 
+import json
 import shutil
 
 import pandas as pd
@@ -62,6 +63,16 @@ def test_bond_page_shows_holders_and_the_spread(site):
     assert "Pioneer ILS Interval Fund" in html and "Stone Ridge High Yield" in html
     assert "Price spread between funds" in html and "<svg" in html
     assert "No verified deal terms yet" in html  # no row of deal_metadata.csv is verified
+
+
+def test_bond_page_shows_scheduled_and_final_maturity(site):
+    out, _ = site
+    # FloodSmart Re 2023-1 Class B: scheduled 2026-03-11, final 2030-03-11, held after that
+    html = (out / "bonds" / "33975CAN5.html").read_text(encoding="utf-8")
+    assert "Scheduled maturity</dt><dd>2026-03-11" in html and "held after this date" in html
+    assert "Final maturity</dt><dd>2030-03-11" in html
+    rows = json.loads((out / "bonds.json").read_text(encoding="utf-8"))
+    assert next(r["m"] for r in rows if r["k"] == "33975CAN5") == "2026"
 
 
 def test_fund_page_ties_to_the_marts(site):

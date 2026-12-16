@@ -12,6 +12,7 @@ import json
 import shutil
 from datetime import date
 
+import duckdb
 import pandas as pd
 import pytest
 
@@ -230,3 +231,47 @@ def test_load_quarters_isolated_loads_in_a_child_process(tmp_path):
     with ingest.connect(db) as con:
         n = con.execute("SELECT COUNT(*) FROM raw_fund_reported_holding").fetchone()[0]
     assert n > 0
+
+
+# ---- scheduled and final maturity ------------------------------------------------------------------
+def _maturities(rows) -> tuple:
+    """(maturity_date, final_maturity_date) of one bond from (fund, report date, maturity) rows."""
+    con = duckdb.connect()
+    con.execute(
+        "CREATE TABLE mart_catbond_holding (bond_key VARCHAR, fund_key VARCHAR, report_date DATE, "
+        "maturity_date DATE)"
+    )
+    con.executemany("INSERT INTO mart_catbond_holding VALUES ('B', ?, ?, ?)", rows)
+    sql = next(
+        s for s in stage.statements(marts.SQL_PATH.read_text(encoding="utf-8")) if "TABLE _bond_maturity" in s
+    )
+    con.execute(sql)
+    return con.execute("SELECT maturity_date, final_maturity_date FROM _bond_maturity").fetchone()
+
+
+def test_scheduled_maturity_wins_even_when_more_funds_report_the_final_one():
+    rows = [("sr", "2025-04-30", "2028-03-13")] + [
+        (f"pimco{i}", "2025-03-31", "2032-03-13") for i in range(5)
+    ]
+    assert _maturities(rows) == (date(2028, 3, 13), date(2032, 3, 13))
+
+
+def test_dates_a_few_days_apart_are_one_maturity():
+    rows = [("a", "2025-03-31", "2026-06-06"), ("b", "2025-03-31", "2026-06-08")]
+    rows.append(("c", "2025-03-31", "2026-06-08"))
+    assert _maturities(rows) == (date(2026, 6, 8), None)
+
+
+def test_a_date_the_fund_went_back_on_is_ignored_unless_another_fund_supports_it():
+    rows = [  # Integrity Re 2024-1 on 2025-03-31
+        ("p", "2024-12-31", "2026-06-06"),
+        ("p", "2025-03-31", "2025-06-06"),
+        ("p", "2025-06-30", "2026-06-06"),
+    ]
+    assert _maturities(rows) == (date(2026, 6, 6), None)
+    assert _maturities([*rows, ("sr", "2025-01-31", "2025-06-06")]) == (date(2025, 6, 6), date(2026, 6, 6))
+
+
+def test_an_extended_bond_keeps_its_scheduled_maturity():
+    rows = [("a", "2025-03-31", "2025-06-06"), ("a", "2025-09-30", "2026-06-06")]
+    assert _maturities(rows) == (date(2025, 6, 6), date(2026, 6, 6))

@@ -3,7 +3,8 @@
 {% block main %}
 <h1>Bonds</h1>
 <p class="lede">{{ n }} cat bonds held by US registered funds since 2019. Filters are kept in the address, so a view can be shared.
-Region and peril come from one fund's printed schedules (Stone Ridge); a bond it never held is Unclassified.</p>
+Region and peril come from one fund's printed schedules (Stone Ridge); a bond it never held is Unclassified.
+Maturity is the scheduled year; a bond's page also gives the final date if it can be extended.</p>
 <form id="filters" class="filters" aria-label="Filter bonds">
   <label>Region <select name="region"><option value="">All</option>{% for r in regions %}<option>{{ r }}</option>{% endfor %}</select></label>
   <label>Peril <select name="peril"><option value="">All</option>{% for p in perils %}<option>{{ p }}</option>{% endfor %}</select></label>

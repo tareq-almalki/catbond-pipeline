@@ -38,16 +38,16 @@
       "treated_minus_control_mean": -5.428478097560975,
       "treated_minus_control_median": 0.46750000000000114,
       "welch_t": -2.645779748880158,
-      "welch_p": 0.01081938849757089,
+      "welch_p": 0.010819388497570876,
       "mann_whitney_p_one_sided": 0.34500740028968296,
       "all_bonds_n_treated": 57,
       "all_bonds_n_control": 41,
-      "all_bonds_treated_mean": -6.0028070175438595,
+      "all_bonds_treated_mean": -6.00280701754386,
       "all_bonds_control_mean": -2.1101219024390243,
-      "all_bonds_treated_minus_control_mean": -3.892685115104835,
+      "all_bonds_treated_minus_control_mean": -3.892685115104836,
       "all_bonds_treated_minus_control_median": 0.5900000000000034,
-      "all_bonds_welch_t": -2.007978937032282,
-      "all_bonds_welch_p": 0.04928354523577886,
+      "all_bonds_welch_t": -2.0079789370322825,
+      "all_bonds_welch_p": 0.049283545235778825,
       "all_bonds_mann_whitney_p_one_sided": 0.6174850411897138
     },
     "turnover": {
@@ -64,7 +64,7 @@
       "2023-04-30"
     ]
   },
-  "generated_at": "2026-12-14T08:17:08+00:00",
+  "generated_at": "2026-12-16T01:23:03+00:00",
   "tables": [
     "book_summary",
     "concentration",

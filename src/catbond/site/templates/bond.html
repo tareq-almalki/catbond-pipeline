@@ -12,7 +12,12 @@
   <dt>Bond key</dt><dd><code>{{ b.bond_key }}</code></dd>
   <dt>CUSIP</dt><dd>{% for c in b.cusips if b.cusips is not none %}<code>{{ c }}</code> {% else %}—{% endfor %}</dd>
   <dt>ISIN</dt><dd>{% for c in b.isins if b.isins is not none %}<code>{{ c }}</code> {% else %}—{% endfor %}</dd>
-  <dt>Maturity</dt><dd>{{ b.maturity_date | day }}{% if b.n_maturities and b.n_maturities > 1 %} <span class="note">({{ b.n_maturities }} dates reported; the most common)</span>{% endif %}</dd>
+{% if b.final_maturity_date %}
+  <dt>Scheduled maturity</dt><dd>{{ b.maturity_date | day }}{% if past_scheduled %} <span class="note">(held after this date)</span>{% endif %}</dd>
+  <dt>Final maturity</dt><dd>{{ b.final_maturity_date | day }} <span class="note">(latest date funds report, if the bond is extended)</span></dd>
+{% else %}
+  <dt>Maturity</dt><dd>{{ b.maturity_date | day }}</dd>
+{% endif %}
   <dt>Currency · coupon</dt><dd>{{ b.currency_code or '—' }} · {{ b.coupon_type or '—' }}</dd>
   <dt>Region · peril</dt><dd>{{ b.region }} · {{ b.peril }}{% if b.region == 'Unclassified' %} <span class="note">(not in Stone Ridge's schedules)</span>{% endif %}</dd>
   <dt>Held</dt><dd>{{ b.first_period }} to {{ b.last_period }} · {{ b.n_funds }} funds · {{ b.n_fund_reports }} fund reports</dd>

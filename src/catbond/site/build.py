@@ -297,6 +297,7 @@ class Site:
                 f"bonds/{r.bond_key}.html",
                 b=_clean(r._asdict()),
                 cls=cls,
+                past_scheduled=bool(pd.notna(r.maturity_date) and r.last_report_date > r.maturity_date),
                 holders=holders.to_dict("records"),
                 marks=marks,
                 spread=None
@@ -333,7 +334,9 @@ class Site:
             )
             last_period = held.period.max() if len(held) else None
             hl = d.h[(d.h.fund_key == r.fund_key) & (d.h.period == last_period) & d.h.latest_in_period]
-            hl = hl.join(bonds[["label", "region", "peril"]], on="bond_key").sort_values(
+            # the fund may report the final maturity: show the bond's scheduled one
+            hl = hl.drop(columns="maturity_date")
+            hl = hl.join(bonds[["label", "region", "peril", "maturity_date"]], on="bond_key").sort_values(
                 "value_usd", ascending=False
             )
             total = hl.value_usd.sum()
