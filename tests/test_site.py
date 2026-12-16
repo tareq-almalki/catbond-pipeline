@@ -8,6 +8,7 @@ analytics are run on them first, as ``market-analytics`` does before ``site`` in
 from __future__ import annotations
 
 import json
+import re
 import shutil
 
 import pandas as pd
@@ -155,3 +156,14 @@ def test_last_report_keeps_a_blank_price_blank():
     )
     row = build.last_report(hb).loc["F"]
     assert row.value_usd == 2.0 and pd.isna(row.par_price) and pd.isna(row.fair_value_level)
+
+
+def test_header_has_the_title_and_last_updated_date(site):
+    out, _ = site
+    home = (out / "index.html").read_text(encoding="utf-8")
+    assert "<title>A Cat Bond Directory</title>" in home
+    assert '<a class="brand" href="index.html">A Cat Bond Directory</a>' in home
+    stamp = r'Last updated <time datetime="\d{4}-\d{2}-\d{2}">[A-Z][a-z]{2} \d{1,2}, \d{4}</time>'
+    assert re.search(stamp, home)
+    funds = (out / "funds.html").read_text(encoding="utf-8")
+    assert "<title>Funds · A Cat Bond Directory</title>" in funds and "Last updated" in funds
