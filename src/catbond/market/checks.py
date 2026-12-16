@@ -17,7 +17,9 @@
 | 11 | amendments, resubmissions, multi-part reports, filings without holdings | info |
 | 12 | Stone Ridge: staged holdings match v1's XML side, and no v1 XML filing is missing | critical |
 | 13 | marts (when built): every flagged holding in exactly one mart row, values tie, keys unique | critical |
-| 14 | marts cover every staged quarter; a bond linked to 2+ v1 bonds; price gaps > 25 pts | warning |
+| 14 | marts cover every staged quarter; a bond linked to 2+ v1 bonds; price gaps > 25 pts; prices
+       over 200 (unit-quoted holdings) | warning |
+| 14b | R7 leaves out the same funds by Stone Ridge's registrant CIKs as by its name | warning |
 | 15 | periods complete or partial; how holdings were matched to bonds; identifier detail | info |
 """
 
@@ -32,6 +34,7 @@ import duckdb
 import pandas as pd
 
 from catbond import config
+from catbond.market import screen
 
 log = logging.getLogger(__name__)
 
@@ -358,6 +361,7 @@ def check_versions(con) -> list[MarketCheck]:
 
 # ---- marts ---------------------------------------------------------------------------------------
 MARK_GAP_POINTS = 25.0  # same bond, same report date: price gaps between funds above this get a look
+UNIT_PRICE_PCT = 200.0  # price_pct above this: a balance in units, not principal (see check_marts)
 MATURITY_GAP_DAYS = 366  # one bond key reported with maturities further apart than this
 
 
@@ -488,6 +492,7 @@ def check_marts(con) -> list[MarketCheck]:
             + _list(f"{b} {d}: {n} funds {lo:.1f}–{hi:.1f}" for b, d, n, lo, hi in gaps),
         )
     )
+    out.append(check_unit_priced(con))
     periods = _rows(con, "SELECT period, complete FROM mart_period ORDER BY period")
     done = [p for p, c in periods if c]
     partial = [p for p, c in periods if not c]
@@ -520,6 +525,74 @@ def check_marts(con) -> list[MarketCheck]:
         )
     )
     return out
+
+
+def check_unit_priced(con) -> MarketCheck:
+    """Mart rows whose price is over UNIT_PRICE_PCT: the fund reports the balance as principal (``PA``)
+    but it is a count of units or notes (Sector Re V's series notes were near 19,157 until screener v4), so
+    ``price_pct`` (value ÷ balance) means nothing there. Listed, not changed."""
+    rows = _rows(
+        con,
+        f"""
+        SELECT bond_key, ANY_VALUE(issuer_title), COUNT(*), MIN(price_pct), MAX(price_pct)
+        FROM mart_catbond_holding WHERE price_pct > {UNIT_PRICE_PCT}
+        GROUP BY bond_key ORDER BY MAX(price_pct) DESC, bond_key
+        """,
+    )
+    n = sum(r[2] for r in rows)
+    return MarketCheck(
+        "unit_priced_holdings",
+        "warning",
+        not rows,
+        f"no mart row is priced over {UNIT_PRICE_PCT:g}"
+        if not rows
+        else f"{n:,} mart rows ({len(rows)} bonds) priced over {UNIT_PRICE_PCT:g}, a balance in units "
+        "rather than principal, so price_pct is not a price there: "
+        + _list(f"{b} {t}: {k} rows {lo:,.0f}–{hi:,.0f}" for b, t, k, lo, hi in rows),
+    )
+
+
+def check_answer_key_exclusion(con) -> list[MarketCheck]:
+    """R7 leaves Stone Ridge's funds out by name (``screen.ANSWER_KEY_MANAGER``). Among funds named for cat
+    bonds, those left out by name must be exactly those of Stone Ridge's registrant CIKs
+    (``screen.ANSWER_KEY_MANAGER_CIKS``) before the rule can switch to the CIKs without changing results."""
+    if not _has_table(con, "stg_fund"):
+        return []
+    rows = _rows(
+        con,
+        """
+        SELECT * FROM (
+            SELECT fund_key, cik, series_name,
+                   COALESCE(regexp_matches(series_name, $manager), FALSE) AS by_name,
+                   COALESCE(list_contains($ciks, cik), FALSE) AS by_cik
+            FROM stg_fund WHERE regexp_matches(series_name, $dedicated)
+        ) WHERE by_name OR by_cik ORDER BY fund_key
+        """,
+        {
+            "dedicated": screen.DEDICATED_FUND,
+            "manager": screen.ANSWER_KEY_MANAGER,
+            "ciks": list(screen.ANSWER_KEY_MANAGER_CIKS),
+        },
+    )
+    differ = [r for r in rows if r[3] != r[4]]
+    return [
+        MarketCheck(
+            "r7_answer_key_exclusion",
+            "warning",
+            not differ,
+            (
+                f"the {len(rows)} Stone Ridge funds named for cat bonds are the same by name and by CIK "
+                f"({', '.join(screen.ANSWER_KEY_MANAGER_CIKS)}): "
+                + _list(f"{k} {n}" for k, _, n, _, _ in rows)
+            )
+            if not differ
+            else "R7's Stone Ridge exclusion differs by name and by CIK: "
+            + _list(
+                f"{k} (CIK {c}) {n}: {'name only' if by_name else 'CIK only'}"
+                for k, c, n, by_name, _ in differ
+            ),
+        )
+    ]
 
 
 # ---- tie to v1 -----------------------------------------------------------------------------------
@@ -685,6 +758,7 @@ ALL_CHECKS = [
     check_versions,
     check_v1_tie,
     check_marts,
+    check_answer_key_exclusion,
 ]
 
 

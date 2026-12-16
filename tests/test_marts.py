@@ -16,8 +16,8 @@ import duckdb
 import pandas as pd
 import pytest
 
-from catbond.market import ingest, marts, screen, stage
-from tests.test_screen import BULK, QUARTER, SR_ACC, _mini_v1
+from catbond.market import checks, ingest, marts, screen, stage
+from tests.test_screen import BULK, EARLIER_ACC, QUARTER, SR_ACC, _add_earlier_report, _mini_v1
 
 COLS = ["quarter", "holding_id", "cusip", "isin", "issuer_name", "issuer_title", "maturity_date"]
 MAT = date(2027, 1, 8)
@@ -180,6 +180,51 @@ def test_fund_period_and_period_tables(built):
     )
     funds = con.execute("SELECT COUNT(*) FROM mart_fund WHERE n_periods_holding > 0").fetchone()[0]
     assert funds == con.execute("SELECT COUNT(DISTINCT fund_key) FROM mart_catbond_holding").fetchone()[0]
+
+
+def test_two_reports_in_one_period_the_later_one_counts(built):
+    con, _, tmp = built
+    before = con.execute("SELECT * FROM mart_period").fetchall()
+    sr_before = con.execute("SELECT * FROM mart_fund_period WHERE fund_key = 'CIK1581005'").fetchall()
+    _add_earlier_report(con, "2026-07-01")  # same fund, same period (2026Q3), half the value
+    marts.build_marts(con, v1_path=tmp / "v1.duckdb")
+    rows = con.execute(
+        "SELECT report_date, latest_in_period, COUNT(*), SUM(value_usd) FROM mart_catbond_holding "
+        "WHERE fund_key = 'CIK1581005' GROUP BY ALL ORDER BY report_date"
+    ).fetchall()
+    assert [(str(d), latest) for d, latest, _, _ in rows] == [("2026-07-01", False), ("2026-07-31", True)]
+    assert rows[0][2] == rows[1][2] and rows[0][3] == pytest.approx(rows[1][3] / 2, abs=1)
+    # period tables see only the later report: unchanged by the earlier one
+    assert con.execute("SELECT * FROM mart_fund_period WHERE fund_key = 'CIK1581005'").fetchall() == sr_before
+    assert con.execute("SELECT * FROM mart_period").fetchall() == before
+    assert con.execute(
+        "SELECT COUNT(*) FROM mart_fund_period WHERE accessions LIKE ?", [f"%{EARLIER_ACC}%"]
+    ).fetchone() == (0,)
+
+
+def test_a_period_is_complete_once_the_next_quarter_is_loaded(built):
+    con, _, tmp = built
+    assert con.execute("SELECT complete FROM mart_period WHERE period = '2026Q3'").fetchone() == (False,)
+    # a constructed log row: the 2026q4 zip counted as loaded (no rows are added)
+    con.execute(
+        "INSERT INTO market_load_log (quarter, table_name, source_file) "
+        "VALUES ('2026q4', 'SUBMISSION', 'test: next quarter loaded')"
+    )
+    marts.build_marts(con, v1_path=tmp / "v1.duckdb")
+    assert con.execute("SELECT complete FROM mart_period WHERE period = '2026Q3'").fetchone() == (True,)
+
+
+def test_unit_priced_holdings_are_listed(built):
+    con, _, _ = built
+    assert checks.check_unit_priced(con).passed  # Stone Ridge's 2026-07-31 report: none
+    # a constructed row: one holding at the 19,157 Sector Re V's series notes show in the full marts
+    con.execute(
+        "UPDATE mart_catbond_holding SET price_pct = 19157.25 "
+        "WHERE bond_key = (SELECT MIN(bond_key) FROM mart_catbond_holding)"
+    )
+    result = checks.check_unit_priced(con)
+    assert (result.severity, result.passed) == ("warning", False)
+    assert "1 mart rows (1 bonds)" in result.detail and "19,157" in result.detail
 
 
 def test_outputs_and_parquet_are_repeatable(built):

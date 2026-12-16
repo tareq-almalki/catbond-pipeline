@@ -352,7 +352,15 @@ against the SEC's readme and one downloaded quarter; nothing here is assumed.
 **Only fiscal-quarter-end months are public.** All 13,938 original NPORT-P submissions in 2026 Q3 report a
 date in a fiscal-quarter-end month (report month and fiscal-year-end month differ by a multiple of 3).
 Because fiscal years differ, one zip mixes report months (2026 Q3: 7,063 in June, 4,195 in July, 2,713 in
-May, and a few late filings back to 2024). Cross-fund comparisons therefore use matching report dates only.
+May, and a few late filings back to 2024). Two uses follow from this, and they differ on purpose:
+- **Comparing marks** of one bond across funds (the price-gap check in §11.3, mark dispersion) uses
+  matching report dates only: a fund's July mark and another's June mark are not the same observation.
+- **Period totals** (`mart_period`, `mart_fund_period`, §11.5) add each fund's latest report in a
+  calendar quarter, whatever its month. They therefore blend report dates within the quarter: 2026Q2 adds
+  Stone Ridge's interval fund at 2026-04-30 to most other funds at 2026-06-30. That is the only way to
+  total the market from public reports, since each fund files one public report per fiscal quarter at a
+  month its fiscal year sets; a period total is "what funds reported for that quarter", not a snapshot on
+  one day, and moves between dates within the quarter (new issues, mark changes) are mixed in.
 
 **Field formats that the staging layer must handle.**
 - **Dates** are `DD-MON-YYYY` (`29-SEP-2026`), not ISO.
@@ -525,12 +533,16 @@ holdings.
 **Mart checks** (when `market-marts` has built them): critical, every flagged holding is in exactly one
 `mart_catbond_holding` row and the values tie (within a cent per row), with unique keys; warnings, every
 staged quarter is screened, no bond links the identifiers of two different v1 bonds, and the prices that
-funds give one bond on one report date are within 25 points of each other; info, complete and partial
-periods, how holdings were matched to bonds, and identifier detail (§11.5).
+funds give one bond on one report date are within 25 points of each other, and no mart row is priced over
+200 (`unit_priced_holdings`, §11.5); info, complete and partial periods, how holdings were matched to
+bonds, and identifier detail (§11.5). One more warning, on staging: R7's Stone Ridge exclusion leaves
+out the same funds by name as by Stone Ridge's registrant CIKs (`r7_answer_key_exclusion`, §11.4).
 
 All 28 quarters (2026-12-13, and again with screeners v3 and v4): 547 checks, 0 critical failures; every Stone
 Ridge filing (28) ties to v1. Warnings: partial same-day overlaps (mostly 2019–2020) and the 14 resubmissions decided across filer agents
-(§11.2), and one cross-fund price gap (§11.5).
+(§11.2), and the cross-fund price gaps (one with v3, two with v4; §11.5). The two warnings added on 2026-12-14
+(`unit_priced_holdings`, `r7_answer_key_exclusion`) have not been run on the full warehouse yet; on the
+committed marts the first lists no rows since screener v4 (81 before, all Sector Re V).
 
 ### 11.4 Cat bond screener (`market/screen.sql`, `screen.py`, `market-screen`)
 
@@ -601,12 +613,27 @@ spread equals this yield within 0.09 points on the median in all five reports (w
   says it holds cat bonds (cat bond, catastrophe, reinsurance, insurance-linked, ILS): Pioneer ILS
   Interval Fund, Pioneer ILS Bridge Fund, Pioneer CAT Bond Fund, Victory Pioneer CAT Bond Fund and
   Brookmont Catastrophic Bond ETF. **Stone Ridge's own funds are never R7 evidence**, so recall on Stone
-  Ridge still tests the rules rather than its own holdings. R7 stands in for R1 (it does not need a
+  Ridge still tests the rules rather than its own holdings. Stone Ridge's funds are left out by the
+  words "stone ridge" in the series name (`ANSWER_KEY_MANAGER` in `screen.py`), not by registrant, so a
+  Stone Ridge fund renamed without them, or another manager's fund named with them, would be treated
+  wrongly. The registrants are Stone Ridge Trust (CIK 1559992) and Stone Ridge Trust II (CIK 1581005,
+  v1's fund), as `mart_fund` reports them. Over the 120 funds in the marts the two ways leave out the
+  same funds (the high-yield fund and the interval fund; the Diversified Alternatives Fund's name does
+  not match the cat bond pattern), but the screener picks from every fund in the warehouse, which is not
+  in the repository, so the rule is unchanged until the DQ warning `r7_answer_key_exclusion` (§11.3)
+  confirms on the full warehouse that the two give the same set. R7 stands in for R1 (it does not need a
   vehicle name) for high confidence only, so it still needs R2, R3term and R3rate and no R5: cat bond
   funds' collateral (Treasuries, money-market funds) fails R2 and their zero-coupon notes fail R5. It
   catches cat bonds with plain names: Hypatia Ltd., Sierra Ltd., Spectrum Capital Ltd, Marlon Ltd.,
   Meadows Ltd., Atlas Capital DAC (2023 on), and World Bank cat bonds whose titles lack "CAR". Up to
-  v2 the funds' names were evidence for judging samples only.
+  v2 the funds' names were evidence for judging samples only. **Gap:** R3rate has no T-bill for other
+  currencies, so a non-USD note passes on a floating or variable coupon alone; with R7 standing in for the
+  name, any non-USD floating debt a cat bond fund holds within 96 months (a bank's EUR floating note held
+  as collateral, say) would be flagged high. Of the 1,232 R7-only rows in the marts, one is non-USD
+  (Hexagon II, EUR variable), so it has mattered little so far, but no rule prevents it. Tests
+  (`tests/test_screen.py`, Stone Ridge's real T-bill, money fund and non-USD rows copied as holdings of a
+  cat bond fund) check that such a fund's Treasury bills and money funds carry R7 but are not flagged
+  (R2), and record that its non-USD floating notes get no margin test.
 - **Confidence.** High: R1 or R7, R2, R3term, R3rate, not R5. Medium: R1vehicle, R2, R3term, not R5 (the
   rate test failed: fixed coupon, or margin under 1 point, as for bonds near maturity or priced at a
   discount); or R6 (v4: debt-like, not an R5 issuer). Otherwise no flag.
@@ -631,11 +658,20 @@ settles sample rows: deal pages never feed the screener. Each row records `judge
 When rows stay unsure, precision is reported as a range, counting them as wrong and as right. Samples:
 `data/reference/screener_precision_sample_<quarter or all>_v<version>.csv`.
 
-**Results, version 4** (all 28 quarters, 2019 Q4 – 2026 Q3): recall **4,130 of 4,189 (98.6%)**. By report it
+**Report** (`market-screen` → `output/market/screener_report_<quarter>.md`, not committed): recall per
+Stone Ridge report, the precision sample, and the zip quarter's market. The market lines (holdings,
+funds and value with R4, the funds table with % of net assets, the issuer table) take each fund's latest
+current report date among the zip's filings, so a fund with two reports in one zip (a late filing
+beside the next report) is not added across report dates. Until 2026-12-14 they added every report in
+the zip and divided by the largest net assets; the report has to be rerun to pick this up. Report dates
+still differ between funds (§11).
+
+**Results, version 4** (all 28 quarters, 2019 Q4 – 2026 Q3; in-sample, as for v3 below): recall **4,130 of 4,189 (98.6%)**. By report it
 equals v3's below except 2024-01-31, which rises from 147 to 152 of 154 (98.7%, 99.8% by value). On Stone
 Ridge's rows the rules flag 4,131 holdings and 4,130 are in the answer key.
 
-Version 3, by report:
+**Results, version 3**, by report (in-sample, since the rules were set on these reports: see "What these
+scores do and do not show" below):
 
 | Stone Ridge report | cat bonds | found, v2 | found, v3 | recall, v3 | by value, v3 |
 |---|---|---|---|---|---|
@@ -704,15 +740,74 @@ drop out of the marts (2026Q2: 80 funds holding cat bonds, not 89).
 
 **Sample, version 3** (`screener_precision_sample_all_v3.csv`, seed 2026121303): 100 holdings from every
 period (2019: 2, 2020: 5, 2021: 8, 2022: 9, 2023: 9, 2024: 17, 2025: 28, 2026: 22); 97 high, 3 medium.
-**100 cat bonds, 0 not: precision 100%** (high 97 of 97, medium 3 of 3). From filing evidence alone it
-is 97 cat bonds and 3 unsure (97% to 100%): the three rows flagged only through R7, which the judging
-does not count as their own evidence, Atlas Capital DAC (Pioneer Diversified High Income Fund, 2025 Q1)
+**100 cat bonds, 0 not: precision 100%** (high 97 of 97, medium 3 of 3; a proxy, see below). From
+filing evidence alone it is 97 cat bonds and 3 unsure (97% to 100%): the three rows flagged only through
+R7, which the judging does not count as their own evidence, Atlas Capital DAC (Pioneer Diversified High Income Fund, 2025 Q1)
 and Marlon Ltd. (Pioneer ILS Interval Fund, 2026 Q3; Nationwide Strategic Income Fund, 2025 Q2). The
 second review settled both issuers as cat bonds: Atlas Capital DAC Series 2024-1 from the sponsor's press
 release (SCOR; US named storm and US and Canada earthquake, risk period to 31 May 2027, matching the
 note's 2027-06-08 maturity) and Marlon Ltd. Series 2024-1 from a quarterly market report's list of cat
 bond issues (Gallatin Point Capital, Florida named storm, $150 million, May 2024). Sources are in the
 script's `HAND_REVIEWED`; as before, they settle sample rows only.
+
+**What these scores do and do not show.**
+- **Recall is in-sample.** v3's rules were written after reading v2's misses on these same 28 Stone Ridge
+  reports: the "Capital" pattern's examples (Atlas Capital UK 2019, Vita Capital VI, Horse Capital I,
+  Atlas IX Capital) are answer-key misses, R7 was added for others (Hypatia, Sierra, Spectrum Capital),
+  and R6 for bonds reported at 0% before their first coupon. The 96 bonds v3 finds over v2 (4,029 →
+  4,125) are bonds whose misses the rules were written for. v2's scores carried the caveat "rules set
+  on 2026 Q3" and its Phase 9 scoring kept 2024-07-31 as a holdout (98.9%); in v3 every report is a
+  tuning report and none is held out. So 98.5% measures how well the rules fit the reports used to set
+  them, not how they do on reports they have not seen. Likewise R5's v3 additions (Crédito Real, the
+  Swiss Re AG note, PCC Global, Anolis) are the false hits found in v2's sample and the Phase 10 review,
+  which the v3 sample can no longer find. An honest out-of-sample check, not yet done: (1) keep v3
+  frozen and score Stone Ridge's reports that were not loaded when it was set, from 2026-10-31 (the
+  2026 Q4 zip) on, before changing any rule, and report that recall separately; (2) for a retrospective
+  figure, set the rule changes from some reports only (say 2019–2022) and score the others, which means
+  re-deriving the rules without looking at the held-out misses, on the full warehouse.
+- **Precision is a proxy.** 97 of v3's 100 verdicts were made by `scripts/judge_screener_sample.py`,
+  3 by the second review. Of the 97, 71 rest on the issuer's name stem matching a vehicle in Stone
+  Ridge's event-linked list: a naming signal close to R1, and the same list that feeds R4 (the sample
+  leaves out identifiers v1 knows, not vehicles). The other 26 rest on fund holdings: 21 because a fund
+  named for cat bonds also holds the security, 5 because the sampled fund is one (all 5 Stone Ridge's
+  high-yield fund). 14 of those 26 rows also carry R7, whose evidence is that same holding by a Pioneer,
+  Victory or Brookmont fund (Stone Ridge's funds count as judging evidence, never as R7). So the
+  script checks that a flagged row looks like what Stone Ridge or a cat bond fund holds, evidence that
+  overlaps the screener's own rules; only the 3 second-review rows (and v2's 7) were checked against a
+  public deal source. Read 100% as proxy precision, an upper estimate of what an independent check of
+  the same rows would find. The same holds for v4's sample: 94 verdicts by the script, 2 from the second
+  review's sources, 4 from Stone Ridge's filings or a web search of public sources.
+- **R7-only rows are not independently checked.** Only 3 of v3's sample rows were flagged through R7
+  without an R1 name, against 1,018 such rows in the v3 marts. In v4's marts 1,232 rows carry R7 and no R1
+  ($1.61 billion summed over reports), among them 537 World Bank (IBRD) notes and 4 Asian Development Bank
+  rows; v4's R6 also supports many of them. 742 of the 1,232 (401 of the IBRD rows, 2 ADB) are Stone Ridge's
+  interval fund's own or carry an identifier that Stone Ridge's printed schedule lists as
+  event-linked (R4), evidence that does not come from R7. The other 490 rows (outside the answer key fund, not
+  known to v1: 136 IBRD rows of 8 bonds, 2 ADB rows of one, 352 other rows of 11 bonds, $599 million summed) are
+  the pool of `scripts/sample_r7_only.py`, which draws a stratified random sample from the committed
+  `mart_catbond_holding.parquet` with a fixed seed (2026121401; 15 IBRD rows, both ADB rows, 30 others)
+  into `data/reference/screener_r7_sample_v4.csv` (it replaces v3's, which nobody had judged). The file names no funds and no other holders, since
+  a cat bond fund holding the security is R7's own evidence; `verdict`, `evidence` and `judged_by` are
+  empty, **pending a person's review** against a public source per issuer. The pool has only 20
+  distinct bonds, so judging every bond would settle all 490 rows.
+- **What the committed files reproduce.** Without the warehouse: the rule tests on 26 real staged rows
+  (`tests/test_screen_rules.py`); recall on the three reports in the bulk fixtures, 106 of 112
+  (2019-10-31), 80 of 85 (2022-10-31) and 272 of 273 (2026-07-31) (`tests/test_market_history.py`); every
+  figure computed from `data/market/*.parquet`; and the judged sample. Only with the full warehouse (28
+  zips, about 31 GB staged, and v1's warehouse): 107 and 83 for the first two of those reports, the
+  28-report results above (v3 4,125 and v4 4,130 of 4,189), the sample's draw, and the candidate and flag counts.
+  The fixture and warehouse figures differ because R6 and R7 draw on other funds' filings in every
+  quarter, which the fixtures (Stone Ridge's report alone) leave out: Spectrum Capital (2019) and Hypatia
+  and Sierra (2022) are found only through cat bond funds' holdings.
+- **R6 and R7 look across every report, later ones included.** A bond flagged high anywhere (R6), or
+  held by a cat bond fund in any report (R7), changes how its holdings in earlier reports are
+  classified. Loading a new quarter can therefore reclassify past holdings and restate past period
+  totals in the marts, which are rebuilt from every quarter on each run: a period's total is "as
+  classified with every quarter loaded so far", not as the screener would have seen it at the time.
+  Recall carries the same look-ahead: a 2019 holding can be found through a cat bond fund's later
+  report. A time-consistent variant would take R6 and R7 evidence only from reports on or before the
+  holding's report date; not built. Compare `mart_period` before and after a new quarter to see any
+  restatement.
 
 **What v4 changes in all funds' filings** (2026-12-15, an audit of the marts against the original filings).
 39,585 holdings flagged by the rules (36,408 high, 3,177 medium); with R4, 39,817 in all. Every name added or
@@ -736,7 +831,7 @@ bank-discount rate on all 735 days compared (2022, 2024, 2026).
 
 **Sample, version 4** (`screener_precision_sample_all_v4.csv`, seed 2026121504): 100 holdings from every period
 (2019: 2, 2020: 8, 2021: 6, 2022: 12, 2023: 14, 2024: 16, 2025: 20, 2026: 22); 91 high, 9 medium. **100 cat
-bonds, 0 not: precision 100%.** From filing evidence alone it is 96 cat bonds and 4 unsure (96% to 100%):
+bonds, 0 not: proxy precision 100%.** From filing evidence alone it is 96 cat bonds and 4 unsure (96% to 100%):
 Hexagon Reinsurance DAC 2017-1 and Vitality Re X, settled by public sources, and two World Bank notes whose
 ISINs Stone Ridge files as event-linked. Sources are in the script's `V4_REVIEWED`. A sample of 100 can miss
 rare errors: v3's was also 100%, and the audit then found 222 wrong holdings (0.6%).
@@ -754,9 +849,10 @@ rare errors: v3's was also 100%, and the audit then found 222 wrong holdings (0.
   before mid-2024; 2026 Q3 sample (seed 2026121302) 99 cat bonds, 1 not (PCC Global plc).
 - v3: "Capital" vehicles (R1, R1vehicle when floating); "PCC" needs Ltd or a protected cell; R5 adds
   Swiss Re AG and Crédito Real; R6 (same bond flagged high elsewhere lifts the no-coupon exclusion); R7
-  (held by a cat bond fund other than Stone Ridge's). Sample drawn from every period (seed 2026121303): precision 100%; recall 98.5%.
+  (held by a cat bond fund other than Stone Ridge's). Sample drawn from every period (seed 2026121303):
+  precision 100% (proxy); recall 98.5% (in-sample).
 - v4: R6 flags the same bond however a fund files it; R5 adds five companies and Sector Re V; World Bank "CAT"
-  notes. Sample seed 2026121504: precision 100%; recall 98.6%.
+  notes. Sample seed 2026121504: precision 100% (proxy); recall 98.6% (in-sample).
 
 ### 11.5 Marts (`market/marts.py`, `marts.sql`, `market-marts`)
 
@@ -766,7 +862,10 @@ screen → marts → dq from the cached zips; load and stage skip quarters alrea
 
 **Period.** The calendar quarter of the report date (`2026Q3`). A fund's public report covers the last
 month of each fiscal quarter, so a fund has one report per calendar quarter; where it has two (6 fund ×
-periods), period tables use the later one. A period is **complete** when the zips for its quarter and the
+periods), period tables use the later one (`latest_in_period`). Period totals therefore blend report
+dates within the quarter (2026Q2: Stone Ridge's interval fund at April 30, most funds at June 30; see
+§11, "Only fiscal-quarter-end months are public"); marks are compared across funds only on the same
+report date. A period is **complete** when the zips for its quarter and the
 next are loaded, since reports are due 60 days after the month they cover (late filings aside): 2019Q4 to
 2026Q2 are complete. 2019Q3 is partial because the SEC publishes from 2019 Q4, so only reports filed
 from October 2019 are there; 2026Q3 is partial until the 2026 Q4 zip exists.
@@ -810,7 +909,9 @@ in steps (Residential Re 2016-I) the final date is the last extension reported, 
   summed, with a balance-weighted price (none occur: each security appears once per filing). Text fields
   come from the largest lot. `flagged_by` is `rules` or `known_identifier` (R4 only: 232 rows, $0.46
   billion summed over reports, against 39,585 rows and $116.4 billion by the rules; v3: 280 R4-only rows). `latest_in_period` marks the report period tables use. 2,615 rows have no price (not a principal
-  amount, or no balance).
+  amount, or no balance). `price_pct` is value ÷ balance × 100, so it is not a price when a fund reports a count
+  of units as a principal amount: up to screener v3, 81 Sector Re V rows came out between 347 and 19,157. v4
+  drops them and every priced row is at most 116; the warning `unit_priced_holdings` watches for new ones.
 - `mart_bond`: identifiers, the most-reported name, currency and coupon type, scheduled and final maturity, first and last
   period, number of funds, and v1's deal, class, region and peril when v1 knows the bond. **Region and
   peril come only from v1; a bond v1 does not know is unclassified, never guessed from its name.** The
@@ -881,7 +982,7 @@ on them unchanged. Mapping:
   still counts rows above it per fund (`n_price_not_par`, now 0).
 
 **Maturity.** A fund that reports a bond's final maturity (§11.5) gets the scheduled one until that date
-passes, then the date it reports, so maturity ladders compare across funds.
+passes, then the date it reports, so maturity ladders compare across funds. The site's fund pages apply the same rule.
 
 **Hurricane Ian for other funds.** v1's constant-holdings design on the fund's own calendar
 (`event_study.fund_windows`): its last report before landfall (2022-09-28) and its first on or after it,

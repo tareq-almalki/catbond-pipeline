@@ -723,3 +723,15 @@ def test_unstaged_quarter_fails_the_checks(staged, tmp_path):
     staged.execute("DELETE FROM market_stage_log")  # as if a run stopped after loading
     failed = checks.critical_failures(checks.run_checks(staged, v1_path=tmp_path / "no_v1.duckdb"))
     assert [(r.check_name, r.detail) for r in failed] == [("quarter_staged", "not staged")]
+
+
+def test_r7_exclusion_by_name_and_by_cik(staged):
+    (result,) = checks.check_answer_key_exclusion(staged)
+    assert result.passed and "CIK1581005" in result.detail  # the interval fund: by name and by CIK
+    # a constructed rename: the interval fund without "Stone Ridge" in its name is left out by CIK only
+    staged.execute(
+        "UPDATE stg_fund SET series_name = 'Reinsurance Risk Premium Interval Fund' "
+        "WHERE fund_key = 'CIK1581005'"
+    )
+    (result,) = checks.check_answer_key_exclusion(staged)
+    assert not result.passed and "CIK only" in result.detail

@@ -48,6 +48,26 @@ def usd(v: float | None, unit: str = "m") -> str:
     return f"{'−' if v < 0 else ''}${abs(v) / d:,.{1 if unit == 'm' else 2}f}{unit}"
 
 
+def shown_maturity(h: pd.DataFrame, scheduled: pd.Series) -> pd.Series:
+    """Each holding's maturity as fund pages show it (METHODOLOGY §11.5, as the dashboard).
+
+    A fund that reports the final (extended) date gets the bond's scheduled one until that date passes,
+    then the date it reports.
+    """
+    sched = pd.to_datetime(h.bond_key.map(scheduled))
+    mat = pd.to_datetime(h.maturity_date)
+    swap = (mat > sched + pd.Timedelta(days=31)) & (pd.to_datetime(h.report_date) <= sched)
+    return mat.where(~swap, sched)
+
+
+def last_report(hb: pd.DataFrame) -> pd.DataFrame:
+    """Each fund's row from its latest report, indexed by fund_key.
+
+    Not ``groupby().last()``: that takes the last non-null value of each column separately, so a price
+    blanked in the latest report (§11.6) would show an older report's price."""
+    return hb.sort_values("report_date").groupby("fund_key").tail(1).set_index("fund_key")
+
+
 def num(v, fmt: str = "{:,.2f}") -> str:
     if v is None or (isinstance(v, float) and math.isnan(v)) or v is pd.NaT:
         return "—"
@@ -253,7 +273,7 @@ class Site:
                     first=("report_date", "min"),
                     last=("report_date", "max"),
                 )
-                .join(hb.groupby("fund_key").last()[["value_usd", "par_price", "fair_value_level"]])
+                .join(last_report(hb)[["value_usd", "par_price", "fair_value_level"]])
                 .sort_values(["last", "value_usd"], ascending=[False, False])
                 .reset_index()
             )
@@ -334,11 +354,9 @@ class Site:
             )
             last_period = held.period.max() if len(held) else None
             hl = d.h[(d.h.fund_key == r.fund_key) & (d.h.period == last_period) & d.h.latest_in_period]
-            # the fund may report the final maturity: show the bond's scheduled one
-            hl = hl.drop(columns="maturity_date")
-            hl = hl.join(bonds[["label", "region", "peril", "maturity_date"]], on="bond_key").sort_values(
-                "value_usd", ascending=False
-            )
+            hl = hl.join(bonds[["label", "region", "peril"]], on="bond_key")
+            hl["maturity_date"] = shown_maturity(hl, bonds.maturity_date)
+            hl = hl.sort_values("value_usd", ascending=False)
             total = hl.value_usd.sum()
             peril = (
                 (hl.groupby("peril").value_usd.sum() / total * 100).sort_values(ascending=False)

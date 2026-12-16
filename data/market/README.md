@@ -15,7 +15,13 @@ METHODOLOGY.md §11.4 (screener) and §11.5 (marts).
 | `mart_period.parquet` | period: funds reporting and holding, bonds, holdings, value, and whether the period is complete |
 
 - **Period** is the calendar quarter of the report date (`2026Q3`). A period is partial when the zip for
-  it or the next quarter is not loaded yet, so some funds' reports for it are missing.
+  it or the next quarter is not loaded yet, so some funds' reports for it are missing. Period totals add
+  each fund's latest report in the quarter, so they blend report dates (2026Q2: Stone Ridge's interval
+  fund at April 30, most funds at June 30). Compare marks across funds on the same `report_date` only.
+- **`price_pct`** is value ÷ balance × 100. It is not a price when a fund reports a count of notes as
+  the balance; leave out rows over 200 (none since screener v4, which drops Sector Re V's notes).
+- **Restatement.** The screener's R6 and R7 use evidence from every loaded quarter, so loading a new
+  quarter can reclassify earlier holdings and change past periods' totals.
 - **`bond_key`** is v1's `bond_id` for bonds v1 knows, else the bond's CUSIP or ISIN, else `H` + a hash of
   its name and maturity.
 - **Region and peril** come only from v1 (Stone Ridge's printed schedules). Bonds v1 does not know have

@@ -15,6 +15,11 @@ def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
 
 
+def _attr(url: str) -> str:
+    """A URL already escaped with ``quote=False``, made safe inside a double-quoted attribute."""
+    return url.replace('"', "&quot;").replace("'", "&#x27;")
+
+
 def inline(text: str) -> str:
     out, parts = [], re.split(r"(`[^`]+`)", text)
     for part in parts:
@@ -26,7 +31,7 @@ def inline(text: str) -> str:
         s = re.sub(r"(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])", r"<em>\1</em>", s)
         s = re.sub(
             r"\[([^\]]+)\]\((https?://[^)\s]+|#[\w-]+)\)",
-            lambda m: f'<a href="{m.group(2)}">{m.group(1)}</a>',
+            lambda m: f'<a href="{_attr(m.group(2))}">{m.group(1)}</a>',
             s,
         )
         out.append(s)
