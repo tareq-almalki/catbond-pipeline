@@ -14,8 +14,10 @@ code{font:0.9em ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--
 nav{display:flex;gap:16px;flex-wrap:wrap}
 nav a{color:var(--muted);text-decoration:none;font-size:15px}
 nav a[aria-current=page],nav a:hover{color:var(--ink);text-decoration:underline}
-.search{position:relative;margin-left:auto;flex:0 1 300px}
+.top-end{margin-left:auto;flex:0 1 300px;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.search{position:relative;width:100%}
 .search input{width:100%;padding:7px 10px;border:1px solid #c8cfd6;border-radius:6px;font:inherit;font-size:15px}
+.updated{margin:0;color:var(--muted);font-size:12px;white-space:nowrap}
 .q-results{position:absolute;right:0;left:0;top:100%;margin:4px 0 0;padding:4px 0;list-style:none;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.08);max-height:360px;overflow:auto}
 .q-results li a{display:block;padding:6px 10px;color:var(--ink);text-decoration:none}
 .q-results li a:hover,.q-results li a:focus{background:var(--accent-soft)}
@@ -81,7 +83,7 @@ table.tbl{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeri
   .chart{min-width:560px}
   #cmp-out{overflow-x:auto}
   h1{font-size:24px}.lede{font-size:16px}
-  .search{flex:1 1 100%;margin-left:0}
+  .top-end{flex:1 1 100%;margin-left:0}
   nav{gap:12px}
   .doc{grid-template-columns:1fr}.toc{position:static;max-height:none}
   .kpi .v{font-size:22px}
