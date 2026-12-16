@@ -32,7 +32,7 @@ log = logging.getLogger(__name__)
 SCREENER_VERSION = "5"  # history and scores: METHODOLOGY.md §11.4
 TBILL_CSV = config.REFERENCE_DIR / "tbill_3m.csv"
 SAMPLE_SEED = {"1": 20261213, "2": 2026121302, "3": 2026121303, "4": 2026121504, "5": 2026121605}
-SAMPLE_SCOPE = "all"  # v3 on sample every period; v1 and v2 sampled 2026q3
+SAMPLE_SCOPE = "all"  # from v3 the sample is drawn from every period; v1 and v2 sampled 2026q3
 ANSWER_KEY_CIK = config.CIK
 # A fund whose name says it holds cat bonds. Since v3 a rule (R7: a security such a fund holds), and
 # evidence when judging the sample only for rows the rules flag without R7.

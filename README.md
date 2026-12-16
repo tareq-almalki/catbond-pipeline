@@ -128,7 +128,7 @@ Copy-Item .env.example .env   # then set SEC_USER_AGENT="Your Name you@example.c
 python -m catbond.pipeline all          # first run: ~90 EDGAR requests, about a minute
 python scripts/findings.py              # the numbers above, with their queries
 streamlit run app/dashboard.py          # dashboard on http://localhost:8501
-pytest                                  # 260 tests, offline (fixtures from five years of filings)
+pytest                                  # 262 tests, offline (fixtures from five years of filings)
 ```
 
 Stages can be run one at a time (`ingest`, `load`, `enrich`, `dq`, `analytics`, `export`, `report`, `sync`,

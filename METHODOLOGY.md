@@ -538,7 +538,7 @@ funds give one bond on one report date are within 25 points of each other, and n
 bonds, and identifier detail (§11.5). One more warning, on staging: R7's Stone Ridge exclusion leaves
 out the same funds by name as by Stone Ridge's registrant CIKs (`r7_answer_key_exclusion`, §11.4).
 
-All 28 quarters (2026-12-13, and again with each screener since; v5: 549 checks): 547 checks, 0 critical failures; every Stone
+All 28 quarters (2026-12-13, and again with each screener since): 549 checks with v5, 0 critical failures; every Stone
 Ridge filing (28) ties to v1. Warnings: partial same-day overlaps (mostly 2019–2020) and the 14 resubmissions decided across filer agents
 (§11.2), and the cross-fund price gaps (one with v3, two since v4; §11.5). The two warnings added on 2026-12-14
 (`unit_priced_holdings`, `r7_answer_key_exclusion`) both pass on the full warehouse with v5: no row is priced over 200
@@ -635,7 +635,9 @@ spread equals this yield within 0.09 points on the median in all five reports (w
   cat bond fund) check that such a fund's Treasury bills and money funds carry R7 but are not flagged
   (R2), and record that its non-USD floating notes get no margin test.
 - **R8, no-coupon note of a cat bond issuer (v5).** A note with no coupon whose issuer (the name up to "Re" or
-  "Reinsurance") has another note flagged high. Some cat bonds are sold at a discount and pay no coupon, and R5
+  "Reinsurance") has another note flagged high, in any fund's report in any period. Names are compared only
+  up to "Re", so numbered series count as one issuer (Sanders Re II and III; Residential Reinsurance 2014 to
+  2024). Some cat bonds are sold at a discount and pay no coupon, and R5
   dropped them: Gateway Re 2023-2 Class C, Matterhorn Re, Residential Re's Class 1 and 11 notes, Casablanca Re.
   Sidecars (Eden Re II, Limestone Re, Resilience Re's series notes) have no floating note flagged high, so
   theirs stay out; Sector Re V is an R5 issuer. Medium, with R1, R2 and R3term.
@@ -954,7 +956,9 @@ in steps (Residential Re 2016-I) the final date is the last extension reported, 
 - `mart_fund_period`: those funds × every period they reported, with net assets and cat bond value, 0
   when they reported and held none, so exits show.
 - `mart_period`: funds reporting, funds holding, bonds, holdings and value per period, and whether the
-  period is complete.
+  period is complete. A fund counts as holding only if its cat bonds are worth more than $0 (v5); bonds
+  and holdings still include positions reported at $0 (1 to 3 bonds in most periods from 2020Q1 to
+  2024Q2, and a Claveau Re note in 2026Q2 and 2026Q3).
 
 Sums are rounded (dollars to the cent) and ties broken explicitly, so a rebuild writes byte-identical
 files: the order in which DuckDB adds floating-point values varies between runs.
