@@ -617,7 +617,7 @@ spread equals this yield within 0.09 points on the median in all five reports (w
   words "stone ridge" in the series name (`ANSWER_KEY_MANAGER` in `screen.py`), not by registrant, so a
   Stone Ridge fund renamed without them, or another manager's fund named with them, would be treated
   wrongly. The registrants are Stone Ridge Trust (CIK 1559992) and Stone Ridge Trust II (CIK 1581005,
-  v1's fund), as `mart_fund` reports them. Over the 120 funds in the marts the two ways leave out the
+  v1's fund), as `mart_fund` reports them. Over the 108 funds in the marts the two ways leave out the
   same funds (the high-yield fund and the interval fund; the Diversified Alternatives Fund's name does
   not match the cat bond pattern), but the screener picks from every fund in the warehouse, which is not
   in the repository, so the rule is unchanged until the DQ warning `r7_answer_key_exclusion` (§11.3)
@@ -779,7 +779,7 @@ script's `HAND_REVIEWED`; as before, they settle sample rows only.
   review's sources, 4 from Stone Ridge's filings or a web search of public sources.
 - **R7-only rows are not independently checked.** Only 3 of v3's sample rows were flagged through R7
   without an R1 name, against 1,018 such rows in the v3 marts. In v4's marts 1,232 rows carry R7 and no R1
-  ($1.61 billion summed over reports), among them 537 World Bank (IBRD) notes and 4 Asian Development Bank
+  ($1.62 billion summed over reports), among them 537 World Bank (IBRD) notes and 4 Asian Development Bank
   rows; v4's R6 also supports many of them. 742 of the 1,232 (401 of the IBRD rows, 2 ADB) are Stone Ridge's
   interval fund's own or carry an identifier that Stone Ridge's printed schedule lists as
   event-linked (R4), evidence that does not come from R7. The other 490 rows (outside the answer key fund, not
@@ -915,7 +915,7 @@ in steps (Residential Re 2016-I) the final date is the last extension reported, 
 - `mart_bond`: identifiers, the most-reported name, currency and coupon type, scheduled and final maturity, first and last
   period, number of funds, and v1's deal, class, region and peril when v1 knows the bond. **Region and
   peril come only from v1; a bond v1 does not know is unclassified, never guessed from its name.** The
-  classified share of value is 61–88% by period (lowest 2022Q3).
+  classified share of value is 60–88% by period (lowest 2022Q3).
 - `mart_fund`: every fund that held a cat bond in any period (108), with peak and latest holdings.
 - `mart_fund_period`: those funds × every period they reported, with net assets and cat bond value, 0
   when they reported and held none, so exits show.
@@ -1100,7 +1100,7 @@ loaded: **new bonds** (first held by any fund in the period, with funds and valu
 or more** at the same fund between its reports in consecutive periods, and **funds entering and leaving**.
 The digest is written for the latest complete period (2026Q2 against 2026Q1: 65 new bonds, 17 fund × bond
 markdowns: FloodSmart Re 2023-1 Class B at Pioneer's funds 40 → 5 and Stone Ridge's 42.5 → 12.5, Sanders
-Re III at 13 PIMCO funds 65 → 32.8; 6 funds entering, none leaving). Over all periods: 712 new bonds, 556
+Re III at 13 PIMCO funds 65 → 32.8; 6 funds entering, none leaving). Over all periods: 711 new bonds, 556
 markdowns, 105 entries, 42 exits.
 
 **Tests** (`tests/test_market_analytics.py`) run on rows of the real marts for four funds around Ian and in

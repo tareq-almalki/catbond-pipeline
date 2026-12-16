@@ -70,8 +70,10 @@ V4_REVIEWED = {
     r"hexagon reinsurance dac": "Hexagon Reinsurance DAC 2017-1: Covea's windstorm cat bond, EUR 90m, "
     "four years from 1 January 2018 (Willis Towers Watson release, December 2017, "
     "https://investors.wtwco.com/node/16786/pdf)",
-    r"bank for reconstruction": "a World Bank cat bond that Stone Ridge's schedules print under EVENT LINKED "
-    "BONDS (same ISIN): XS1761694949 is IBRD CAR 116 (Chile earthquake, World Bank, February 2018), "
+    # keyed on the two ISINs: an ordinary World Bank note must not inherit this verdict
+    r"\| (xs1761694949|xs1641101172)$": "a World Bank cat bond that Stone Ridge's schedules print under "
+    "EVENT LINKED BONDS (same ISIN): XS1761694949 is IBRD CAR 116 (Chile earthquake, World Bank, "
+    "February 2018), "
     "XS1641101172 is IBRD CAR 111",
     r"vitality re x\b": "Vitality Re X 2019: Aetna's health insurance-linked notes (CVS Health announcement, "
     "https://insurancenewsnet.com/oarticle/cvs-health-announces-transaction-with-vitality-re-x); Stone Ridge "
@@ -130,7 +132,7 @@ def judge(row, known: dict[str, str]) -> tuple[str, str, str]:
         if re.search(pattern, text):
             return verdict, why, BY_REVIEW
     for pattern, why in V4_REVIEWED.items():
-        if re.search(pattern, text):
+        if re.search(pattern, f"{text} | {row.isin}".lower()):
             return "catbond", why, BY_V4
     for pattern, why in OPERATING_COMPANIES.items():
         if re.search(pattern, text):
