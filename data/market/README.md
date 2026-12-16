@@ -19,8 +19,8 @@ METHODOLOGY.md §11.4 (screener) and §11.5 (marts).
   it or the next quarter is not loaded yet, so some funds' reports for it are missing. Period totals add
   each fund's latest report in the quarter, so they blend report dates (2026Q2: Stone Ridge's interval
   fund at April 30, most funds at June 30). Compare marks across funds on the same `report_date` only.
-- **`price_pct`** is value ÷ balance × 100. For 81 rows (Sector Re V series notes) the balance is a count
-  of notes, so it comes out between 347 and 19,157 and is not a price; leave out rows over 200.
+- **`price_pct`** is value ÷ balance × 100. It is not a price when a fund reports a count of notes as
+  the balance; leave out rows over 200 (none since screener v4, which drops Sector Re V's notes).
 - **Restatement.** The screener's R6 and R7 use evidence from every loaded quarter, so loading a new
   quarter can reclassify earlier holdings and change past periods' totals.
 - **`bond_key`** is v1's `bond_id` for bonds v1 knows, else the bond's CUSIP or ISIN, else `H` + a hash of

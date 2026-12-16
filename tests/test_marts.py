@@ -320,3 +320,13 @@ def test_a_date_the_fund_went_back_on_is_ignored_unless_another_fund_supports_it
 def test_an_extended_bond_keeps_its_scheduled_maturity():
     rows = [("a", "2025-03-31", "2025-06-06"), ("a", "2025-09-30", "2026-06-06")]
     assert _maturities(rows) == (date(2025, 6, 6), date(2026, 6, 6))
+
+
+def test_terms_appended_to_a_name_do_not_split_a_bond():
+    # one fund files King Max Re as "KING MAX RE DAC CAT BOND 01/05/27   /", the same bond as
+    # "King Max Re DAC"
+    when = date(2027, 1, 5)
+    plain = marts._alias("King Max Re DAC", None, when)
+    assert marts._alias("KING MAX RE DAC CAT BOND 01/05/27   /", None, when) == plain
+    assert marts._alias("KING MAX RE DAC CAT VAR RT 01/05/27", None, when) == plain
+    assert marts._alias("King Max Re DAC Class B", None, when) != plain  # other words still count
