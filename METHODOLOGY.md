@@ -938,7 +938,7 @@ on them unchanged. Mapping:
   should keep Sector Re V at all is open (it fires R1, R2, R3).
 
 **Maturity.** A fund that reports a bond's final maturity (§11.5) gets the scheduled one until that date
-passes, then the date it reports, so maturity ladders compare across funds.
+passes, then the date it reports, so maturity ladders compare across funds. The site's fund pages apply the same rule.
 
 **Hurricane Ian for other funds.** v1's constant-holdings design on the fund's own calendar
 (`event_study.fund_windows`): its last report before landfall (2022-09-28) and its first on or after it,

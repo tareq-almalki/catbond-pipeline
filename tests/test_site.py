@@ -75,6 +75,22 @@ def test_bond_page_shows_scheduled_and_final_maturity(site):
     assert next(r["m"] for r in rows if r["k"] == "33975CAN5") == "2026"
 
 
+def test_fund_pages_show_the_scheduled_maturity_until_it_passes():
+    sched = pd.Series(pd.to_datetime(["2026-03-11", "2026-03-11"]), index=["A", "B"])
+    h = pd.DataFrame(
+        {
+            "bond_key": ["A", "A", "B", "B"],
+            "report_date": pd.to_datetime(["2026-01-31", "2026-07-31", "2026-01-31", "2026-01-31"]),
+            "maturity_date": pd.to_datetime(["2030-03-11", "2030-03-11", "2026-03-13", None]),
+        }
+    )
+    shown = build.shown_maturity(h, sched)
+    # before the scheduled date: the scheduled one; after it: the final date the fund reports;
+    # within 31 days of the scheduled date, or missing: as reported
+    assert shown.tolist()[:3] == list(pd.to_datetime(["2026-03-11", "2030-03-11", "2026-03-13"]))
+    assert pd.isna(shown.iloc[3])
+
+
 def test_fund_page_ties_to_the_marts(site):
     out, _ = site
     html = (out / "funds" / "CIK1581005.html").read_text(encoding="utf-8")

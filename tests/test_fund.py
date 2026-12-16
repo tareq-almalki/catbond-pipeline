@@ -137,3 +137,23 @@ def test_xml_fixture_is_stone_ridge():
 
     f = parse_nport(gzip.decompress((FIXTURES / "nport_2025-04-30.xml.gz").read_bytes()))
     assert (f.reg_cik, f.series_id, str(f.report_date)) == ("0001581005", None, "2025-04-30")
+
+
+def test_a_fund_reporting_the_final_maturity_gets_the_scheduled_one_until_it_passes(history_env, tmp_path):
+    # Stone Ridge reports bond 12765KAB1 at its final date, 2024-06-05, on 2022-10-31:
+    # after the scheduled 2020-06-05, so the reported date is kept (METHODOLOGY §11.5)
+    found = fund.resolve(SR, history_env["market_dir"])
+    con, _ = fund.build_fund_db(found, history_env["market_dir"], v1_path=history_env["v1"])
+    q = "SELECT maturity_date FROM holdings WHERE bond_id = '12765KAB1' AND period_date = DATE '2022-10-31'"
+    assert con.execute(q).fetchone()[0] == date(2024, 6, 5)
+    # with a scheduled date still ahead of that report, the fund gets the scheduled date instead
+    market = tmp_path / "m"
+    shutil.copytree(history_env["market_dir"], market)
+    src = (history_env["market_dir"] / "mart_bond.parquet").as_posix()
+    duckdb.execute(
+        "COPY (SELECT * REPLACE (CASE WHEN bond_key = '12765KAB1' THEN DATE '2023-06-05' ELSE maturity_date "
+        f"END AS maturity_date) FROM read_parquet('{src}')) TO '{(market / 'mart_bond.parquet').as_posix()}' "
+        "(FORMAT PARQUET)"
+    )
+    con, _ = fund.build_fund_db(found, market, v1_path=history_env["v1"])
+    assert con.execute(q).fetchone()[0] == date(2023, 6, 5)
