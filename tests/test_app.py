@@ -1,5 +1,7 @@
 """Smoke test: every dashboard page runs against the committed snapshot without raising."""
 
+import os
+
 import pytest
 from streamlit.testing.v1 import AppTest
 
@@ -67,9 +69,12 @@ def test_a_refreshed_snapshot_is_read_again(tmp_path, monkeypatch):
     import snapshot_data as sd
 
     monkeypatch.setattr(sd, "SNAPSHOT", tmp_path)
-    for day, rows in (("2026-12-13", 1), ("2026-12-15", 2)):
+    for i, (day, rows) in enumerate((("2026-12-13", 1), ("2026-12-15", 2))):
         (tmp_path / "meta.json").write_text(f'{{"generated_at": "{day}"}}', encoding="utf-8")
         pd.DataFrame({"x": range(rows)}).to_parquet(tmp_path / "periods.parquet")
+        # same-size files written moments apart: set distinct times, as a coarse-clock filesystem might not
+        for f in ("meta.json", "periods.parquet"):
+            os.utime(tmp_path / f, ns=(1_800_000_000_000_000_000 + i * 10**9,) * 2)
         assert sd.meta()["generated_at"] == day
         assert len(sd.table("periods")) == rows
 
@@ -79,8 +84,9 @@ def test_optimizer_explains_an_infeasible_choice():
     at = AppTest.from_file(str(APP), default_timeout=120)
     at.run()
     at.switch_page("app_pages/optimizer.py").run()
-    at.slider[0].set_value(0.5)  # 0.5% per bond cannot fill a book of the few bonds with a published EL
-    at.toggle[1].set_value(False)
+    # 0.5% per bond cannot fill a book of the few bonds with a published EL
+    next(s for s in at.slider if s.label.startswith("Max weight")).set_value(0.5)
+    next(t for t in at.toggle if t.label.startswith("Include bonds")).set_value(False)
     at.button[0].click().run()
     assert not at.exception, [e.value for e in at.exception]
     assert any("No feasible portfolio" in e.value for e in at.error)
