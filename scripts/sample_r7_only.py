@@ -1,7 +1,8 @@
-"""Draw a sample of R7-only holdings for a person to judge: the precision check screener v3's R7 lacks.
+"""Draw a sample of R7-only holdings for a person to judge: the precision check the screener's R7 lacks.
 
 R7 flags a security because a fund named for cat bonds holds it (METHODOLOGY.md §11.4). The v3 precision
-sample held only 3 rows flagged that way without an R1 name, against 1,018 in the marts. This draws a
+sample held only 3 rows flagged that way without an R1 name, against 1,018 in the v3 marts (1,232 with v4).
+This draws a
 stratified random sample of them from the committed ``data/market/mart_catbond_holding.parquet`` (no
 warehouse, no network):
 
@@ -30,7 +31,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 MART = ROOT / "data" / "market" / "mart_catbond_holding.parquet"
-OUT = ROOT / "data" / "reference" / "screener_r7_sample_v3.csv"
+OUT = ROOT / "data" / "reference" / "screener_r7_sample_v4.csv"
 SEED = 2026121401
 PER_STRATUM = {"IBRD": 15, "ADB": 5, "other": 30}  # a stratum smaller than this is taken whole
 ANSWER_KEY_CIK = "1581005"

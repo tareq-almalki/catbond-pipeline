@@ -461,7 +461,7 @@ def market_analytics() -> int:
     t = di.get("treated", {})
     if t:
         print(
-            f"Ian, US wind bonds marked by 2+ managers either side ({t['n_bonds']}): median range "
+            f"Ian, US wind/multiperil bonds marked by 2+ managers either side ({t['n_bonds']}): median range "
             f"{t['median_range_pre']:.2f} -> {t['median_range_post']:.2f} pts"
         )
     print(

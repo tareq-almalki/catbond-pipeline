@@ -45,6 +45,10 @@ MARKET_DIR = config.DATA_DIR / "market"
 TABLES_DIR = MARKET_DIR / "analytics"
 OUTPUT_DIR = config.OUTPUT_DIR / "market" / "analytics"
 MARKDOWN_PTS = 10.0  # alerts: a fund's mark down this many points or more since its previous report
+# Dispersion leaves out positions under this much par. Three bonds have any: Hestia Re 2022-1, Putnam Re
+# 2021-1 and Espada Re 2016-1, all repaid or written down to a residual (a fund marks Putnam's at 0.01, worth
+# $0.16, another at 100).
+MIN_PAR = 25_000
 WIDE_PTS = 1.0  # dispersion: share of bond × dates whose funds' prices are more than a point apart
 # Ian dispersion windows (report months): the quarter before landfall, and the quarter from its month on
 # (a 2022-09-30 report is two days after landfall).
@@ -105,7 +109,8 @@ def connect(market_dir: Path = MARKET_DIR) -> duckdb.DuckDBPyConnection:
     con.register("_mgr", funds[["fund_key", "manager_key"]])
     con.execute("CREATE TABLE fund_manager AS SELECT * FROM _mgr")
     con.unregister("_mgr")
-    con.execute(SQL_PATH.read_text(encoding="utf-8").replace("{PAR_PRICE_MAX}", str(PAR_PRICE_MAX)))
+    sql = SQL_PATH.read_text(encoding="utf-8").replace("{PAR_PRICE_MAX}", str(PAR_PRICE_MAX))
+    con.execute(sql.replace("{MIN_PAR}", str(MIN_PAR)))
     return con
 
 

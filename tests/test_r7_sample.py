@@ -22,7 +22,7 @@ def test_pool_is_r7_only_and_outside_the_answer_key():
     rules = pool.rules.str.split()
     assert rules.map(lambda r: "R7" in r and "R1" not in r and "R4" not in r).all()
     assert (pool.cik != "1581005").all()
-    assert pool.groupby("stratum").size().to_dict() == {"ADB": 1, "IBRD": 25, "other": 335}
+    assert pool.groupby("stratum").size().to_dict() == {"ADB": 2, "IBRD": 136, "other": 352}
 
 
 def test_committed_sample_regenerates():
@@ -32,4 +32,4 @@ def test_committed_sample_regenerates():
     cols = ["stratum", "fund_key", "cik", "report_date", "bond_key", "accessions", "value_usd"]
     got = fresh[cols].assign(report_date=fresh.report_date.astype(str)).reset_index(drop=True)
     pd.testing.assert_frame_equal(got, committed[cols], check_dtype=False)
-    assert committed.stratum.value_counts().to_dict() == {"other": 30, "IBRD": 15, "ADB": 1}
+    assert committed.stratum.value_counts().to_dict() == {"other": 30, "IBRD": 15, "ADB": 2}

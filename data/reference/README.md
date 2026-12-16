@@ -53,11 +53,11 @@ bonds first; rows that stay unsure are settled by a hand review of one public pa
 `judged_why` (these never feed the screener). One file per screener version; earlier versions are kept as
 the record of why a rule changed.
 
-## `screener_r7_sample_v3.csv` (generated, to be judged by a person)
+## `screener_r7_sample_v4.csv` (generated, to be judged by a person)
 
-A stratified random sample of holdings screener v3 flags only through R7 (held by a fund named for cat
-bonds, no R1 name), outside Stone Ridge's interval fund and not already known to v1: 15 World Bank (IBRD)
-rows, the one Asian Development Bank row, and 30 others, drawn with a fixed seed from the committed
+A stratified random sample of holdings screener v4 flags with R7 (held by a fund named for cat
+bonds) and no R1 name, outside Stone Ridge's interval fund and not already known to v1: 15 World Bank (IBRD)
+rows, the two Asian Development Bank rows, and 30 others, drawn with a fixed seed from the committed
 `data/market/mart_catbond_holding.parquet` by `python scripts/sample_r7_only.py`. `stratum_rows`,
 `stratum_bonds` and `stratum_usd` give each stratum's size. No fund names or other holders are listed:
 that cat bond funds hold the security is the rule under test. `verdict` (`catbond`, `not`, `unsure`),

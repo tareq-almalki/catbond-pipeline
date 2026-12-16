@@ -1,6 +1,6 @@
-"""Screener v3 rules on the real holdings that made each one necessary (METHODOLOGY.md §11.4).
+"""Screener v4 rules on the real holdings that made each one necessary (METHODOLOGY.md §11.4).
 
-tests/fixtures/screen_rule_cases.parquet holds 14 staged holdings copied from the market warehouse, and
+tests/fixtures/screen_rule_cases.parquet holds 26 staged holdings copied from the market warehouse, and
 screen_rule_cases_funds.parquet their funds (scripts/make_rule_cases_fixture.py lists why each row is
 there). The screener runs on them alone, with no v1 warehouse, so R4 is empty and every flag is the rules'.
 """
@@ -37,7 +37,7 @@ def _row(con, holding_id: int):
 def test_every_case_row_is_screened_except_the_bank_trust(cases):
     ids = {r[0] for r in cases.execute("SELECT holding_id FROM mart_screen").fetchall()}
     assert 42614831 not in ids  # USB Capital IX: "Capital IX" with no Ltd, DAC or plc is not a vehicle
-    assert len(ids) == 13
+    assert len(ids) == 25
 
 
 def test_capital_vehicles(cases):
@@ -86,6 +86,22 @@ def test_no_coupon_lifted_by_the_same_bond_elsewhere(cases):
     assert conf == "medium" and {"R5nocoupon", "R6"} <= set(rules)
 
 
-def test_v3_is_the_version_recorded(cases):
-    assert cases.execute("SELECT DISTINCT screener_version FROM mart_screen").fetchall() == [("3",)]
-    assert screen.sample_path().name == "screener_precision_sample_all_v3.csv"
+def test_the_same_bond_counts_however_a_fund_files_it(cases):
+    for evidence, holding_id in ((37875910, 38938491), (18036283, 16878893)):  # Ursa Re II; IBRD CAR 116
+        assert _row(cases, evidence)[0] == "high"
+        conf, rules, _ = _row(cases, holding_id)
+        assert conf == "medium" and "R6" in rules and "R2" not in rules
+    # a private-equity partnership filed with Ursa Re II's ISIN is looked at, but is not a debt security
+    conf, rules, flag = _row(cases, 49238310)
+    assert (conf, flag) == (None, False) and "R6" in rules
+
+
+def test_company_debt_and_sidecars_are_not_cat_bonds(cases):
+    for holding_id in (16540551, 150038848, 17599273, 45140575, 161024600, 122204978):
+        conf, rules, flag = _row(cases, holding_id)
+        assert (conf, flag) == (None, False) and "R5issuer" in rules
+
+
+def test_v4_is_the_version_recorded(cases):
+    assert cases.execute("SELECT DISTINCT screener_version FROM mart_screen").fetchall() == [("4",)]
+    assert screen.sample_path().name == "screener_precision_sample_all_v4.csv"

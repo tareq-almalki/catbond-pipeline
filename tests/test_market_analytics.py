@@ -53,8 +53,8 @@ def test_dispersion_matches_the_marts(con):
     prices = (
         duckdb.execute(
             f"SELECT price_pct FROM read_parquet('{_marts('mart_catbond_holding')}') "
-            "WHERE bond_key = ? AND DATE_TRUNC('month', report_date) = ? AND price_pct <= ?",
-            [r.bond_key, r.mark_month, PAR_PRICE_MAX],
+            "WHERE bond_key = ? AND DATE_TRUNC('month', report_date) = ? AND price_pct <= ? AND balance >= ?",
+            [r.bond_key, r.mark_month, PAR_PRICE_MAX, analytics.MIN_PAR],
         )
         .df()
         .price_pct
@@ -79,8 +79,9 @@ def test_market_ian_matches_v1_and_the_fund_pipeline(con):
     assert f.loc[SR, "d_value_usd"] == pytest.approx(-18_409_925.85, abs=1)
     assert f.loc[SR, "d_value_pct_nav"] == pytest.approx(-1.5343, abs=1e-4)
     assert str(f.loc["CIK1616037", "pre_date"]) == "2022-07-29"  # Pioneer: last business day
-    assert f.loc["CIK1616037", "d_value_pct_nav"] == pytest.approx(-2.1658, abs=1e-4)
-    assert f.loc["S000039565", "d_value_pct_nav"] == pytest.approx(-7.4532, abs=1e-4)
+    # without Sector Re V's sidecar notes, which screener v4 drops
+    assert f.loc["CIK1616037", "d_value_pct_nav"] == pytest.approx(-2.0664, abs=1e-4)
+    assert f.loc["S000039565", "d_value_pct_nav"] == pytest.approx(-7.4290, abs=1e-4)
     assert "S000089751" not in f.index  # Victory Pioneer CAT Bond Fund starts in 2025
     p = ian.pairs
     assert (p.impaired_pre == (p.price_pct_pre < 80)).all()
