@@ -73,9 +73,14 @@ left, right = st.columns(2)
 with left, st.container(border=True):
     st.markdown("**Cat bond book value**")
     st.caption("Fair value of the holdings the screener flags, $ millions, at each report date")
-    st.echarts_chart(
+    sd.chart(
         sd.line_spec(
-            bs.assign(value_m=bs.catbond_value_usd / 1e6), "quarter", {"value_m": "Book"}, "$m", "%,.0f"
+            bs.assign(value_m=bs.catbond_value_usd / 1e6),
+            "quarter",
+            {"value_m": "Book"},
+            "$m",
+            "%,.0f",
+            events=sd.ian_marker(bs.quarter),
         ),
         height=300,
         alt=f"Cat bond book of {meta['name']} by report date",
@@ -83,7 +88,7 @@ with left, st.container(border=True):
 with right, st.container(border=True):
     st.markdown("**Share of fund net assets**")
     st.caption("Cat bonds as % of the fund's net assets")
-    st.echarts_chart(
+    sd.chart(
         sd.line_spec(bs, "quarter", {"catbond_pct_nav": "% of NAV"}, "% NAV", "%.1f"),
         height=300,
         alt=f"Cat bonds as a share of {meta['name']}'s net assets by report date",
@@ -100,7 +105,7 @@ with left, st.container(border=True):
         f"% of book; a bond's peril comes from Stone Ridge's schedules when Stone Ridge has held it, else "
         f"Unclassified. Classified now: {share_now:.0f}% of value"
     )
-    st.echarts_chart(
+    sd.chart(
         sd.stacked_share_spec(peril, "peril", "pct_book", 6, "% of book"),
         height=320,
         alt="Peril shares of the book over time",
@@ -108,7 +113,7 @@ with left, st.container(border=True):
 with right, st.container(border=True):
     st.markdown("**Region mix**")
     st.caption("% of book, same source and gaps as the peril mix")
-    st.echarts_chart(
+    sd.chart(
         sd.stacked_share_spec(region, "region", "pct_book", 6, "% of book"),
         height=320,
         alt="Region shares of the book over time",
@@ -156,7 +161,7 @@ with st.container(border=True):
     if one.empty:
         st.caption("No price per 100 of par for this holding.")
     else:
-        st.echarts_chart(
+        sd.chart(
             sd.line_spec(one, "quarter", {"price_pct": "Price"}, "price", "%.2f"),
             height=260,
             alt=f"Price of {labels[bond]} at each report date",

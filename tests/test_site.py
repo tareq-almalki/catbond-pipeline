@@ -158,6 +158,21 @@ def test_last_report_keeps_a_blank_price_blank():
     assert row.value_usd == 2.0 and pd.isna(row.par_price) and pd.isna(row.fair_value_level)
 
 
+def test_line_chart_styles():
+    x = ["2019Q4", "2020Q1", "2020Q2"]
+    one = charts.line_chart(x, {"s": [1.0, None, 3.0]}, "t", events=[("2020Q1", "Storm")])
+    assert one.startswith("<svg") and "<title>t</title>" in one
+    assert ">2020<" in one and "Storm" in one and 'class="chart-data"' in one
+    assert one.count("<polyline") == 0 and one.count("<polygon") == 2  # the gap splits area and line
+    assert 'class="end-v">3<' in one  # the latest value is labelled
+    two = charts.line_chart(x, {"hi": [2.0, 3.0, 4.0], "lo": [1.0, None, 2.0]}, "u", band=True, connect=True)
+    assert 'class="band"' in two and 'class="legend"' in two and "end-v" not in two
+    assert two.count("<polyline") == 2  # connect joins "lo" across its gap
+    same = {"s": [1.0, 2.0, 3.0]}
+    assert charts.line_chart(x, same, "t") == charts.line_chart(x, same, "t")  # deterministic output
+    assert charts.line_chart([], {"s": []}, "t").startswith('<p class="note">')
+
+
 def test_header_has_the_title_and_last_updated_date(site):
     out, _ = site
     home = (out / "index.html").read_text(encoding="utf-8")

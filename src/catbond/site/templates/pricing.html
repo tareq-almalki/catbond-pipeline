@@ -18,21 +18,13 @@ Estimated from the rates and prices funds report to the SEC.</p>
   prices adds the discount, or subtracts the premium, spread over the years left to scheduled maturity.
   When investors ask for more, prices fall and this line rises first.</p>
   <figure>{{ chart_market | safe }}<figcaption>Median bond, % a year over the 3-month T-bill. Both lines use the same bonds: US dollar floaters
-  priced at 80 or more with at least a year to scheduled maturity ({{ now.n_bonds }} in {{ latest }}). Hurricane Ian made landfall on 2022-09-28.</figcaption></figure>
+  priced at 80 or more with at least a year to scheduled maturity ({{ now.n_bonds }} in {{ latest }}).</figcaption></figure>
 </section>
 
 <section>
   <h2>By peril</h2>
   <figure>{{ chart_peril | safe }}<figcaption>Median spread at funds' prices. Quarters with fewer than {{ min_bonds }} bonds are left out. Perils come from Stone Ridge's
   schedules; bonds it never held ({{ n_unclassified }} of {{ now.n_bonds }} in {{ latest }}) count in the market line above but not here.</figcaption></figure>
-  <details><summary>Show the numbers by quarter</summary>
-  <div class="scroll"><table class="tbl">
-  <thead><tr><th>Quarter</th><th class="r">Bonds</th><th class="r">Coupon margin</th><th class="r">Spread at prices</th>{% for p in perils %}<th class="r">{{ p }}</th>{% endfor %}</tr></thead>
-  <tbody>
-  {% for r in quarters %}
-  <tr><td>{{ r.period }}</td><td class="r">{{ r.n_bonds }}</td><td class="r">{{ r.margin | num('{:.2f}%') }}</td><td class="r">{{ r.spread | num('{:.2f}%') }}</td>{% for v in r.perils %}<td class="r">{{ v | num('{:.2f}%') }}</td>{% endfor %}</tr>
-  {% endfor %}
-  </tbody></table></div></details>
 </section>
 
 <section>

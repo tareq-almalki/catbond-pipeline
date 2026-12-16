@@ -38,7 +38,7 @@ SITE_DIR = config.ROOT / "site"
 MARKET_DIR = config.DATA_DIR / "market"
 UNCLASSIFIED = "Unclassified"
 PRICING_PERILS = ("Windstorm", "Multiperil", "Earthquake")  # the perils with enough bonds for a median
-PERIL_COLORS = ("#2563a6", "#d97706", "#9333ea")
+PRICING_COLORS = ("#2563a6", "#d97706", "#9333ea")
 FIRST_QUARTER = "2019q4"  # the first N-PORT data set (METHODOLOGY §11, fact F1)
 EDGAR_FILING = "https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/"
 SEC_DATASETS_PAGE = "https://www.sec.gov/data-research/sec-markets-data/form-n-port-data-sets"
@@ -205,9 +205,11 @@ class Site:
         last = p.iloc[-1]
         chart_size = charts.line_chart(
             list(p.period),
-            {"Cat bonds held by US funds": list(p.bn)},
+            {"Cat bonds held by US funds": [round(v, 2) for v in p.bn]},
             "Cat bonds held by US registered funds, $bn",
-            y_fmt=lambda v: f"${v:g}bn",
+            y_fmt=lambda v: f"${v:.1f}bn" if v else "$0",
+            events=[("2022Q3", "Hurricane Ian")],
+            tick_fmt=lambda v: f"${v:g}bn" if v else "$0",
         )
         chart_funds = charts.line_chart(
             list(p.period),
@@ -219,7 +221,9 @@ class Site:
             list(dp.period),
             {"Mean gap between managers' marks": list(dp.mean_manager_range_pts)},
             "Mean gap between managers' marks for the same bond, price points",
-            y_fmt=lambda v: f"{v:g}",
+            y_fmt=lambda v: f"{v:.2f}",
+            tick_fmt=lambda v: f"{v:g}",
+            events=[("2022Q3", "Hurricane Ian")],
         )
         ian_t = s["dispersion_ian"].get("treated", {})
         latest_alerts = d.alerts[d.alerts.period == d.latest].kind.value_counts().to_dict()
@@ -323,6 +327,7 @@ class Site:
                     f"Price per 100 of par by fund: {r.label}",
                     y_fmt=lambda v: f"{v:g}",
                     y_zero=False,
+                    connect=True,
                 )
                 if any(v is not None for s in series.values() for v in s)
                 else '<p class="note">No price per 100 of par reported for this bond.</p>'
@@ -337,6 +342,7 @@ class Site:
                     f"Highest and lowest fund marks in the same month: {r.label}",
                     y_fmt=lambda v: f"{v:g}",
                     y_zero=False,
+                    band=True,
                 )
             cls = d.b.loc[r.Index, "class"]
             cls = cls if isinstance(cls, str) else ""
@@ -367,7 +373,12 @@ class Site:
             p: pp[pp.peril == p].set_index("period").median_spread_at_mark_pct.to_dict()
             for p in PRICING_PERILS
         }
-        pct = lambda v: f"{v:g}%"  # noqa: E731
+        style = {
+            "y_fmt": lambda v: f"{v:.2f}%",
+            "tick_fmt": lambda v: f"{v:g}%",
+            "events": [("2022Q3", "Hurricane Ian")],
+            "palette": PRICING_COLORS,
+        }
         chart_market = charts.line_chart(
             periods,
             {
@@ -375,15 +386,13 @@ class Site:
                 "Coupon margin": list(allb.median_margin_pct),
             },
             "Median coupon margin and spread at funds' prices, % over the 3-month T-bill",
-            y_fmt=pct,
-            colors=("#2563a6", "#d97706"),
+            **style,
         )
         chart_peril = charts.line_chart(
             periods,
             {p: [spread[p].get(q) for q in periods] for p in PRICING_PERILS},
             "Median spread at funds' prices by peril, % over the 3-month T-bill",
-            y_fmt=pct,
-            colors=PERIL_COLORS,
+            **style,
         )
         uncl = d.price_period[
             (d.price_period.period == now["period"]) & (d.price_period.peril == UNCLASSIFIED)
@@ -427,16 +436,6 @@ class Site:
             chart_peril=chart_peril,
             n_unclassified=int(uncl.n_bonds.sum()),
             perils=PRICING_PERILS,
-            quarters=[
-                {
-                    "period": r.period,
-                    "n_bonds": r.n_bonds,
-                    "margin": r.median_margin_pct,
-                    "spread": r.median_spread_at_mark_pct,
-                    "perils": [spread[p].get(r.period) for p in PRICING_PERILS],
-                }
-                for r in allb.iloc[::-1].itertuples()
-            ],
             years=years[::-1],
             newest=newest.sort_values("issue_margin_pct", ascending=False).to_dict("records"),
             excluded=[names.get(k, k) for k in d.price_excluded.fund_key],
@@ -460,13 +459,15 @@ class Site:
                 x,
                 {"Cat bonds": list(fp.catbond_usd / 1e6)},
                 f"{r.name}: cat bonds held, $m",
-                y_fmt=lambda v: f"${v:,.0f}m" if v >= 10 or v == 0 else f"${v:g}m",
+                y_fmt=lambda v: f"${v:,.1f}m",
+                tick_fmt=lambda v: f"${v:,.0f}m" if v >= 10 or v == 0 else f"${v:g}m",
             )
             chart_nav = charts.line_chart(
                 x,
                 {"% of net assets": list(fp.catbond_pct_nav)},
                 f"{r.name}: cat bonds as % of net assets",
-                y_fmt=lambda v: f"{v:g}%",
+                y_fmt=lambda v: f"{v:.2f}%",
+                tick_fmt=lambda v: f"{v:g}%",
             )
             last_period = held.period.max() if len(held) else None
             hl = d.h[(d.h.fund_key == r.fund_key) & (d.h.period == last_period) & d.h.latest_in_period]
