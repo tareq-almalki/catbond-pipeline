@@ -189,6 +189,17 @@ def test_pricing_page_ties_to_its_table(site):
     html = (out / "pricing.html").read_text(encoding="utf-8")
     table = pd.read_parquet(out.parent / "market" / "analytics" / "pricing_by_period.parquet")
     last = table[(table.peril == "All") & table.complete].sort_values("period").iloc[-1]
-    assert f"{last.median_spread_at_mark_pct:.2f}%" in html and last.period in html
+    assert f"{last.median_spread_at_mark_pct:.2f}%" in html and last.period in html  # chart data
+    kpis = html.split('<div class="kpis">', 1)[1].split("<svg", 1)[0]  # the headline figures
+    assert f'<div class="v">{last.median_spread_at_mark_pct:.1f}%</div>' in kpis
+    assert f'<div class="v">{last.median_margin_pct:.1f}%</div>' in kpis
     assert html.count("<svg") == 2 and "nan" not in html.lower()
     assert "No adjustment for risk" in html
+
+
+def test_year_ticks_always_label_the_latest_year():
+    for years in (10, 11):
+        x = [f"{2019 + y}Q{q}" for y in range(years) for q in range(1, 5)]
+        ticks = charts._year_ticks(x, lambda i: i * 10.0)
+        assert ticks[-1][1] == x[-1][:4]
+        assert [lab for _, lab in ticks if lab][-2] == str(2019 + years - 3)  # every other year
